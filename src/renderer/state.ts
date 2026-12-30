@@ -10,7 +10,8 @@ export interface State {
   agents: AgentInfo[];
   opening?: string;
   view?: ProjectView;
-  preparing: boolean;
+  /** 预览窗口默认关闭，点对话里的链接才打开 */
+  panel?: { pane?: 'hist' | 'tech' };
   /** 选中的任务；没有时显示“这次想做什么” */
   taskId?: string;
   messages: Message[];
@@ -21,7 +22,7 @@ export interface State {
   picking: boolean;
   toast?: string;
 }
-let state: State = { loaded: false, projects: [], agents: [], preparing: false, messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false };
+let state: State = { loaded: false, projects: [], agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -70,27 +71,23 @@ export async function openProject(path: string) {
   if (state.opening) return;
   set({ opening: path }); seen.page = '/';
   const view = await attempt(() => call('openProject', path));
-  set({ opening: undefined, ...(view && { view, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false }) });
+  set({ opening: undefined, ...(view && { view, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false }) });
 }
 export async function pickFolder() { const path = await window.waylo.pickFolder(); if (path) await openProject(path); }
-export async function goStart() { set({ view: undefined, taskId: undefined, messages: [] }); const r = await attempt(() => call('init')); if (r) set(r); }
+export async function goStart() { if (state.panel) closePanel(); set({ view: undefined, taskId: undefined, messages: [] }); const r = await attempt(() => call('init')); if (r) set(r); }
 export async function openTask(id?: string) {
   set({ taskId: id, messages: [], side: state.view?.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now', picked: undefined, picking: false });
   if (!id) return;
   const messages = await attempt(() => call('messages', id));
   if (messages && state.taskId === id) set({ messages });
 }
-export async function prepare() {
-  const id = state.view!.project.id; set({ preparing: true });
-  const view = await attempt(() => call('prepare', id));
-  set({ preparing: false, ...(view && { view }) });
-}
+export function openPanel(o: { side?: Side; pane?: 'hist' | 'tech' } = {}) { set({ panel: { pane: o.pane }, ...(o.side && { side: o.side }) }); }
+export function closePanel() { set({ panel: undefined, picking: false }); void attempt(() => call('closePreview', state.view!.project.id)); }
 /** 发出去返回 true，输入框才清空 */
 export async function send(text: string): Promise<boolean> {
   const view = state.view!, input: SendInput = { projectId: view.project.id, taskId: state.taskId, text, picked: state.picked, agent: state.agent, page: seen.page };
   const r = await attempt(() => call('send', input));
   if (!r) return false;
-  if ('needs' in r) { set({ view: { ...get().view!, needs: r.needs } }); return false; }
   set({ picked: undefined, picking: false, side: 'new' });
   if (state.taskId !== r.taskId) await openTask(r.taskId);
   return true;

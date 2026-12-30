@@ -7,7 +7,7 @@ import { endAll } from './proc.ts';
 
 /** 引擎进程的入口。界面卡住或关闭都不影响这里。 */
 const port = process.parentPort, post = (m: FromEngine) => port.postMessage(m);
-const METHODS = ['init', 'refreshAgents', 'openProject', 'prepare', 'messages', 'send', 'stop', 'resume', 'answer', 'toggle', 'restore', 'diff', 'startPreview', 'removeLater'] as const;
+const METHODS = ['init', 'refreshAgents', 'openProject', 'messages', 'send', 'stop', 'resume', 'answer', 'toggle', 'restore', 'diff', 'openPreview', 'closePreview', 'removeLater'] as const;
 const pages = new Map<number, { done(r: PageResult): void; fail(e: Error): void }>();
 let engine: Engine | undefined, nextPage = 0;
 

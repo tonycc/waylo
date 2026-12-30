@@ -53,6 +53,11 @@ export function detect(dir: string): Recipe {
   return { ...common, kind: 'other' };
 }
 
-export const installArgs = (m: Manager): string[] => m === 'npm' ? ['install', '--no-audit', '--no-fund'] : ['install'];
+/** 先按锁定的版本安装，不改动项目文件；锁定文件缺失或过期时再用普通安装 */
+export const installArgs = (dir: string, m: Manager): string[][] => {
+  const plain = m === 'npm' ? ['install', '--no-audit', '--no-fund'] : ['install'];
+  if (m === 'npm') return has(dir, 'package-lock.json', 'npm-shrinkwrap.json') ? [['ci', '--no-audit', '--no-fund'], plain] : [plain];
+  return [['install', '--frozen-lockfile'], plain];
+};
 /** 给脚本传参数时，npm 需要多一个 -- */
 export const scriptArgs = (m: Manager, script: string, args: string[]): string[] => ['run', script, ...(args.length && m === 'npm' ? ['--'] : []), ...args];

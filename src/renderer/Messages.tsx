@@ -1,23 +1,23 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { Message, ProjectView, Side, Task } from '../shared/types.ts';
+import type { Message, ProjectView, Task } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
-import { attempt, call, useStore } from './state.ts';
+import { attempt, call, openPanel, useStore } from './state.ts';
 
 /** 只处理回复里常见的加粗和代码标记，其余按原文显示 */
 const rich = (text: string): ReactNode => text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((p, i) => (p.startsWith('**') && p.length > 4 ? <strong key={i}>{p.slice(2, -2)}</strong> : p.startsWith('`') && p.length > 2 ? <code key={i}>{p.slice(1, -1)}</code> : <Fragment key={i}>{p}</Fragment>));
 
-export function Messages({ task, view, show }: { task: Task; view: ProjectView; show: (side: Side) => void }) {
+export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   const s = useStore(), log = useRef<HTMLDivElement>(null), stick = useRef(true);
   useLayoutEffect(() => { stick.current = true; }, [task.id]);
   useLayoutEffect(() => { if (stick.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [s.messages, task.status]);
   return (
     <div className="log" ref={log} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
-      <div className="col">{s.messages.map((m) => <div className="item" key={m.id}><One m={m} live={view.live} show={show} /></div>)}</div>
+      <div className="col">{s.messages.map((m) => <div className="item" key={m.id}><One m={m} live={view.live} web={view.project.kind === 'web'} /></div>)}</div>
     </div>
   );
 }
 
-function One({ m, live, show }: { m: Message; live: string[]; show: (side: Side) => void }) {
+function One({ m, live, web }: { m: Message; live: string[]; web: boolean }) {
   const [busy, setBusy] = useState(false);
   const act = (fn: () => Promise<unknown>) => { setBusy(true); void attempt(fn).finally(() => setBusy(false)); };
   if (m.kind === 'me') return <div className="me">{m.picked && <><span className="chip"><Icon name="pick" />{m.picked}</span><br /></>}{m.text}</div>;
@@ -26,6 +26,7 @@ function One({ m, live, show }: { m: Message; live: string[]; show: (side: Side)
   if (m.kind === 'act') return <Act m={m} />;
   if (m.kind === 'ask') return (
     <div className={`card${m.picked ? ' used' : ''}`}><h2>{m.title}</h2><p className="pre">{m.text}</p>
+      {m.side && web && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel({ side: m.side })}>打开预览，看改之后的样子</button></p>}
       <div className="opts last">{m.choices.map((c) => <button type="button" className="opt" key={c.id} aria-pressed={m.picked === c.id} disabled={!!m.picked || busy} onClick={() => act(() => call('answer', m.taskId, m.id, c.id))}><i /><span>{c.name}<small>{c.sub}</small></span></button>)}</div></div>
   );
   const on = live.includes(m.commit);
@@ -33,7 +34,7 @@ function One({ m, live, show }: { m: Message; live: string[]; show: (side: Side)
     <div className="card"><div className={`dh${on ? '' : ' off'}`}><Icon name="okc" /><h2>{on ? m.title : '这次改动现在没有在用'}</h2></div>
       {m.before && m.after && <div className="ba"><figure><img src={m.before} alt="改之前的页面" /><figcaption>改之前</figcaption></figure><figure><img src={m.after} alt="改之后的页面" /><figcaption>改之后</figcaption></figure></div>}
       <ul className="facts">{m.rows.map((r) => <li key={r}>{r}</li>)}</ul>
-      <div className="acts"><button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await call('toggle', m.taskId, m.id); show('now'); })}><Icon name="undo" />{on ? '撤销这次改动' : '恢复这次改动'}</button></div></div>
+      <div className="acts"><button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await call('toggle', m.taskId, m.id); })}><Icon name="undo" />{on ? '撤销这次改动' : '恢复这次改动'}</button><span className="grow" />{web && <button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'hist' })}>历史版本</button><button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
   );
 }
 

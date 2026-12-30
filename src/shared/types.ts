@@ -17,9 +17,6 @@ export interface Project {
   openedAt: number;
 }
 
-/** 动手之前还差什么。空数组表示可以直接开始。 */
-export type Need = 'archive' | 'unsaved' | 'install';
-
 export type TaskStatus = 'running' | 'waiting' | 'stopped' | 'done';
 export interface Stage { id: StageId; name: string; who: string }
 export type StageId = 'do' | 'auto' | 'save';
@@ -45,7 +42,7 @@ export type MessageBody =
   | { kind: 'say'; text: string }
   | { kind: 'act'; who: AgentName | 'Waylo'; title: string; live: boolean; rows: Row[]; files: string[]; bad?: string }
   | { kind: 'note'; text: string }
-  | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string }
+  | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 存好后要撤销或恢复的那条消息 */ flip?: string }
   | { kind: 'done'; title: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
 
@@ -57,7 +54,6 @@ export interface PreviewState { side: Side; status: 'off' | 'starting' | 'up' | 
 
 export interface ProjectView {
   project: Project;
-  needs: Need[];
   tasks: Task[];
   later: Later[];
   versions: Version[];
@@ -91,16 +87,17 @@ export interface EngineApi {
   init(): { projects: Project[]; agents: AgentInfo[] };
   refreshAgents(): void;
   openProject(path: string): ProjectView;
-  prepare(projectId: string): ProjectView;
   messages(taskId: string): Message[];
-  send(input: SendInput): { taskId: string } | { needs: Need[] };
+  send(input: SendInput): { taskId: string };
   stop(taskId: string): void;
   resume(taskId: string): void;
   answer(taskId: string, messageId: string, choice: string): void;
   toggle(taskId: string, messageId: string): void;
   restore(projectId: string, versionId: number): void;
   diff(taskId: string): DiffFile[];
-  startPreview(projectId: string, side: Side): void;
+  /** 打开预览窗口。again 表示重新启动 */
+  openPreview(projectId: string, side: Side, again?: boolean): void;
+  closePreview(projectId: string): void;
   removeLater(projectId: string, id: number): void;
 }
 

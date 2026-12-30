@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
@@ -25,14 +25,13 @@ const page = () => readFileSync(join(path, 'index.html'), 'utf8');
 const until = async (fn: () => boolean | Promise<boolean>) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > 15000) throw new Error('等太久了'); await new Promise((r) => setTimeout(r, 20)); } };
 async function say(view: ProjectView, text: string, taskId?: string): Promise<{ id: string; msgs: Message[]; task: Task }> {
   const n = events.length, r = await engine.send({ projectId: view.project.id, text, taskId, page: '/' });
-  if (!('taskId' in r)) throw new Error('还没准备好');
   await until(() => tasks.get(r.taskId)?.status !== 'running' && events.slice(n).some((e) => e.type === 'view'));
   return { id: r.taskId, msgs: await engine.messages(r.taskId), task: tasks.get(r.taskId)! };
 }
 const last = (m: Message[], kind: Message['kind']) => m.findLast((x) => x.kind === kind) as any;
 
 test('小改：改好、检查、合并、撤销、恢复', async () => {
-  const v = await engine.openProject(path); expect(v.needs).toEqual([]); expect(v.project.kind).toBe('web');
+  const v = await engine.openProject(path); expect(v.project.kind).toBe('web');
   const r = await say(v, '把按钮改成绿色');
   expect(r.task).toMatchObject({ status: 'done', title: '按钮改成绿色' });
   expect(page()).toContain('#1f7a4d'); expect(existsSync(join(path, '.env'))).toBe(false);
@@ -76,19 +75,48 @@ test('agent 意外退出时说明情况，可以不做', async () => {
   const r = await say(await engine.openProject(path), '退出'), ask = last(r.msgs, 'ask');
   expect(ask.title).toContain('没有做完'); await engine.answer(r.id, ask.id, 'drop'); expect(tasks.get(r.id)?.status).toBe('done');
 });
-test('用户同时改了项目：不同位置自动合并，没存档时等用户处理', async () => {
+test('用户同时改了项目：不同位置自动合并，没存档时先问再存', async () => {
   const v = await engine.openProject(path), r = await say(v, '改登录'), ask = last(r.msgs, 'ask');
   writeFileSync(join(path, 'about.html'), 'x'); await engine.answer(r.id, ask.id, 'use');
   await until(async () => last(await engine.messages(r.id), 'ask').title.includes('没存档'));
-  sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'mine');
+  expect(last(await engine.messages(r.id), 'ask').text).toContain('about.html');
   await engine.answer(r.id, last(await engine.messages(r.id), 'ask').id, 'save'); await until(() => tasks.get(r.id)?.status === 'done');
   expect(existsSync(join(path, 'about.html'))).toBe(true); expect(existsSync(join(path, 'login.html'))).toBe(true);
 });
 test('没有存档的项目先准备好，.env 不进版本', async () => {
   const p = join(root, 'plain'); mkdirSync(p); writeFileSync(join(p, 'index.html'), '<h1>x</h1>'); writeFileSync(join(p, '.env'), 'SECRET=1');
-  const v = await engine.openProject(p); expect(v.needs).toEqual(['archive']);
-  expect(await engine.send({ projectId: v.project.id, text: '改标题', page: '/' })).toEqual({ needs: ['archive'] });
-  expect((await engine.prepare(v.project.id)).needs).toEqual([]); expect(sh(p, 'ls-files')).toBe('index.html');
+  const r = await say(await engine.openProject(p), '现在有多少门课'); expect(r.task.status).toBe('done');
+  expect(r.msgs.some((m) => m.kind === 'note' && m.text.includes('存了一个版本'))).toBe(true); expect(sh(p, 'ls-files')).toBe('index.html');
+});
+test('有没存档的改动时在对话里问，同意后才存', async () => {
+  writeFileSync(join(path, 'about.html'), 'x'); writeFileSync(join(path, '.env'), 'SECRET=1');
+  const v = await engine.openProject(path), a = await say(v, '把按钮改成绿色'), ask = last(a.msgs, 'ask');
+  expect(a.task.status).toBe('waiting'); expect(ask.text).toContain('about.html'); expect(ask.text).not.toContain('.env'); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
+  await engine.answer(a.id, ask.id, 'cancel'); expect(tasks.get(a.id)?.status).toBe('done'); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
+  const b = await say(v, '把按钮改成绿色'); await engine.answer(b.id, last(b.msgs, 'ask').id, 'keep'); await until(() => tasks.get(b.id)?.status === 'done');
+  expect(page()).toContain('#1f7a4d'); expect(sh(path, 'log', '--format=%s').split('\n').slice(1)).toEqual(['保存之前的改动', 'init']); expect(sh(path, 'ls-files')).not.toContain('.env');
+  // 撤销时也一样，存好后接着撤销
+  writeFileSync(join(path, 'about.html'), 'y'); const done = last(await engine.messages(b.id), 'done'); await engine.toggle(b.id, done.id); expect(page()).toContain('#1f7a4d');
+  await engine.answer(b.id, last(await engine.messages(b.id), 'ask').id, 'keep'); expect(page()).toContain('#1f3c93'); expect(readFileSync(join(path, 'about.html'), 'utf8')).toBe('y');
+});
+test('缺少组件时自动安装，装不上时在对话里说明', async () => {
+  mkdirSync(join(root, 'dep')); writeFileSync(join(root, 'dep/package.json'), '{"name":"dep","version":"1.0.0"}');
+  writeFileSync(join(path, '.gitignore'), 'node_modules\n'); writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', private: true, dependencies: { dep: 'file:../dep' } }));
+  sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'pkg');
+  const v = await engine.openProject(path), r = await say(v, '现在有多少门课');
+  expect(r.msgs.some((m) => m.kind === 'act' && m.title === '准备好了')).toBe(true); expect(last(r.msgs, 'say').text).toBe('现在有 3 门课。');
+  expect(existsSync(join(path, 'node_modules/dep'))).toBe(true); expect(sh(path, 'status', '--porcelain')).toBe(''); expect(sh(path, 'log', '-1', '--format=%s')).toBe('更新组件清单');
+  rmSync(join(path, 'node_modules'), { recursive: true }); rmSync(join(path, 'package-lock.json')); writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', private: true, dependencies: { dep: 'workspace:nope' } })); sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'bad');
+  const b = await say(v, '改标题'); expect(last(b.msgs, 'ask').title).toBe('应用需要的组件没有装好'); expect(existsSync(join(path, 'node_modules'))).toBe(false);
+}, 60_000);
+test('预览打开才启动，关掉就停', async () => {
+  const v = await engine.openProject(path);
+  const seen = () => events.findLast((e) => e.type === 'preview' && e.preview.side === 'now') as any;
+  await new Promise((r) => setTimeout(r, 100)); expect(seen()).toBeUndefined();
+  await engine.openPreview(v.project.id, 'now'); await until(() => seen()?.preview.status === 'up');
+  await say(v, '把按钮改成绿色'); expect(seen().preview.status).toBe('up');
+  await engine.closePreview(v.project.id); await until(() => seen().preview.status === 'off');
+  await say(v, '改标题'); await until(() => seen().preview.status === 'off');
 });
 test('重新打开后，没做完的任务变成已停下', async () => {
   const v = await engine.openProject(path), s = await engine.send({ projectId: v.project.id, text: '改很久', page: '/' }) as { taskId: string };

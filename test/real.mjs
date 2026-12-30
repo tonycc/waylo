@@ -35,7 +35,8 @@ try {
   console.log('电脑上的 AI：' + (await page.locator('.gr').allInnerTexts()).slice(-2).join('，').replace(/\n+/g, ' '));
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
   await page.getByText('选择文件夹').click();
-  let t = Date.now(); await page.getByRole('button', { name: '准备好并开始' }).click(); await page.getByText('正在使用').waitFor(); note('准备项目并启动预览', true, secs(t));
+  let t = Date.now(); await page.getByLabel('想做什么、改什么').waitFor(); note('直接进入对话，预览默认关闭', await page.locator('.view').count() === 0, secs(t));
+  t = Date.now(); await page.getByRole('button', { name: '打开预览' }).click(); await page.getByText('正在使用').waitFor(); note('安装组件并启动预览', true, secs(t));
   await page.locator('.tools .tb').first().click(); await page.getByRole('button', { name: `只用 ${agent}` }).click();
 
   let used = await say('把报名按钮改成绿色，再大一点');

@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { dirname, join, matchesGlob } from 'node:path';
-import type { DiffFile, Need } from '../shared/types.ts';
+import type { DiffFile } from '../shared/types.ts';
 import { GitError, git, names, tryGit } from './git.ts';
 import { run } from './proc.ts';
 import type { Recipe } from './detect.ts';
@@ -10,25 +10,31 @@ import type { Recipe } from './detect.ts';
 const EXCLUDE = ['.env', '.env.*', '!.env.example', '.DS_Store'];
 const EXCLUDE_NEW = ['node_modules/', 'dist/', 'build/', 'out/', '.next/', '.nuxt/', '.expo/', 'coverage/', '*.log'];
 
-export async function needsOf(dir: string, recipe: Recipe): Promise<Need[]> {
-  const needs: Need[] = [];
+/** 动手之前还差什么：建立存档、保存用户自己的改动、安装组件 */
+export interface Needs { archive: boolean; unsaved: string[]; install: boolean }
+
+export async function needsOf(dir: string, recipe: Recipe): Promise<Needs> {
+  const needs: Needs = { archive: false, unsaved: [], install: recipe.hasDeps && !existsSync(join(dir, 'node_modules')) };
   const top = await tryGit(dir, 'rev-parse', '--show-prefix');
-  if (!top.ok) needs.push('archive');
+  if (!top.ok) needs.archive = true;
   else if (top.out.trim()) throw new Error('这个文件夹是另一个项目的一部分，请选择项目最外层的文件夹。');
-  else if (!(await tryGit(dir, 'rev-parse', '--verify', 'HEAD')).ok) needs.push('archive');
-  else if (await git(dir, 'status', '--porcelain')) needs.push('unsaved');
-  if (recipe.hasDeps && !existsSync(join(dir, 'node_modules'))) needs.push('install');
+  else if (!(await tryGit(dir, 'rev-parse', '--verify', 'HEAD')).ok) needs.archive = true;
+  else {
+    // -z 的每一项是“两个状态字符、空格、路径”。没进过版本的 .env 不会存，也就不用提
+    const list = names((await tryGit(dir, 'status', '--porcelain', '-z', '--no-renames')).out);
+    needs.unsaved = list.filter((l) => !l.startsWith('??') || !/(^|\/)\.env(\.(?!example$)[^/]*)?$|(^|\/)\.DS_Store$/.test(l.slice(3))).map((l) => l.slice(3));
+  }
   return needs;
 }
 
 /** 把项目现在的样子存成一个版本。没有用过 Git 的项目会先建立存档。 */
-export async function archive(dir: string): Promise<void> {
+export async function archive(dir: string, name = '保存之前的改动'): Promise<void> {
   const fresh = !(await tryGit(dir, 'rev-parse', '--git-dir')).ok;
   if (fresh) await git(dir, 'init', '-q', '-b', 'main');
   exclude(join(dir, '.git'), fresh && !existsSync(join(dir, '.gitignore')) ? [...EXCLUDE, ...EXCLUDE_NEW] : EXCLUDE);
   await git(dir, 'add', '-A');
   const first = !(await tryGit(dir, 'rev-parse', '--verify', 'HEAD')).ok;
-  if (first || await git(dir, 'status', '--porcelain')) await git(dir, 'commit', '-q', '--allow-empty', '-m', first ? '开始使用 Waylo' : '保存之前的改动');
+  if (first || await git(dir, 'status', '--porcelain')) await git(dir, 'commit', '-q', '--allow-empty', '-m', first ? '开始使用 Waylo' : name);
 }
 function exclude(gitDir: string, lines: string[]): void {
   if (!existsSync(gitDir)) return;
@@ -146,6 +152,7 @@ export class Conflict extends Error {}
 export class Unsaved extends Error {}
 
 async function clean(project: string): Promise<string> {
+  exclude(join(project, '.git'), EXCLUDE);
   if (await git(project, 'status', '--porcelain')) throw new Unsaved('项目里有还没有存档的改动');
   if (!(await tryGit(project, 'symbolic-ref', '-q', 'HEAD')).ok) throw new GitError('项目现在没有停在任何分支上');
   return git(project, 'rev-parse', 'HEAD');

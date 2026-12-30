@@ -4,10 +4,10 @@ import { Icon, Mark } from './Icon.tsx';
 import { Messages } from './Messages.tsx';
 import { Preview } from './Preview.tsx';
 import { Avatar, when } from './Start.tsx';
-import { attempt, call, goStart, openTask, prepare, send, set, useStore } from './state.ts';
+import { attempt, call, goStart, openPanel, openTask, send, set, useStore } from './state.ts';
 
 export function Work({ view }: { view: ProjectView }) {
-  const s = useStore(), [nav, setNav] = useState(true), [open, setOpen] = useState(true), [width, setWidth] = useState(48);
+  const s = useStore(), [nav, setNav] = useState(true), [width, setWidth] = useState(48);
   const task = view.tasks.find((t) => t.id === s.taskId), box = useRef<HTMLDivElement>(null);
   const resize = (x: number) => { const r = box.current!.getBoundingClientRect(); setWidth(Math.min(72, Math.max(30, ((r.right - x) / r.width) * 100))); };
   return (
@@ -17,19 +17,18 @@ export function Work({ view }: { view: ProjectView }) {
         <div className={`bar${nav ? '' : ' edge'}`}>
           {!nav && <button type="button" className="ib" aria-label="显示侧栏" title="显示侧栏" onClick={() => setNav(true)}><Icon name="panelL" /></button>}
           <h1 className="cut">{task?.title ?? '新任务'}</h1><span className="grow" />
-          {!open && <button type="button" className="tb" onClick={() => setOpen(true)}><Icon name="panelR" />打开预览</button>}
         </div>
-        {task ? <Messages task={task} view={view} show={(side) => { set({ side }); setOpen(true); }} /> : view.needs.length ? <Prepare view={view} /> : <div className="log"><div className="col"><h2>这次想做什么？</h2></div></div>}
-        {(task || !view.needs.length) && <Composer view={view} task={task} openPreview={() => setOpen(true)} />}
-        {!task && !view.needs.length && <div className="col sugs"><p className="tip">现在可以做界面小改，例如“把报名按钮改成绿色，再大一点”。<br />也可以点“指给它看”，在预览里选中要改的地方。</p></div>}
+        {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>这次想做什么？</h2></div></div>}
+        <Composer view={view} task={task} />
+        {!task && <div className="col sugs"><p className="tip">现在可以做界面小改，例如“把报名按钮改成绿色，再大一点”。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</p></div>}
       </section>
-      {open && <>
+      {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); document.body.classList.add('drags'); }}
           onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX); }}
           onLostPointerCapture={() => document.body.classList.remove('drags')}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft') setWidth((w) => Math.min(72, w + 2)); if (e.key === 'ArrowRight') setWidth((w) => Math.max(30, w - 2)); }} />
-        <Preview view={view} task={task} width={width} close={() => setOpen(false)} />
+        <Preview view={view} task={task} width={width} />
       </>}
     </div>
   );
@@ -57,28 +56,14 @@ function Side({ view, hide }: { view: ProjectView; hide: () => void }) {
   );
 }
 
-function Prepare({ view }: { view: ProjectView }) {
-  const s = useStore(), { needs } = view;
-  return (
-    <div className="log"><div className="col"><div className="card"><h2>开始之前，先准备一下</h2>
-      <ul className="facts">
-        {needs.includes('install') && <li>安装这个应用运行需要的组件，可能要几分钟。</li>}
-        {needs.includes('archive') && <li>给应用现在的样子存一个版本，以后随时能退回来。</li>}
-        {needs.includes('unsaved') && <li>项目里有还没存档的改动，先存成一个版本，避免和 AI 的改动混在一起。</li>}
-      </ul>
-      <div className="acts"><button type="button" className="btn go" disabled={s.preparing} onClick={() => void prepare()}>{s.preparing ? <><span className="spin" />正在准备</> : '准备好并开始'}</button><small>不会改动应用的内容</small></div>
-    </div></div></div>
-  );
-}
-
 const MODES: [AgentName | undefined, string, string][] = [[undefined, '自动安排', '由 Waylo 选一个能用的'], ['Claude', '只用 Claude', '这次由 Claude 来改'], ['Codex', '只用 Codex', '这次由 Codex 来改']];
 
-function Composer({ view, task, openPreview }: { view: ProjectView; task?: Task; openPreview: () => void }) {
+function Composer({ view, task }: { view: ProjectView; task?: Task }) {
   const s = useStore(), [text, setText] = useState(''), [menu, setMenu] = useState(false), [steps, setSteps] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { const f = (e: Event) => { setText((e as CustomEvent<string>).detail); box.current?.focus(); }; window.addEventListener('fill', f); return () => window.removeEventListener('fill', f); }, []);
   useEffect(() => { box.current?.focus(); }, [task?.id]);
   useEffect(() => { if (!menu) return; const f = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.tools')) setMenu(false); }; window.addEventListener('pointerdown', f); return () => window.removeEventListener('pointerdown', f); }, [menu]);
-  const running = task?.status === 'running', web = view.previews.some((p) => p.status === 'up'), mode = MODES.find((m) => m[0] === s.agent)!;
+  const running = task?.status === 'running', web = view.project.kind === 'web', mode = MODES.find((m) => m[0] === s.agent)!;
   const usable = s.agents.filter((a) => a.status === 'ready' || a.status === 'checking').map((a) => a.name), shown = s.agent ? [s.agent] : usable;
   const go = async () => { if (!text.trim() || busy || running) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
   return (
@@ -90,7 +75,7 @@ function Composer({ view, task, openPreview }: { view: ProjectView; task?: Task;
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }} />
         <div className="tools">
           <button type="button" className="tb" aria-expanded={menu} onClick={() => setMenu(!menu)}><span className="duo">{shown.map((a) => <Mark key={a} name={a} />)}</span>{mode[1]}<Icon name="down" /></button>
-          {web && <button type="button" className="tb" aria-pressed={s.picking} onClick={() => { openPreview(); set({ picking: !s.picking }); }}><Icon name="pick" />指给它看</button>}
+          {web && <button type="button" className="tb" aria-pressed={s.picking} onClick={() => { if (!s.panel) openPanel(); set({ picking: !s.picking }); }}><Icon name="pick" />指给它看</button>}
           {menu && <div className="menu">{MODES.map(([id, name, sub]) => <button type="button" key={name} aria-pressed={id === s.agent} disabled={!!id && !usable.includes(id)} onClick={() => { set({ agent: id }); setMenu(false); }}><span>{name}<small>{id && !usable.includes(id) ? '这台电脑上现在用不了' : sub}</small></span>{id === s.agent && <Icon name="check" />}</button>)}</div>}
           {running ? <button type="button" className="send" aria-label="先停下" title="先停下" onClick={() => void attempt(() => call('stop', task.id))}><Icon name="stop" /></button>
             : <>{task?.status === 'stopped' && !text && <button type="button" className="btn go end" onClick={() => void attempt(() => call('resume', task.id))}>重新做</button>}

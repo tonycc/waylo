@@ -1,7 +1,7 @@
 // 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完一次界面小改。需要先构建（npm run e2e 会自动构建）
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
@@ -22,7 +22,9 @@ try {
   const say = async (text) => { await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); };
   await page.getByText('已经登录').waitFor(); await shot('start');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
-  await page.getByText('选择文件夹').click(); await page.getByText('正在使用').waitFor(); await shot('home');
+  await page.getByText('选择文件夹').click(); await page.getByLabel('想做什么、改什么').waitFor(); await shot('home');
+  assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
+  await page.getByRole('button', { name: '打开预览' }).click(); await page.getByText('正在使用').waitFor(); await shot('preview');
 
   const sizes = await app.evaluate(async ({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview').executeJavaScript('innerWidth'));
   assert.ok(Math.abs(sizes - (await page.locator('.stage').boundingBox()).width) < 3, `预览宽度不对：${sizes}`);
@@ -32,15 +34,20 @@ try {
   await page.getByRole('button', { name: '取消选中' }).waitFor(); assert.match(await page.getByRole('button', { name: '取消选中' }).innerText(), /按钮“报名”/); await shot('picked');
 
   await say('把按钮改成绿色'); await page.locator('.flow').waitFor(); await shot('running');
-  await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
-  await page.getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '技术详情' }).click();
+  await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); await page.getByRole('button', { name: '关闭预览' }).click(); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
+  await page.locator('.acts').getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '关闭预览' }).click();
   await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); assert.match(html(), /#1f3c93/);
-  await page.getByRole('button', { name: '历史版本' }).click(); await page.getByText('开始用 Waylo 时的样子').waitFor(); await shot('history'); await page.getByRole('button', { name: '历史版本' }).click();
+  await page.locator('.acts').getByRole('button', { name: '历史版本' }).click(); await page.getByText('开始用 Waylo 时的样子').waitFor(); await shot('history'); await page.getByRole('button', { name: '关闭预览' }).click();
 
   await page.getByRole('button', { name: '新任务' }).click(); await say('改坏它');
   await page.getByText('发现 2 个问题').waitFor(); await page.getByText('改好了，已经用上').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
-  await page.getByRole('button', { name: '新任务' }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); await shot('ask');
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
+  await page.getByRole('button', { name: '打开预览，看改之后的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
   await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('应用还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
+  // 有没存档的改动：直接进入对话，说了要改什么以后再问
+  writeFileSync(join(path, 'notes.md'), 'x'); await page.getByRole('button', { name: '关闭预览' }).click();
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');
+  await page.getByRole('button', { name: '存好并继续' }).click(); await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /青石巷约课/);
   assert.deepEqual(failures, []); console.log('端到端测试通过');
 } catch (e) { console.error(failures.join('\n')); throw e; } finally { await app.close(); }
 if (process.platform !== 'win32') assert.equal(execFileSync('sh', ['-c', `ps -axo args= | grep -F '${root}' | grep -v grep || true`], { encoding: 'utf8' }), '', '退出后有残留进程');
