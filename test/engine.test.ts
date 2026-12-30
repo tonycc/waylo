@@ -62,7 +62,8 @@ test('提问不改代码，新功能记到以后再说，说不清时追问', as
 });
 test('只聊天时什么都不准备，也没有流程', async () => {
   writeFileSync(join(path, 'about.html'), 'x'); writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', dependencies: { a: '1' } }));
-  const r = await say(await engine.openProject(path), '现在有多少门课'); expect(r.task).toMatchObject({ status: 'done', stage: -1, stages: [] });
+  const v = await engine.openProject(path), all = () => sh(path, 'status', '--porcelain', '--ignored'), was = all(), r = await say(v, '现在有多少门课'); expect(r.task).toMatchObject({ status: 'done', stage: -1, stages: [] });
+  for (let i = 0; i < 9; i++) await say(v, '现在有多少门课', r.id); expect(all()).toBe(was);
   expect(r.msgs.map((m) => m.kind)).toEqual(['me', 'say']); expect(existsSync(join(path, 'node_modules'))).toBe(false); expect(existsSync(join(root, 'data/work'))).toBe(false); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
   const n = join(root, 'plain'); mkdirSync(n); writeFileSync(join(n, 'index.html'), 'x'); await say(await engine.openProject(n), '现在有多少门课'); expect(existsSync(join(n, '.git'))).toBe(false);
 });
@@ -70,6 +71,9 @@ test('说得明白的小改直接改，说得含糊的先看再改', async () =>
   const v = await engine.openProject(path); const a = await say(v, '把按钮改成绿色'); expect(opened).toEqual(['改']); expect(a.task.stage).toBe(-1);
   await say(v, '改标题'); expect(opened).toEqual(['改', '看', '改']);
   opened = []; await say(v, '把按钮改成绿色好不好？现在多少'); expect(opened).toEqual(['看']);
+});
+test('修小问题走小改，会删除数据时先问', async () => {
+  const r = await say(await engine.openProject(path), '按钮点了没反应'); expect(r.task.status).toBe('waiting'); expect(last(r.msgs, 'ask').text).toContain('删除数据'); expect(page()).not.toContain('reset');
 });
 test('等用户决定时提问，回答后接着等', async () => {
   const v = await engine.openProject(path), r = await say(v, '改登录'), q = await say(v, '现在有多少门课', r.id);

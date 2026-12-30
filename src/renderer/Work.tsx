@@ -51,6 +51,7 @@ function Side({ view, hide }: { view: ProjectView; hide: () => void }) {
       {view.later.length ? <ul>{view.later.map((l) => (
         <li key={l.id} className="lat"><button type="button" className="row" title={l.text} onClick={() => { void openTask(); window.dispatchEvent(new CustomEvent('fill', { detail: l.text })); }}><Icon name="clock" /><span className="cut">{l.text}</span></button>
           <button type="button" className="ib" aria-label={`删除：${l.text}`} title="删除" onClick={() => void attempt(() => call('removeLater', view.project.id, l.id))}><Icon name="x" /></button></li>))}</ul> : <p className="none">随口提到的想法会记在这里</p>}
+      <button type="button" className="row" onClick={() => openPanel({ pane: 'hist' })}><Icon name="hist" />历史版本</button>
       <div className="foot"><button type="button" className="row" title="重新查看" onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button></div>
     </nav>
   );

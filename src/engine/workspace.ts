@@ -50,6 +50,9 @@ const NEVER = ['.env*', '**/.env*', '.git*', '.github/**', '.claude/**', '.codex
 /** 动到这些地方时，不能当作小改动直接用上 */
 const CAREFUL = /(^|[/._-])(auth|login|signin|signup|session|password|permission|payment|pay|checkout|billing|order|migrations?|schema|database|db|prisma|supabase|security|middleware)([/._-]|$)|(^|\/)(package\.json|Dockerfile|[^/]+\.config\.[cm]?[jt]s)$/i;
 
+/** 新增的代码里有删除数据的操作。数据删掉后，撤销改动也找不回来。 */
+const DELETES = /\b(DROP\s+(TABLE|COLUMN|DATABASE)|TRUNCATE\s+TABLE|DELETE\s+FROM|deleteMany|deleteAll|dropDatabase|localStorage\.clear|deleteDatabase)\b/i;
+
 /**
  * 一个任务的独立副本。agent 只在 dir 里工作；引擎的 Git 数据在副本之外，
  * agent 自己建分支、提交或改 hooks 都不影响检查和合并。
@@ -124,6 +127,8 @@ export class Workspace {
     const careful = stat.filter((s) => CAREFUL.test(s[2]!)).map((s) => s[2]!);
     const lines = stat.reduce((n, s) => n + (Number(s[0]) || 0) + (Number(s[1]) || 0), 0);
     if (careful.length) return `动到了比较重要的文件：${careful.slice(0, 3).join('、')}`;
+    const added = (await this.eng('diff', '-U0', '--no-ext-diff', '--no-renames', this.base, this.saved)).split('\n').filter((l) => /^\+(?!\+\+ )/.test(l));
+    if (added.some((l) => DELETES.test(l))) return '新代码里有删除数据的操作，数据删掉后不能靠撤销找回';
     if (stat.length > 8 || lines > 300) return `一共动了 ${stat.length} 个文件、${lines} 行代码`;
     return undefined;
   }

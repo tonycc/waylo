@@ -18,7 +18,7 @@ export interface Host {
 }
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => Promise<R> : never };
 
-const KEEP = '在当前分支生成一个 Git 提交，只保存在这台电脑上';
+const KEEP = '存成一个版本，只保存在这台电脑上';
 const MAX_FIX = 2, IDLE = 5 * 60_000;
 const LATER = /^(?:我|我们)?(?:以后|将来|有空|下次)(?:再|想|要|可以|能|的话|，|,)*/;
 /** 一看就是要改界面的话，省掉先判断的一轮；其余的先只看不改，由 AI 判断 */
@@ -469,7 +469,7 @@ export class Engine implements Async<EngineApi> {
         this.addVersion(p.id, c, title, [...this.live(p.id), c]); return c;
       });
     } catch (e) {
-      if (e instanceof Unsaved) return this.hold(run, { title: '你的项目里有还没存档的改动', text: `这次改动已经做好了。你在这期间也改了项目里的文件，要先存好才能合在一起：\n${listed((await needsOf(p.path, detect(p.path))).unsaved)}`, choices: [{ id: 'save', name: '存好并用上', sub: '先把你的改动生成一个 Git 提交，再用上这次改动' }, { id: 'drop', name: '不要这次改动', sub: '应用保持原样' }] });
+      if (e instanceof Unsaved) return this.hold(run, { title: '你的项目里有还没存档的改动', text: `这次改动已经做好了。你在这期间也改了项目里的文件，要先存好才能合在一起：\n${listed((await needsOf(p.path, detect(p.path))).unsaved)}`, choices: [{ id: 'save', name: '存好并用上', sub: '先把你的改动存成一个版本，再用上这次改动' }, { id: 'drop', name: '不要这次改动', sub: '应用保持原样' }] });
       if (e instanceof Conflict) return this.hold(run, { title: '和你自己的改动碰到了一起', text: '你在别处改了同样的地方，不能自动合在一起。可以不要这次改动，再重新说一遍要求。', choices: [{ id: 'drop', name: '不要这次改动', sub: '保留你自己的改动' }] });
       throw e;
     }
