@@ -337,23 +337,28 @@ export class Engine implements Async<EngineApi> {
 
   private async stageDo(run: Run, issues: string[]): Promise<Step | 'end' | 'wait'> {
     if (!this.desks.get(run.task.id)?.ready && !await this.prepare(run)) return 'wait';
-    const { task, input } = run, signal = run.stop.signal, name = task.agent, d = this.desk(task), fix = issues.length > 0;
+    const { task, input } = run, signal = run.stop.signal, name = task.agent, d = this.desk(task), fix = issues.length > 0, lap = timer();
     if (!d.ready) {
       run.before ??= this.look(task.projectId, 'now', input.page);
-      await d.ws.create(signal); d.ready = true;
+      await d.ws.create(); lap('建副本');
     }
-    void this.show(task.projectId, 'new');
     if (d.agent?.name !== name) { await d.agent?.close(); d.agent = undefined; }
-    const first = !d.agent; d.agent ??= await this.provider.open(name, d.ws.dir);
-    signal.throwIfAborted();
+    // 带上依赖的同时启动 AI，少等几秒。两边都结束后再处理出错，避免留下没关的 AI
+    const first = !d.agent, both = await Promise.allSettled([
+      d.ready ? undefined : d.ws.carry(signal).then(() => { d.ready = true; void this.show(task.projectId, 'new'); }),
+      first ? this.provider.open(name, d.ws.dir).then((a) => { d.agent = a; }) : undefined,
+    ]);
+    for (const x of both) if (x.status === 'rejected') throw x.reason;
+    signal.throwIfAborted(); void this.show(task.projectId, 'new'); lap('带上依赖并启动 AI');
+    const agent = d.agent!;
     const start = () => firstPrompt({ ...input, dir: d.ws.dir, agent: name, before: this.before(task.id) });
     const text = fix ? (first ? start() + '\n\n' : '') + fixPrompt(issues) : first ? start() : nextPrompt(input);
     const rows = new Map<string, Row>();
     // 真的开始改了才显示“正在改”，只是看代码时不显示
-    const r = await d.agent.prompt(text, { text: () => {}, tool: (c) => { if (track(rows, c, d.ws.dir) && (run.act || [...rows.keys()].some((x) => x.startsWith('改')))) this.progress(run, [...rows.values()]); } });
+    const r = await agent.prompt(text, { text: () => {}, tool: (c) => { if (track(rows, c, d.ws.dir) && (run.act || [...rows.keys()].some((x) => x.startsWith('改')))) this.progress(run, [...rows.values()]); } });
     signal.throwIfAborted();
     if (r.stopped) throw new Stopped();
-    const answer = parse(r.text), small = answer.kind === 'small' || !answer.kind;
+    lap('AI 修改'); const answer = parse(r.text), small = answer.kind === 'small' || !answer.kind;
     const { kept, reverted } = await d.ws.enforce(small);
     signal.throwIfAborted();
     if (kept.length) await d.ws.save(answer.title || task.title);
@@ -391,7 +396,9 @@ export class Engine implements Async<EngineApi> {
 
   /** 在后台检查，有问题才显示。返回需要修的问题；原来就有的问题不算。 */
   private async stageAuto(run: Run): Promise<string[]> {
-    const { task, input } = run, signal = run.stop.signal, { ws } = this.desk(task), recipe = detect(ws.dir), issues: string[] = [];
+    const { task, input } = run, signal = run.stop.signal, { ws } = this.desk(task), recipe = detect(ws.dir), issues: string[] = [], lap = timer();
+    // 打开页面和运行测试同时进行
+    const go = () => run_(recipe, ws.dir, signal), tested = recipe.test ? go() : undefined;
     const found: Row[] = [], row = (text: string) => (state: Row['state'], done = text) => { found.push({ text: done, state }); };
     if (recipe.dev) {
       this.host.emit({ type: 'reload', projectId: task.projectId, side: 'new' });
@@ -411,7 +418,7 @@ export class Engine implements Async<EngineApi> {
     }
     if (recipe.test) {
       const test = row('运行应用自带的测试');
-      const go = () => run_(recipe, ws.dir, signal), r = await go();
+      const r = await tested!;
       signal.throwIfAborted();
       if (r.ok) test('ok', '自带的测试都通过了');
       else {
@@ -421,7 +428,7 @@ export class Engine implements Async<EngineApi> {
       }
       await ws.enforce(false); // 测试留下的文件不算改动
     }
-    if (issues.length) found.push({ text: `检查发现 ${issues.length} 个问题，退回给 ${task.agent} 修`, state: 'bad' });
+    lap('自动检查'); if (issues.length) found.push({ text: `检查发现 ${issues.length} 个问题，退回给 ${task.agent} 修`, state: 'bad' });
     run.log.push(...found); this.progress(run, []); return issues;
   }
 
@@ -478,7 +485,7 @@ export class Engine implements Async<EngineApi> {
     this.finish(run, '改好了');
     const before = await run.before;
     this.post(task.id, { kind: 'done', title: '改好了，已经用上', commit, rows: [...run.did, '原来的样子保存在历史版本里'], before: before?.shot, after: run.after });
-    this.host.emit({ type: 'reload', projectId: p.id, side: 'now' });
+    this.refresh(p.id);
     return 'end';
   }
 
@@ -530,13 +537,16 @@ export class Engine implements Async<EngineApi> {
     if (!v) throw new Error('没有找到这个版本');
     await this.write(p, async () => { if ((await needsOf(p.path, detect(p.path))).unsaved.length) await this.keep(p); const name = `退回到：${v.name}`; this.addVersion(p.id, await goBack(p.path, v.commit, name), name, v.live); });
   }
+  /** 合并后等一下再刷新预览：马上刷新时，开发服务器可能还没发现文件变了，会给出旧内容 */
+  private refresh(projectId: string) { setTimeout(() => { if (!this.closing) this.host.emit({ type: 'reload', projectId, side: 'now' }); }, 800).unref(); }
+
   private async write(p: Project, fn: () => Promise<void>) {
     try { await this.lock(p.id, fn); } catch (e) {
       if (e instanceof Unsaved) throw new Error('项目里有还没有存档的改动，请先存好再试');
       if (e instanceof Conflict) throw new Error('后来的改动也动了同样的地方，不能单独撤销。可以在“历史版本”里退回');
       throw e;
     }
-    this.host.emit({ type: 'reload', projectId: p.id, side: 'now' }); await this.pushView(p.id);
+    this.refresh(p.id); await this.pushView(p.id);
   }
 
   async diff(taskId: string): Promise<DiffFile[]> {
@@ -555,6 +565,8 @@ export class Engine implements Async<EngineApi> {
 }
 
 export const partition = (projectId: string) => `persist:app-${projectId}`;
+/** 设置 WAYLO_TIMES 时，把每一步的用时写到终端 */
+const timer = () => { let t = Date.now(); return (what: string) => { if (process.env.WAYLO_TIMES) console.log(`[用时] ${what} ${((Date.now() - t) / 1000).toFixed(1)} 秒`); t = Date.now(); }; };
 const listed = (files: string[]) => files.slice(0, 8).map((f) => `· ${f}`).join('\n') + (files.length > 8 ? `\n· 还有 ${files.length - 8} 处` : '');
 const run_ = (r: Recipe, dir: string, signal: AbortSignal) => run(r.manager, scriptArgs(r.manager, 'test', []), dir, { timeout: 180_000, signal, env: { CI: '1' } });
 

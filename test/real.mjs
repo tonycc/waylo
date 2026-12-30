@@ -23,7 +23,8 @@ const files = {
 for (const [f, s] of Object.entries(files)) { mkdirSync(join(path, f, '..'), { recursive: true }); writeFileSync(join(path, f), s); }
 
 const note = (name, ok, more = '') => { console.log(`${ok ? '通过' : '未通过'} | ${name} | ${more}`); if (!ok) process.exitCode = 1; };
-const app = await _electron.launch({ executablePath: electron, args: [join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user') } });
+const app = await _electron.launch({ executablePath: electron, args: [join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TIMES: '1' } });
+app.process().stdout.on('data', (b) => { for (const l of String(b).split('\n')) if (l.includes('[用时]')) console.log('    ' + l.trim()); });
 const secs = (t) => `${((Date.now() - t) / 1000).toFixed(1)} 秒`;
 try {
   const page = await app.firstWindow(); page.setDefaultTimeout(240_000);

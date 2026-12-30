@@ -68,7 +68,8 @@ export class Workspace {
 
   private eng(...args: string[]): Promise<string> { return git(this.dir, '--git-dir=' + this.store, '--work-tree=' + this.dir, ...args); }
 
-  async create(signal?: AbortSignal): Promise<void> {
+  /** 建好副本，只有代码。运行需要的依赖再用 carry 带过来。 */
+  async create(): Promise<void> {
     rmSync(this.root, { recursive: true, force: true }); mkdirSync(this.root, { recursive: true });
     this.base = this.saved = await git(this.project, 'rev-parse', 'HEAD');
     await Promise.all([
@@ -80,11 +81,10 @@ export class Workspace {
     const lines = [...EXCLUDE, 'node_modules/', ...(existsSync(own) ? readFileSync(own, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')) : [])];
     exclude(this.store, lines); exclude(join(this.dir, '.git'), lines);
     await this.eng('read-tree', this.base);
-    await this.carry(signal);
   }
 
   /** 带上没有进版本、但运行需要的内容：依赖和 .env 文件 */
-  private async carry(signal?: AbortSignal): Promise<void> {
+  async carry(signal?: AbortSignal): Promise<void> {
     const ignored = names(await git(this.project, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'));
     for (const raw of ignored) {
       const path = raw.replace(/\/$/, ''), last = path.split('/').at(-1)!;
