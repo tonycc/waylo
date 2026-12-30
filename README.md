@@ -29,3 +29,7 @@ Waylo 是面向新手开发者的多 agent 协作平台。你照常聊天，它�
 ## 说明
 
 Waylo 是独立项目，与 Anthropic、OpenAI 和 Google 没有关联。文中提到的产品名称归各自所有者所有。
+
+## 许可证
+
+[MIT](LICENSE)
