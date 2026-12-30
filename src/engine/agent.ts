@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import type { AgentInfo, AgentName } from '../shared/types.ts';
+import { version } from '../../package.json' with { type: 'json' };
 import { childEnv } from './env.ts';
 import { end, run, start, which } from './proc.ts';
 
@@ -76,7 +77,7 @@ export class AcpAgent implements Agent {
   static async open(name: AgentName, cwd: string, launch: Launch): Promise<AcpAgent> {
     const a = new AcpAgent(name, cwd, launch);
     try {
-      await a.request('initialize', { protocolVersion: 1, clientCapabilities: {} });
+      await a.request('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'waylo', title: 'Waylo', version } });
       const s = await a.request('session/new', { cwd, mcpServers: [], ...(launch.meta && { _meta: launch.meta }) });
       a.session = s.sessionId;
       await a.setMode(s);
