@@ -355,47 +355,130 @@ height:100vh;min-height:460px;display:flex;flex-direction:column;background:var(
 .wl .sug small{display:none}
 }
 @media (prefers-reduced-motion:reduce){.wl *,.wl *::after,.wl *::before{animation:none!important;transition:none!important}}
+
+.wl .gr .ty{margin-left:auto;font-size:12.5px;color:var(--mu);white-space:nowrap;padding-left:12px}
+.wl .gr .ty~.i,.wl .gr .ty~.spin{margin-left:0;flex:none}
+.wl .gr.soon{color:var(--mu)}
+.wl .addr .wh{padding:0 6px;color:var(--mu);font-size:13px}
+.wl .ver.flat{grid-template-columns:minmax(0,1fr)}
+.wl .lau{flex:1;min-height:0;overflow:auto;padding:20px;background:var(--side);border-top:1px solid var(--hair)}
+.wl .lau .tip{margin:12px 4px 0;max-width:46em}
+.wl .lau.side1 .tip{max-width:max(190px,calc(100% - 330px))}
+.wl .wel .gr{padding:8px 15px}
+.wl .lh{display:flex;align-items:center;gap:13px;padding:15px 16px 12px}
+.wl .lh .av{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-weight:600;font-size:18px;flex:none}
+.wl .lh h2{font-size:15.5px;line-height:1.4;color:var(--ink);margin:0;padding:0}
+.wl .lh .pv0{align-self:flex-start;margin-top:3px}
+.wl .rs{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mu)}
+.wl .rs i{width:7px;height:7px;border-radius:50%;background:var(--mu);opacity:.55;flex:none}
+.wl .rs.up i{background:var(--ok);opacity:1}
+.wl .la{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 16px 16px}
+.wl .lau .lines{margin:0;border-left:0;padding:12px 16px 14px;border-top:1px solid var(--hair)}
+.wl .lau .lines .wait{padding-left:22px;opacity:.6}
+.wl .fw{position:absolute;right:24px;bottom:24px;z-index:6;display:flex;flex-direction:column;animation:rise .22s ease-out;color:#1b2130}
+.wl .fw.phone{width:304px;height:min(640px,max(400px,calc(100% - 262px)));gap:8px}
+.wl .fw.desk{width:min(566px,calc(100% - 48px));height:min(420px,max(250px,calc(100% - 212px)));border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px rgba(20,20,40,.16),0 24px 60px -12px rgba(16,16,36,.42)}
+.wl .fb{display:flex;align-items:center;gap:10px;height:36px;padding:0 6px 0 13px;flex:none;background:#eeeef1;color:#3a3a45;font-size:13px;cursor:grab;touch-action:none;user-select:none}
+.wl .fb:active{cursor:grabbing}
+.wl .fb .lt{display:flex;align-items:center;height:28px;margin-left:-4px;padding:0 4px;border-radius:7px}
+.wl .fb strong{font-weight:500;flex:1}
+.wl .fb .ib{color:#5b5b68;width:28px;height:28px}
+.wl .fb .ib:hover{background:rgba(0,0,0,.07)}
+.wl .fw.phone .fb{border-radius:11px;box-shadow:0 0 0 1px rgba(20,20,40,.14),0 10px 26px -8px rgba(16,16,36,.4)}
+.wl .fp{flex:1;min-height:0;position:relative;display:flex}
+.wl .fw .site{width:100%;overflow:auto;background:#fff}
+.wl .fw.phone .fp{border-radius:38px;overflow:hidden;border:8px solid #17171c;background:#17171c;box-shadow:0 24px 60px -12px rgba(16,16,36,.5)}
+.wl .fw.phone .site{border-radius:30px;scrollbar-width:none}
+.wl .sb{position:absolute;inset:0 0 auto;height:30px;padding:8px 22px 0;color:#fff;font-size:12.5px;font-weight:600;line-height:1.2;z-index:2;pointer-events:none}
+.wl .sb i{position:absolute;left:50%;top:7px;width:74px;height:19px;border-radius:10px;background:#17171c;transform:translateX(-50%)}
+.wl .fw.droid .sb i{width:11px;height:11px;top:8px}
+.wl.dark .fw.desk{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 24px 60px -12px rgba(0,0,0,.7)}
+.wl.dark .fw.phone .fp{border-color:#33333a}
+@media (max-width:760px){.wl .fw{right:12px;bottom:12px}.wl .fw.back{display:none}.wl .fw.desk{width:calc(100% - 24px)}.wl .gr .ty{display:none}.wl .gr .ty~.i,.wl .gr .ty~.spin{margin-left:auto}}
 body{margin:0}
-.st{--co:#1f3c93;--ink:#17203a;--mu:#56607a;background:#fff;color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;min-height:100%;position:relative}
+.st{--co:#1f3c93;--ink:#1b2130;--mu:#5d6679;--ln:#e6e9f0;--bg:#f5f7fb;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;min-height:100%;position:relative;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
 .st *{box-sizing:border-box}
-.st h1,.st h2,.st h3{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC","Microsoft YaHei",serif;font-weight:700;margin:0;letter-spacing:.02em}
-.st .hero{background:#e3ebf5;color:#18295f;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:34px 30px 0;min-height:216px;overflow:hidden}
-.st .hero>div{padding-bottom:34px;flex:1 1 220px;min-width:0}
-.st .hero h1{font-size:35px;line-height:1.2;text-wrap:balance}
-.st .hero p{margin:10px 0 0;font-size:15px;color:#4a5880}
-.st .hero svg{flex:0 1 270px;min-width:0;width:270px;height:auto;display:block}
-.st main{padding:26px 30px 24px}
-.st h2{font-size:19px;margin-bottom:8px}
-.st ul{list-style:none;margin:0;padding:0}
-.st .co{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 0;border-top:1px solid #e6eaf3}
-.st .co>svg{background:#eef3f9;border-radius:12px;padding:9px 8px;width:60px;height:56px}
+.st h1,.st h2,.st h3,.st p,.st ul{margin:0;padding:0}.st ul{list-style:none}
+.st h1{font-size:16px;font-weight:600;line-height:1.4}.st h2{font-size:19px;font-weight:600;line-height:1.35}.st h3{font-size:15px;font-weight:600;line-height:1.4}
+.st button,.st input{font:inherit;color:inherit}
+.st button{cursor:pointer;border:0;background:none;padding:0}
+.st button:focus-visible,.st input:focus-visible{outline:3px solid #7d98ee;outline-offset:2px}
+.st .hd{display:flex;align-items:center;gap:10px;padding:11px 22px;background:#fff;border-bottom:1px solid var(--ln);min-height:56px}
+.st .lg{width:30px;height:30px;border-radius:9px;background:var(--co);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
+.st .hd nav{display:flex;gap:2px;margin-left:12px}
+.st .tab{height:32px;padding:0 12px;border-radius:8px;color:var(--mu);white-space:nowrap}
+.st .tab:hover{background:#f0f3f9}
+.st .tab[aria-current=true]{background:#e9eefa;color:var(--co);font-weight:600}
+.st .tab em{font-style:normal;font-size:12px;margin-left:5px;background:var(--co);color:#fff;border-radius:9px;padding:1px 6px}
+.st .own{margin-left:auto;width:28px;height:28px;border-radius:50%;background:#e4e8f1;color:#4b556b;display:grid;place-items:center;font-size:12.5px;flex:none}
+.st main{padding:20px 22px 24px;flex:1}
+.st .lead{color:var(--mu);margin:2px 0 14px}
+.st .box{background:#fff;border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.st .go{color:#fff;font-weight:600;border-radius:10px;min-height:36px;padding:7px 18px;background:var(--co);transition:background .5s,font-size .35s,padding .35s}
+.st .go.big{min-height:46px;padding:11px 26px;font-size:16.5px}
+.st .ln{background:#fff;color:var(--co);font-weight:600;border-radius:10px;min-height:36px;padding:7px 16px;box-shadow:inset 0 0 0 1.2px var(--co)}
+.st .co{display:grid;grid-template-columns:46px 46px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 16px;border-top:1px solid var(--ln)}
 .st .co:first-child{border-top:0}
-.st .co h3{font-size:17px}
-.st .co p{margin:1px 0 0;font-size:14px;color:var(--mu)}
-.st .co p b{color:#a3362b;font-weight:600}
-.st button{font:inherit;font-weight:600;font-size:14px;cursor:pointer;border:0;border-radius:999px;min-height:36px;padding:6px 18px;color:#fff;transition:background .5s,font-size .35s,padding .35s}
-.st button.big{min-height:46px;padding:10px 26px;font-size:16.5px}
-.st button.line{background:#fff;color:var(--co);box-shadow:inset 0 0 0 1.2px var(--co)}
-.st button:focus-visible,.st input:focus-visible{outline:3px solid #6f8cf0;outline-offset:2px}
-.st .full{font-size:15px;color:var(--mu);padding:8px 4px}
-.st footer{border-top:1px solid #e6eaf3;margin:0 30px;padding:16px 0 24px;font-size:13.5px;color:var(--mu)}
-.st footer p{margin:0}
-.st .shade{position:absolute;inset:0;background:rgba(20,30,66,.42);display:flex;align-items:flex-start;justify-content:center;padding:52px 18px}
-.st .shade form{position:sticky;top:24px}
-.st form{background:#fff;border-radius:16px;width:100%;max-width:340px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px rgba(10,20,60,.35)}
-.st label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu)}
-.st input{font:inherit;font-size:16px;color:var(--ink);padding:9px 11px;border:1px solid #bcc5da;border-radius:9px;width:100%;background:#fff}
+.st .co time{font-size:13px;color:var(--mu);line-height:1.4}.st .co time b{display:block;color:var(--ink);font-size:15px;font-weight:600}
+.st .co>svg{background:#eef2fa;border-radius:11px;padding:8px 6px;width:46px;height:46px}
+.st .co p{font-size:13px;color:var(--mu)}.st .co p b{color:#a3362b;font-weight:600}
+.st .seat{height:4px;border-radius:2px;background:#e8ecf4;margin-top:6px;max-width:150px;overflow:hidden}.st .seat i{display:block;height:100%;background:#8aa2e6;border-radius:2px}
+.st .full{color:var(--mu);padding:8px 4px}
+.st .ad{margin-top:12px;font-size:13px;color:var(--mu)}
+.st table{width:100%;border-collapse:collapse}
+.st th{font-size:13px;font-weight:500;color:var(--mu);text-align:left;padding:10px 8px 10px 16px;border-bottom:1px solid var(--ln)}
+.st td{padding:11px 8px 11px 16px;border-top:1px solid var(--ln)}.st tr:first-child td{border-top:0}
+.st .empty{padding:30px 18px;color:var(--mu);text-align:center}
+.st .shade{position:absolute;inset:0;background:rgba(22,28,48,.45);display:flex;align-items:flex-start;justify-content:center;padding:52px 18px;z-index:3}
+.st form{background:#fff;border-radius:16px;width:100%;max-width:330px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px rgba(10,20,60,.35);position:sticky;top:20px}
+.st form h2{font-size:17px}
+.st label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}
+.st input{font-size:15px;color:var(--ink);padding:9px 11px;border:1px solid #c3cad8;border-radius:9px;width:100%;background:#fff}
 .st .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-.st .err{margin:0;color:#a3362b;font-size:14px}
-.st .ok{margin:0;font-size:16px}
-.st table{width:100%;border-collapse:collapse;font-size:15px}
-.st th{font-size:14px;font-weight:500;color:var(--mu);text-align:left;padding:8px 8px 8px 0;border-bottom:1.5px solid var(--ink)}
-.st td{padding:11px 8px 11px 0;border-bottom:1px solid #dbe1f0}
-.st.pk [data-el]{cursor:crosshair}
-.st.pk [data-el]:hover{outline:2.5px solid #c2186f;outline-offset:3px;border-radius:4px}
-.st.ph footer{margin:0 20px}.st.ph .hero{padding:44px 20px 0;flex-wrap:wrap}.st.ph .hero h1{font-size:31px}.st.ph .hero>div{padding-bottom:6px}.st.ph .hero svg{width:220px;flex-basis:220px;margin-left:auto}
-.st.ph main{padding:18px 20px}.st.ph footer{padding:14px 20px 20px}.st.ph .co{grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px}.st.ph .co svg{width:44px}
-.st.ph button{padding-inline:14px}
+.st .err{color:#a3362b;font-size:13px}.st .ok{font-size:15px}
+.st.pk [data-el]{cursor:crosshair}.st.pk [data-el]:hover{outline:2.5px solid #c2186f;outline-offset:3px;border-radius:4px}
+.st.ph .hd{padding:14px 16px 10px;flex-wrap:wrap}.st.ph .hd nav{order:5;width:100%;margin:2px 0 0 -8px}.st.ph .tab{padding:0 9px}
+.st.ph main{padding:16px 14px 20px}.st.ph .co{grid-template-columns:40px minmax(0,1fr) auto;padding:12px}.st.ph .co>svg{display:none}
+.st.k-board{--co:#0f5f6b;--bg:#f4f7f7;--ln:#e2e9ea}
+.st.k-board .tab[aria-current=true]{background:#e2eeef}
+.st .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:12px}
+.st .kp>div{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:12px 16px}
+.st .kp span{font-size:13px;color:var(--mu)}.st .kp strong{display:block;font-size:23px;font-weight:600;line-height:1.35;letter-spacing:-.01em}
+.st .bars{display:flex;align-items:flex-end;gap:10px;height:148px;padding:12px 16px 10px}
+.st .bars>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:var(--mu);gap:4px}
+.st .bars i{width:100%;max-width:38px;border-radius:4px 4px 0 0;transition:background .5s,height .3s}
+.st .bars b{font-weight:500;color:var(--ink)}
+.st .cap2{display:flex;align-items:baseline;gap:8px;padding:12px 16px 0}.st .cap2 span{font-size:13px;color:var(--mu)}
+.st .rate{display:flex;align-items:center;gap:9px}.st .rate>.tr{flex:1;height:6px;border-radius:3px;background:#e6eced;overflow:hidden;max-width:120px}.st .rate i{display:block;height:100%;border-radius:3px;background:#7fb0b7}
+.st .bad td{background:#fdf1ef;color:#a3362b;font-weight:500}.st .bad .rate i{background:#cf5a4b}
+.st.k-money{--co:#1b5440;--bg:#fff;--ln:#e9ecea;font-size:13.5px}
+.st.k-money .mt{background:var(--co);color:#fff;padding:34px 18px 16px}
+.st.k-money .mt h1{font-size:15px;font-weight:600}
+.st.k-money .mt p{font-size:12.5px;color:#c5dbd2;margin-top:10px}
+.st.k-money .mt strong{font-size:30px;font-weight:600;line-height:1.25;letter-spacing:-.02em;display:block}
+.st.k-money .mt div{display:flex;gap:18px;font-size:12.5px;color:#c5dbd2;margin-top:4px}
+.st.k-money .mt .sb1{margin-top:12px;height:34px;width:100%;border-radius:17px;background:rgba(255,255,255,.15);color:#fff;font-weight:500}
+.st.k-money .bud{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.12)}
+.st.k-money .bud p{display:flex;justify-content:space-between;margin:0;color:#fff;font-weight:500;font-size:13.5px}
+.st.k-money .bud p button{font-weight:400;font-size:12.5px;color:#c5dbd2;text-decoration:underline;text-underline-offset:3px}
+.st.k-money .bud>.tr{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin:8px 0 6px;overflow:hidden}
+.st.k-money .bud i{display:block;height:100%;border-radius:3px;background:#a5dcc2;transition:width .4s}
+.st.k-money .bud small{font-size:12px;color:#c5dbd2}
+.st.k-money .bud.hot{background:#8c2f22}.st.k-money .bud.hot i{background:#ffc2b5}.st.k-money .bud.hot small,.st.k-money .bud.hot p button{color:#ffdcd4}
+.st .cat{padding:14px 18px 4px;display:grid;gap:7px}.st .cat li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;font-size:12.5px;color:var(--mu)}
+.st .cat .tr{height:7px;border-radius:4px;background:#edf1ef;overflow:hidden}.st .cat i{display:block;height:100%;background:#6fa88f;border-radius:4px}
+.st .ent{padding:4px 18px 8px;flex:1}.st .ent li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--ln)}.st .ent li:first-child{border-top:0}
+.st .ent div{flex:1;min-width:0;line-height:1.4}.st .ent small{display:block;font-size:12px;color:var(--mu)}
+.st .ent b{font-weight:600;transition:color .5s}.st .ent b.in{color:#1f7a4d}
+.st .add{position:sticky;bottom:0;padding:10px 18px 16px;background:linear-gradient(rgba(255,255,255,0),#fff 30%)}.st .add .go{width:100%;min-height:42px;border-radius:21px}
+.st.k-tool{--co:#5a3f9e;--bg:#fff;--ln:#eae8f0;font-size:13px}
+.st .rule{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#faf9fc;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.st .rule h1{font-size:14px;margin-right:auto}.st .rule label{flex-direction:row;align-items:center;gap:8px;white-space:nowrap}.st .rule input{width:120px;font-size:13px;padding:5px 9px;border-radius:7px}
+.st .fl{flex:1}.st .fl li{display:grid;grid-template-columns:18px minmax(0,1fr) 16px minmax(0,1fr);gap:9px;align-items:center;padding:8px 16px;border-top:1px solid var(--ln)}.st .fl li:first-child{border-top:0}
+.st .fl svg{width:17px;height:17px;fill:none;stroke:#8b83a3;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.st .fl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st .fl .nw{color:var(--co);font-weight:500}
+.st .fl .skip,.st .fl .skip .nw{color:#a9a5b5;font-weight:400}
+.st .bt{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--ln);color:var(--mu)}.st .bt .go{margin-left:auto;min-height:32px;padding:5px 16px;border-radius:8px}
 @media (prefers-reduced-motion:reduce){.st *{transition:none!important}}
 .host{display:contents}
 .wl .stop small{font-size:12.5px;font-weight:500}.wl .stop.next small{font-weight:400}.wl .stop.now small{color:var(--go)}
@@ -727,16 +810,22 @@ const VES = {
   plate: ['M29 5a21 20 0 1 0 .1 0z', 'M29 12a13 13 0 1 0 .1 0M29 18v14M29 25c-5-5-8-3-9-1 3 4 6 4 9 1zm0 0c5-5 8-3 9-1-3 4-6 4-9 1z'],
 };
 const COURSES = [
-  { id: 'pan', name: '釉下彩盘', when: '周日 15:00', price: 298, left: 1, v: 'plate', o: 3 },
-  { id: 'la', name: '拉坯入门', when: '周六 14:00', price: 268, left: 3, v: 'wheel', o: 1 },
-  { id: 'bei', name: '手捏杯子', when: '周日 10:00', price: 228, left: 0, v: 'cup', o: 2 },
+  { id: 'pan', name: '釉下彩盘', day: '周日', at: '15:00', price: 298, left: 1, v: 'plate', o: 3 },
+  { id: 'la', name: '拉坯入门', day: '周六', at: '14:00', price: 268, left: 3, v: 'wheel', o: 1 },
+  { id: 'bei', name: '手捏杯子', day: '周日', at: '10:00', price: 228, left: 0, v: 'cup', o: 2 },
 ];
+const SIGNS = [['阿青', '拉坯入门', '555-0112'], ['小周', '手捏杯子', '555-0126'], ['陈禾', '手捏杯子', '555-0131'], ['木木', '釉下彩盘', '555-0148'], ['老吴', '拉坯入门', '555-0163']].map((x) => ({ name: x[0], course: x[1], phone: x[2] }));
+const SPANS = { d: [['周四', 2.4], ['周五', 2.8], ['周六', 3.5], ['周日', 3.7], ['周一', 2.3], ['周二', 2.5], ['今天', 2.9]], w: [['三周前', 16.8], ['两周前', 18.2], ['上周', 17.5], ['这周', 20.1]] };
+const STORES = [['滨江店', '9,860', 112], ['老街店', '7,420', 96], ['大学城店', '6,310', 81], ['车站店', '5,050', 68]];
+const ENTRIES = [['午饭', '今天', '餐饮', -28], ['地铁', '今天', '交通', -6], ['工资', '昨天', '收入', 8200], ['超市', '昨天', '购物', -186.5], ['电影票', '周一', '娱乐', -45], ['房租', '12 月 1 日', '居住', -2400]];
+const FILES = ['IMG_2041.jpg', '行程说明.txt', 'IMG_2042.jpg', 'IMG_2050.jpg', '订单截图.pdf', 'IMG_2051.jpg'];
+const yuan = (n) => n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 let UID = 0;
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.uid = 'v' + (++UID);
-    this.state = { form: null, name: '', phone: '', count: '1', err: '', msg: '', mine: [] };
+    this.state = { form: null, name: '', phone: '', count: '1', err: '', msg: '', mine: [], page: 'home', span: 'd', more: [], pre: '旅行-', did: false, budget: 0 };
     this.last = props.run;
   }
   componentDidUpdate() {
@@ -745,41 +834,74 @@ class Component extends DCLogic {
     if (this.state.form) this.setState({ form: null, name: '', phone: '', msg: '', err: '' });
   }
   renderVals() {
-    const p = this.props, s = this.state, d = p.data || {};
+    const p = this.props, s = this.state, d = p.data || {}, app = d.app || 'class', fm = s.form;
     const waits = p.waits || s.mine;
     const list = d.sorted === false ? COURSES : [...COURSES].sort((a, b) => a.o - b.o);
-    const openForm = (kind, c) => () => this.setState({ form: { kind, c }, err: '', msg: '', count: '1' });
-    const isWait = s.form && s.form.kind === 'wait';
-    const page = p.page || 'home';
+    const openForm = (kind, c) => () => this.setState({ form: { kind, c }, err: '', msg: '', ...(c ? {} : { name: '', phone: '' }) });
+    const isWait = fm && fm.kind === 'wait', isSpend = !!fm && fm.kind === 'spend', isBud = !!fm && fm.kind === 'budget', small = isSpend || isBud;
+    const page = p.page || s.page, nav = (k) => () => (p.onEvent ? p.onEvent('nav', k) : this.setState({ page: k }));
     const set = (k) => (e) => this.setState({ [k]: e.target.value, err: '' });
+    const bars = SPANS[s.span], top = Math.max(...bars.map((x) => x[1]));
+    let stores = STORES.map((x) => ({ name: x[0], sum: x[1], pct: x[2], w: Math.min(100, x[2]) + '%', low: x[2] < 90, rate: x[2] + '%' })).map((x) => ({ ...x, cls: d.warn && x.low ? 'bad' : '' }));
+    if (d.warnTop) stores = [...stores.filter((x) => x.low), ...stores.filter((x) => !x.low)];
+    let ents = [...s.more, ...ENTRIES]; const spent = ents.filter((x) => x[3] < 0), out = -spent.reduce((a, x) => a + x[3], 0), inc = ents.filter((x) => x[3] > 0).reduce((a, x) => a + x[3], 0);
+    if (d.bysize) ents = [...ents].sort((a, b) => Math.abs(b[3]) - Math.abs(a[3]));
+    const by = {}; spent.forEach((x) => { by[x[2]] = (by[x[2]] || 0) - x[3]; });
+    const cap = s.budget + (d.carry ? 320 : 0), left = cap - out, used = cap ? out / cap : 0;
+    const pic = (f) => /\.jpg$/.test(f); let no = 0;
+    let files = FILES.map((f) => ({ a: f, b: !d.prev ? '' : !pic(f) ? '不改名' : s.pre + String(++no).padStart(2, '0') + '.jpg', cls: d.dim && !pic(f) ? 'skip' : '', p: pic(f), d: pic(f) ? 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01' : 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6' }));
+    if (d.dimLast) files = [...files.filter((f) => f.p), ...files.filter((f) => !f.p)];
     return {
-      cls: 'st' + (p.pick ? ' pk' : '') + (p.phone ? ' ph' : ''),
+      cls: 'st k-' + app + (p.pick ? ' pk' : '') + (p.phone ? ' ph' : ''),
+      isClass: app === 'class', isBoard: app === 'board', isMoney: app === 'money', isTool: app === 'tool',
       cap: (e) => {
         if (!p.pick || !p.onPick) return;
         const el = e.target.closest('[data-el]');
         e.preventDefault(); e.stopPropagation();
         if (el) p.onPick(el.dataset.el);
       },
-      ids: { a: this.uid + 'a', b: this.uid + 'b' }, urls: { a: 'url(#' + this.uid + 'a)', b: 'url(#' + this.uid + 'b)' },
-      home: page === 'home', listPage: page === 'list',
-      title: d.title || '周末陶艺课', sub: d.sub || '两小时，做一件能带回家的东西',
+      tabs: [['home', '课程'], ['sign', '报名名单'], ...(d.wait ? [['list', '候补名单']] : [])].map((x) => ({ name: x[1], on: page === x[0], n: x[0] === 'list' ? waits.length || '' : '', go: nav(x[0]) })),
+      home: page === 'home', signPage: page === 'sign', listPage: page === 'list', signs: SIGNS,
+      title: d.title || '约课', headText: d.head || '这个周末的课', sub: d.sub || '选好课，填个名字就能报名',
       addr: d.addr !== false, tab: p.thumb ? -1 : 0,
-      btnColor: d.btn || '#1f3c93', btnCls: d.big ? 'big' : '', waitLabel: d.waitLabel || '排候补',
-      courses: list.map((c) => ({ ...c, d1: VES[c.v][0], d2: VES[c.v][1], few: c.left > 0, isFull: !c.left, canWait: !c.left && !!d.wait, noWait: !c.left && !d.wait, join: openForm('join', c), wait: openForm('wait', c) })),
-      open: !!s.form && page === 'home' && !p.thumb, filling: !s.msg, msg: s.msg, err: s.err, multi: !!(isWait && d.multi),
-      formTitle: s.form ? (isWait ? '排候补：' : '报名：') + s.form.c.name : '', submitLabel: isWait ? '排上' : '报名',
+      btnColor: app === 'class' ? d.btn || '#1f3c93' : 'var(--co)', btnCls: 'go' + (d.big ? ' big' : ''), waitLabel: d.waitLabel || '排候补',
+      courses: list.map((c) => ({ ...c, d1: VES[c.v][0], d2: VES[c.v][1], pct: ((8 - c.left) / 8) * 100 + '%', few: c.left > 0, isFull: !c.left, canWait: !c.left && !!d.wait, noWait: !c.left && !d.wait, join: openForm('join', c), wait: openForm('wait', c) })),
+      avg: !!d.avg, spans: [['d', '近 7 天'], ['w', '近 4 周']].map((x) => ({ name: x[1], on: s.span === x[0], go: () => this.setState({ span: x[0] }) })),
+      bars: bars.map((x) => ({ k: x[0], v: x[1].toFixed(1), h: Math.round((x[1] / top) * 82) + 'px' })), barColor: d.bar || '#3d8b97', stores,
+      cats: !!d.cats, out: yuan(out), inc: yuan(inc), rest: yuan(inc - out),
+      catList: Object.keys(by).sort((a, b) => by[b] - by[a]).slice(0, 4).map((k) => ({ k, w: Math.max(2, (by[k] / out) * 100) + '%', p: by[k] / out < 0.01 ? '不到 1%' : Math.round((by[k] / out) * 100) + '%' })),
+      entries: ents.map((x) => ({ name: x[0], day: x[1], k: x[2], sum: (x[3] > 0 ? '+' : '-') + yuan(Math.abs(x[3])), cls: x[3] > 0 ? 'in' : '', color: x[3] < 0 && d.exp ? d.exp : null })),
+      openEntry: openForm('spend'), openBudget: openForm('budget'), budOff: !!d.budget && !s.budget, budOn: !!d.budget && !!s.budget, budCls: 'bud' + (used >= 0.8 ? ' hot' : ''), budW: Math.min(100, used * 100) + '%',
+      budText: left >= 0 ? '还能花 ¥' + yuan(left) : '超了 ¥' + yuan(-left), budNote: (left < 0 ? '这个月已经超过预算' : used >= 0.8 ? '已经花到 ' + Math.floor(used * 100) + '%，省着点花' : '预算 ¥' + yuan(s.budget)) + (d.carry ? '，含上个月省下的 ¥320' : ''), pre: s.pre, setPre: (e) => this.setState({ pre: e.target.value.slice(0, 12), did: false }), files, prevOn: !!d.prev,
+      toolMsg: s.did ? '已经改好 4 个文件名' : '4 个文件会改名', runTool: () => this.setState({ did: true }),
+      open: !!fm && page === 'home' && !p.thumb, filling: !s.msg, msg: s.msg, err: s.err, multi: !!(isWait && d.multi), booking: !!fm && !small, spending: isSpend, budgeting: isBud,
+      formTitle: !fm ? '' : isBud ? '每月预算' : isSpend ? '记一笔支出' : (isWait ? '排候补：' : '报名：') + fm.c.name, submitLabel: isBud ? '保存' : isSpend ? '记下' : isWait ? '排上' : '报名', cancelLabel: small ? '取消' : isWait ? '先不排了' : '先不报了',
       name: s.name, phone: s.phone, count: s.count, setName: set('name'), setPhone: set('phone'), setCount: set('count'),
       close: () => this.setState({ form: null, msg: '', err: '' }),
       submit: (e) => {
         e.preventDefault();
-        const name = s.name.trim(), phone = s.phone.replace(/\D/g, '');
+        const name = s.name.trim();
+        if (isBud) {
+          const n = Math.round(parseFloat(s.phone) * 100) / 100;
+          if (!(n > 0) || n > 9999999) return this.setState({ err: '预算要大于 0，请重新填。' });
+          if (p.onEvent) p.onEvent('budget', n, out / (n + (d.carry ? 320 : 0)) >= 0.8);
+          return this.setState({ budget: n, form: null });
+        }
+        if (isSpend) {
+          const n = parseFloat(s.phone);
+          if (!name) return this.setState({ err: '请写一下花在哪里。' });
+          if (!(n > 0) || n > 999999) return this.setState({ err: '请填一个正确的金额。' });
+          if (p.onEvent) p.onEvent('spent');
+          return this.setState({ more: [[name.slice(0, 12), '今天', '其他', -Math.round(n * 100) / 100], ...s.more], form: null });
+        }
+        const phone = s.phone.replace(/\D/g, '');
         if (!name) return this.setState({ err: '请填一下名字。' });
         if (phone.length < 7) return this.setState({ err: '手机号好像没填完整。' });
-        if (!isWait) return this.setState({ msg: name + '，报名成功，' + s.form.c.when + '见。' });
+        if (!isWait) return this.setState({ msg: name + '，报名成功，' + fm.c.day + ' ' + fm.c.at + ' 见。' });
         const i = waits.findIndex((w) => w.phone === phone);
         if (i >= 0 && !d.multi) { p.onEvent && p.onEvent('again'); return this.setState({ msg: '这个手机号已经在名单里了，排在第 ' + (i + 1) + ' 位，不用重复排。' }); }
         const n = Math.max(1, Math.min(6, parseInt(s.count, 10) || 1));
-        const one = { name: name + (d.multi && n > 1 ? '（' + n + ' 人）' : ''), phone, course: s.form.c.name };
+        const one = { name: name + (d.multi && n > 1 ? '（' + n + ' 人）' : ''), phone, course: fm.c.name };
         if (p.onEvent) p.onEvent('wait', one, n); else this.setState({ mine: [...waits, one] });
         this.setState({ msg: '排上了，' + name + '。你在第 ' + (waits.length + 1) + ' 位，有空位会给你打电话。' });
       },
@@ -788,27 +910,28 @@ class Component extends DCLogic {
   }
 }
 Component.prototype.render = function () { const v = this.renderVals(); return h(F, null,
-h("div",{className:v.cls,"onClickCapture":v.cap}," ",(v.home)?h(F,null," ",h("header",{className:"hero"}," ",h("div",null,h("h1",{"data-el":"标题"},N(v.title)),h("p",{"data-el":"介绍文字"},N(v.sub)))," ",h("svg",{"viewBox":"0 0 270 170","aria-hidden":"true"},h("defs",null,h("clipPath",{"id":v.ids?.a},h("path",{"d":"M84 6h30c0 14-9 18-9 30 0 14 33 28 33 68 0 34-19 56-39 56s-39-22-39-56c0-40 33-54 33-68 0-12-9-16-9-30z"})),h("clipPath",{"id":v.ids?.b},h("path",{"d":"M150 96h92c0 34-18 64-46 64s-46-30-46-64z"}))),h("g",{"clipPath":v.urls?.a},h("rect",{"x":"50","y":"0","width":"100","height":"170","fill":"#ffffff"}),h("path",{"d":"M112 0h50v170h-62c22-10 30-34 26-66-3-30-20-40-20-66z","fill":"#dbe3f3"}),h("path",{"d":"M56 40h90M56 46h90M56 142h90","stroke":"#1f3c93","strokeWidth":"3","fill":"none"}),h("path",{"d":"M70 112c16-34 44-34 58-4M99 88v44M99 104c-8-10-16-10-20-6 4 10 12 12 20 6zm0 0c8-10 16-10 20-6-4 10-12 12-20 6zM99 122c-8-8-15-8-18-4 4 8 11 9 18 4zm0 0c8-8 15-8 18-4-4 8-11 9-18 4z","stroke":"#1f3c93","strokeWidth":"2.6","fill":"#8aa2e6"})),h("g",{"clipPath":v.urls?.b},h("rect",{"x":"146","y":"90","width":"100","height":"80","fill":"#ffffff"}),h("path",{"d":"M218 90h30v76h-60c20-16 30-42 30-76z","fill":"#d3dcf5"}),h("path",{"d":"M146 106h100","stroke":"#1f3c93","strokeWidth":"3"}),h("path",{"d":"M152 122q8-11 16 0t16 0 16 0 16 0 16 0 16 0M160 136q8-11 16 0t16 0 16 0 16 0 16 0","stroke":"#1f3c93","strokeWidth":"2.6","fill":"none"})),h("path",{"d":"M20 160h232v10H20z","fill":"#b9c9e2"}),h("path",{"d":"M22 160c0-18 4-30 6-34h20c2 4 6 16 6 34z","fill":"#8aa2e6"}),h("path",{"d":"M42 126h6c2 4 6 16 6 34h-10c0-14 0-24-2-34z","fill":"#6681d2"}))," ")," ",h("main",null," ",h("h2",{"data-el":"小标题"},"这个周末的课")," ",h("ul",null,(v.courses||[]).map((c,i)=>h(F,{key:i},h("li",{className:"co"}," ",h("svg",{"viewBox":"0 0 58 50","width":"58","aria-hidden":"true"},h("path",{"d":c?.d1,"fill":"#e8edfb","stroke":"#1f3c93","strokeWidth":"2","strokeLinejoin":"round"}),h("path",{"d":c?.d2,"fill":"none","stroke":"#1f3c93","strokeWidth":"2","strokeLinecap":"round"}))," ",h("div",null,h("h3",null,N(c?.name)),h("p",null,N(c?.when),"，",N(c?.price)," 元，",(c?.few)?h(F,null,"还剩 ",N(c?.left)," 位"):null,(c?.isFull)?h(F,null,h("b",null,"已报满")):null))," ",h("div",null," ",(c?.few)?h(F,null,h("button",{"type":"button","data-el":"报名按钮",className:v.btnCls,style:S("background: "+T(v.btnColor)),"tabIndex":v.tab,"onClick":c?.join},"报名")):null," ",(c?.canWait)?h(F,null,h("button",{"type":"button","data-el":"候补按钮",className:"line","tabIndex":v.tab,"onClick":c?.wait},N(v.waitLabel))):null," ",(c?.noWait)?h(F,null,h("span",{className:"full"},"已满")):null," ")," "))))," ")," ",h("footer",{"data-el":"页脚"},(v.addr)?h(F,null,h("p",null,"上课地址：青石巷 18 号二楼，提前 10 分钟到就好")):null,h("p",null,"有问题打电话：555-0137"))," "):null," ",(v.listPage)?h(F,null," ",h("main",null," ",h("h2",null,"候补名单")," ",h("p",{style:S("margin: 0 0 14px; color: #56607a")},"这一页只有你登录后能看到。有人退课时，从上往下联系。")," ",(v.hasWait)?h(F,null," ",h("table",null,h("thead",null,h("tr",null,h("th",{"scope":"col"},"顺序"),h("th",{"scope":"col"},"名字"),h("th",{"scope":"col"},"手机号"),h("th",{"scope":"col"},"课程"))),h("tbody",null,(v.waits||[]).map((w,i)=>h(F,{key:i},h("tr",null,h("td",null,N(w?.no)),h("td",null,N(w?.name)),h("td",null,N(w?.phone)),h("td",null,N(w?.course)))))))," "):null," ",(v.noWaits)?h(F,null,h("p",{style:S("margin: 0; padding: 26px 0; border-top: 1.5px solid #17203a")},"还没有人排候补。回到首页，给“手捏杯子”排一个试试。")):null," ")," "):null," ",(v.open)?h(F,null," ",h("div",{className:"shade"}," ",h("form",{"onSubmit":v.submit,"aria-label":v.formTitle}," ",h("h2",null,N(v.formTitle))," ",(v.filling)?h(F,null," ",h("label",null,"名字",h("input",{"name":"n","autoComplete":"off","value":v.name,"onChange":v.setName,"placeholder":"怎么称呼你"}))," ",h("label",null,"手机号",h("input",{"name":"p","autoComplete":"off","inputMode":"numeric","value":v.phone,"onChange":v.setPhone,"placeholder":"有空位时联系你"}))," ",(v.multi)?h(F,null,h("label",null,"一共几个人",h("input",{"name":"c","autoComplete":"off","inputMode":"numeric","value":v.count,"onChange":v.setCount}))):null," ",(v.err)?h(F,null,h("p",{className:"err","role":"alert"},N(v.err))):null," ",h("div",{className:"row"},h("button",{"type":"button",className:"line","onClick":v.close},"先不排了"),h("button",{"type":"submit",style:S("background: "+T(v.btnColor))},N(v.submitLabel)))," "):null," ",(v.msg)?h(F,null,h("p",{className:"ok","role":"status"},N(v.msg)),h("div",{className:"row"},h("button",{"type":"button",style:S("background: "+T(v.btnColor)),"onClick":v.close},"好的"))):null," ")," ")," "):null," ")); };
+h("div",{className:v.cls,"onClickCapture":v.cap}," ",(v.isClass)?h(F,null," ",h("header",{className:"hd"},h("span",{className:"lg","aria-hidden":"true"},"约"),h("h1",{"data-el":"标题"},N(v.title)),h("nav",{"aria-label":"页面"},(v.tabs||[]).map((t,i)=>h(F,{key:i},h("button",{"type":"button",className:"tab","aria-current":t?.on,"tabIndex":v.tab,"onClick":t?.go},N(t?.name),(t?.n)?h(F,null,h("em",null,N(t?.n))):null)))),h("span",{className:"own","aria-hidden":"true"},"我"))," ",(v.home)?h(F,null," ",h("main",null," ",h("h2",{"data-el":"小标题"},N(v.headText))," ",h("p",{className:"lead","data-el":"介绍文字"},N(v.sub))," ",h("ul",{className:"box"},(v.courses||[]).map((c,i)=>h(F,{key:i},h("li",{className:"co"}," ",h("time",null,h("b",null,N(c?.day)),N(c?.at))," ",h("svg",{"viewBox":"0 0 58 50","aria-hidden":"true"},h("path",{"d":c?.d1,"fill":"#dbe4fa","stroke":"#1f3c93","strokeWidth":"2.4","strokeLinejoin":"round"}),h("path",{"d":c?.d2,"fill":"none","stroke":"#1f3c93","strokeWidth":"2.4","strokeLinecap":"round"}))," ",h("div",null,h("h3",null,N(c?.name)),h("p",null,N(c?.price)," 元，",(c?.few)?h(F,null,"还剩 ",N(c?.left)," 位"):null,(c?.isFull)?h(F,null,h("b",null,"已报满")):null),h("div",{className:"seat","aria-hidden":"true"},h("i",{style:S("width: "+T(c?.pct))})))," ",h("div",null," ",(c?.few)?h(F,null,h("button",{"type":"button","data-el":"报名按钮",className:v.btnCls,style:S("background: "+T(v.btnColor)),"tabIndex":v.tab,"onClick":c?.join},"报名")):null," ",(c?.canWait)?h(F,null,h("button",{"type":"button","data-el":"候补按钮",className:"ln","tabIndex":v.tab,"onClick":c?.wait},N(v.waitLabel))):null," ",(c?.noWait)?h(F,null,h("span",{className:"full"},"已满")):null," ")," "))))," ",(v.addr)?h(F,null,h("p",{className:"ad","data-el":"上课地址"},"上课地址：青石巷 18 号二楼，提前 10 分钟到就好")):null," ")," "):null," ",(v.signPage)?h(F,null," ",h("main",null,h("h2",null,"报名名单"),h("p",{className:"lead"},"只有店主登录后能看到。")," ",h("div",{className:"box"},h("table",null,h("thead",null,h("tr",null,h("th",{"scope":"col"},"名字"),h("th",{"scope":"col"},"课程"),h("th",{"scope":"col"},"手机号"))),h("tbody",null,(v.signs||[]).map((w,i)=>h(F,{key:i},h("tr",null,h("td",null,N(w?.name)),h("td",null,N(w?.course)),h("td",null,N(w?.phone)))))))))," "):null," ",(v.listPage)?h(F,null," ",h("main",null,h("h2",null,"候补名单"),h("p",{className:"lead"},"只有店主登录后能看到。有人退课时，从上往下联系。")," ",h("div",{className:"box"}," ",(v.hasWait)?h(F,null,h("table",null,h("thead",null,h("tr",null,h("th",{"scope":"col"},"顺序"),h("th",{"scope":"col"},"名字"),h("th",{"scope":"col"},"手机号"),h("th",{"scope":"col"},"课程"))),h("tbody",null,(v.waits||[]).map((w,i)=>h(F,{key:i},h("tr",null,h("td",null,N(w?.no)),h("td",null,N(w?.name)),h("td",null,N(w?.phone)),h("td",null,N(w?.course)))))))):null," ",(v.noWaits)?h(F,null,h("p",{className:"empty"},"还没有人排候补。回到“课程”，给“手捏杯子”排一个试试。")):null," "))," "):null," "):null," ",(v.isBoard)?h(F,null," ",h("header",{className:"hd"},h("span",{className:"lg","aria-hidden":"true"},"店"),h("h1",{"data-el":"标题"},N(v.title)),h("nav",{"aria-label":"时间范围"},(v.spans||[]).map((t,i)=>h(F,{key:i},h("button",{"type":"button",className:"tab","aria-current":t?.on,"tabIndex":v.tab,"onClick":t?.go},N(t?.name))))),h("span",{className:"own","aria-hidden":"true"},"我"))," ",h("main",null," ",h("div",{className:"kp"},h("div",null,h("span",null,"今天营业额"),h("strong",null,"¥28,640")),h("div",null,h("span",null,"今天订单"),h("strong",null,"312")),(v.avg)?h(F,null,h("div",{"data-el":"客单价"},h("span",null,"客单价"),h("strong",null,"¥91.8"))):null)," ",h("div",{className:"box",style:S("margin-bottom: 12px"),"data-el":"门店表格"},h("table",null,h("thead",null,h("tr",null,h("th",{"scope":"col"},"门店"),h("th",{"scope":"col"},"今天营业额"),h("th",{"scope":"col"},"完成目标"))),h("tbody",null,(v.stores||[]).map((s,i)=>h(F,{key:i},h("tr",{className:s?.cls},h("td",null,N(s?.name)),h("td",null,"¥",N(s?.sum)),h("td",null,h("div",{className:"rate"},h("span",{className:"tr","aria-hidden":"true"},h("i",{style:S("width: "+T(s?.w))})),N(s?.rate)))))))))," ",h("div",{className:"box","data-el":"柱状图"},h("div",{className:"cap2"},h("h3",null,"营业额"),h("span",null,"单位：万元")),h("div",{className:"bars"},(v.bars||[]).map((b,i)=>h(F,{key:i},h("div",null,h("b",null,N(b?.v)),h("i",{style:S("height: "+T(b?.h)+"; background: "+T(v.barColor))}),N(b?.k))))))," ",h("p",{className:"ad"},"完成目标不到 90% 算没达标。")," ")," "):null," ",(v.isMoney)?h(F,null," ",h("header",{className:"mt"},h("h1",null,N(v.title)),h("p",null,"12 月支出"),h("strong",null,"¥",N(v.out)),h("div",null,h("span",null,"收入 ¥",N(v.inc)),h("span",null,"结余 ¥",N(v.rest)))," ",(v.budOff)?h(F,null,h("button",{"type":"button",className:"sb1","onClick":v.openBudget},"设一个每月预算")):null," ",(v.budOn)?h(F,null,h("section",{className:v.budCls,"aria-label":"每月预算"},h("p",null,N(v.budText),h("button",{"type":"button","onClick":v.openBudget},"改预算")),h("span",{className:"tr","aria-hidden":"true"},h("i",{style:S("width: "+T(v.budW))})),h("small",null,N(v.budNote)))):null," ")," ",(v.cats)?h(F,null,h("ul",{className:"cat"},(v.catList||[]).map((c,i)=>h(F,{key:i},h("li",null,N(c?.k),h("span",{className:"tr","aria-hidden":"true"},h("i",{style:S("width: "+T(c?.w))})),N(c?.p)))))):null," ",h("ul",{className:"ent"},(v.entries||[]).map((e,i)=>h(F,{key:i},h("li",null,h("div",null,N(e?.name),h("small",null,N(e?.day),"，",N(e?.k))),h("b",{className:e?.cls,style:S("color: "+T(e?.color))},N(e?.sum))))))," ",h("div",{className:"add"},h("button",{"type":"button",className:"go","onClick":v.openEntry},"记一笔"))," "):null," ",(v.isTool)?h(F,null," ",h("div",{className:"rule"},h("h1",null,N(v.title)),h("label",null,"新名字开头",h("input",{"name":"pre","autoComplete":"off","value":v.pre,"onChange":v.setPre})))," ",h("ul",{className:"fl"},(v.files||[]).map((f,i)=>h(F,{key:i},h("li",{className:f?.cls},h("svg",{"viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":f?.d})),h("span",null,N(f?.a)),(v.prevOn)?h(F,null,h("svg",{"viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12h13M13 7l5 5-5 5"})),h("span",{className:"nw"},N(f?.b))):null))))," ",h("div",{className:"bt"},h("span",{"role":"status"},N(v.toolMsg)),h("button",{"type":"button",className:"go","onClick":v.runTool},"开始改名"))," "):null," ",(v.open)?h(F,null," ",h("div",{className:"shade"}," ",h("form",{"onSubmit":v.submit,"aria-label":v.formTitle}," ",h("h2",null,N(v.formTitle))," ",(v.filling)?h(F,null," ",(v.booking)?h(F,null," ",h("label",null,"名字",h("input",{"name":"n","autoComplete":"off","value":v.name,"onChange":v.setName,"placeholder":"怎么称呼你"}))," ",h("label",null,"手机号",h("input",{"name":"p","autoComplete":"off","inputMode":"numeric","value":v.phone,"onChange":v.setPhone,"placeholder":"有空位时联系你"}))," ",(v.multi)?h(F,null,h("label",null,"一共几个人",h("input",{"name":"c","autoComplete":"off","inputMode":"numeric","value":v.count,"onChange":v.setCount}))):null," "):null," ",(v.spending)?h(F,null," ",h("label",null,"花在哪里",h("input",{"name":"n","autoComplete":"off","value":v.name,"onChange":v.setName,"placeholder":"例如：咖啡"}))," ",h("label",null,"多少钱",h("input",{"name":"p","autoComplete":"off","inputMode":"decimal","value":v.phone,"onChange":v.setPhone,"placeholder":"0.00"}))," "):null," ",(v.budgeting)?h(F,null," ",h("label",null,"每个月最多花多少",h("input",{"name":"b","autoComplete":"off","inputMode":"decimal","value":v.phone,"onChange":v.setPhone,"placeholder":"例如：4000"}))," "):null," ",(v.err)?h(F,null,h("p",{className:"err","role":"alert"},N(v.err))):null," ",h("div",{className:"row"},h("button",{"type":"button",className:"ln","onClick":v.close},N(v.cancelLabel)),h("button",{"type":"submit",className:"go",style:S("background: "+T(v.btnColor))},N(v.submitLabel)))," "):null," ",(v.msg)?h(F,null,h("p",{className:"ok","role":"status"},N(v.msg)),h("div",{className:"row"},h("button",{"type":"button",className:"go",style:S("background: "+T(v.btnColor)),"onClick":v.close},"好的"))):null," ")," ")," "):null," ")); };
 return Component;
 })();
 const Main = (() => {
 const S1 = '把报名按钮改成绿色，再大一点';
 const S2 = '课程报满后，让客人可以排候补';
 const S3 = '以后想加一个老师介绍';
-const SCENES = [['start', '打开项目'], ['chat', '开始聊天'], ['small', '界面小改'], ['plan', '说清楚'], ['work', '分工进行'], ['quota', '额度用完'], ['decide', '你来决定'], ['trial', '请你试用'], ['done', '已经用上'], ['set', '工作方式']];
+const SCENES = [['start', '打开项目'], ['chat', '开始聊天'], ['small', '界面小改'], ['plan', '说清楚'], ['work', '分工进行'], ['quota', '额度用完'], ['decide', '你来决定'], ['trial', '请你试用'], ['done', '已经用上'], ['phone', '手机应用'], ['desk', '桌面应用'], ['set', '工作方式']];
+const FLOW = ['plan', 'work', 'quota', 'decide', 'trial', 'done'];
 const COLORS = [['红', '#b3261e'], ['橙', '#ad4a08'], ['黄', '#856404'], ['绿', '#1f7a4d'], ['蓝', '#1f5fae'], ['紫', '#6b3fa0'], ['粉', '#b83271'], ['黑', '#1c1c1c'], ['灰', '#55606b'], ['棕', '#7a4a26']];
 const STAGES = {
   small: [
     { id: 'do', name: '修改', about: '听懂你说的，直接动手改。', who: true, note: true },
-    { id: 'auto', name: '自动检查', about: '打开网页看一遍：页面能不能用，手机上乱不乱，有没有动到别的地方。由 Waylo 自己做，不花 AI 额度。' },
-    { id: 'check', name: '另一个 AI 再看一遍', about: '多花一点时间和额度，适合你特别在意的页面。', who: true, can: true },
+    { id: 'auto', name: '自动检查', about: '把应用打开看一遍：能不能用，画面乱不乱，有没有动到别的地方。由 Waylo 自己做，不花 AI 额度。' },
+    { id: 'check', name: '另一个 AI 再看一遍', about: '多花一点时间和额度，适合你特别在意的地方。', who: true, can: true },
     { id: 'save', name: '保存新版本', about: '马上就能看到，随时能撤销。' },
   ],
   feat: [
-    { id: 'talk', name: '说清楚', about: '先看你的网页，再用大白话写出要做什么、不做什么。你点头后才会动手。', who: true, note: true },
+    { id: 'talk', name: '说清楚', about: '先看你的应用，再用大白话写出要做什么、不做什么。你点头后才会动手。', who: true, note: true },
     { id: 'do', name: '开发', about: '只做说好的内容。动到范围外的代码会被拦下并还原。', who: true, note: true },
     { id: 'check', name: '检查', about: '换一个 AI 从头试一遍。它只提问题，不改代码。', who: true, max: true, can: true },
-    { id: 'try', name: '请你试用', about: '你在预览里亲手试过，再决定用不用。关掉后，检查通过就直接用上，仍然可以撤销。', can: true },
+    { id: 'try', name: '请你试用', about: '你亲手试过，再决定用不用。网页应用在预览里试；手机和桌面应用由 Waylo 启动，在模拟器或自己的窗口里试。关掉后，检查通过就直接用上，仍然可以撤销。', can: true },
     { id: 'save', name: '用上', about: '保存成新版本，随时能退回。' },
   ],
 };
@@ -816,14 +939,169 @@ const freshSop = () => ({
   small: { do: { who: 'auto', note: '' }, check: { who: 'auto', on: false } },
   feat: { talk: { who: 'auto', note: '' }, do: { who: 'auto', note: '' }, check: { who: 'auto', on: true, max: '2' }, try: { on: true } },
 });
-const BASE = { title: '周末陶艺课', sub: '两小时，做一件能带回家的东西', btn: '#1f3c93', big: false, wait: false, multi: false, waitLabel: '排候补', sorted: false, addr: false };
+const KINDS = { web: '网页应用', phone: '手机应用', desk: '桌面应用' };
+const val = (tx, re) => { const m = tx.match(re); return m ? m[m.length - 1].replace(/^[\s：:“"「『]+|[\s”"」』。.！!]+$/g, '').slice(0, 24) : ''; };
+const TO = /(?:的字|的文字|文字|内容)?\s*[”"」]?\s*(?:改成|改为|换成|改叫|变成|叫做|叫)\s*(.+)$/;
+const hue = (tx) => COLORS.find((x) => tx.includes(x[0] + '色') || new RegExp('(成|为|用|要|点|标)' + x[0]).test(tx));
+const retitle = (tx, pk) => { const v = (pk === '标题' || (!pk && /标题|应用名|名字/.test(tx))) && val(tx, TO); return v ? { p: { title: v.slice(0, 12) }, say: ['把标题改成“' + v.slice(0, 12) + '”'], name: '改标题' } : null; };
+const ADDR = '<p>上课地址：青石巷 18 号二楼，提前 10 分钟到就好</p>';
+
+/* 每个示例应用：资料、以前做过的任务、听得懂的小改动、改动对应的代码、可以做的新功能 */
+const APPS = {
+  class: {
+    name: '约课', kind: 'web', av: '约', bg: '#dde7f3', fg: '#1f3c93', dir: 'booking', when: '昨天打开过',
+    sugs: [S1, S2, S3], tip: '或者点“指给它看”，在预览里选中标题，再写“改成 青石巷约课”',
+    base: { app: 'class', title: '约课', head: '这个周末的课', sub: '选好课，填个名字就能报名', btn: '#1f3c93', big: false, wait: false, multi: false, waitLabel: '排候补', sorted: false, addr: false },
+    old: [
+      { title: '加上上课地址', text: '页面最下面加上上课地址：青石巷 18 号二楼', patch: { addr: true }, steps: ['找到页面底部', '加上地址，写明提前 10 分钟到'], when: '昨天', time: '昨天 16:20' },
+      { title: '课程按时间排序', text: '课程按上课时间排一下，早的在前面', patch: { sorted: true }, steps: ['找到课程列表', '改成按上课时间排，早的在前面'], when: '今天', time: '今天 09:12' },
+    ],
+    pages: { home: '课程', sign: '报名名单', list: '候补名单' },
+    parse(tx, pk, site) {
+      let v;
+      if ((pk === '候补按钮' || (site.wait && /候补/.test(tx))) && (v = val(tx, TO))) return { p: { waitLabel: v.slice(0, 10) }, say: ['把候补按钮的字改成“' + v.slice(0, 10) + '”'], name: '候补按钮改名' };
+      if (/按钮|报名/.test(tx) || pk === '报名按钮' || pk === '候补按钮') {
+        const p = {}, say = [], names = [], c = hue(tx);
+        if (c) { p.btn = c[1]; say.push('把按钮改成' + c[0] + '色'); names.push(c[0] + '色'); }
+        if (/大(一)?(点|些)|放大|更大|变大|显眼|醒目|明显/.test(tx)) { p.big = true; say.push('按钮放大，手机上也更好点'); names.push('更大'); }
+        else if (/小(一)?(点|些)|缩小|更小|变小/.test(tx)) { p.big = false; say.push('按钮缩小一点'); names.push('更小'); }
+        if (names.length) return { p, say, name: '报名按钮：' + names.join('、') };
+      }
+      if (pk === '小标题' && (v = val(tx, TO))) return { p: { head: v }, say: ['把小标题改成“' + v + '”'], name: '改小标题' };
+      if ((pk === '介绍文字' || /介绍|副标题/.test(tx)) && (v = val(tx, TO))) return { p: { sub: v }, say: ['把介绍文字改成“' + v + '”'], name: '改介绍文字' };
+      if (/地址/.test(tx) || pk === '上课地址') {
+        if (/去掉|隐藏|不要|删/.test(tx)) return { p: { addr: false }, say: ['把页面底部的上课地址去掉'], name: '去掉上课地址' };
+        if (/加上|显示|放回/.test(tx)) return { p: { addr: true }, say: ['在页面底部加上上课地址'], name: '加上上课地址' };
+      }
+      return null;
+    },
+    code(p, b, add) {
+      if (p.btn) add('src/components/SignupButton.css', 'background: ' + b.btn + ';', 'background: ' + p.btn + ';');
+      if ('big' in p) add('src/components/SignupButton.css', p.big ? 'padding: 7px 18px;' : 'padding: 11px 26px;', p.big ? 'padding: 11px 26px;' : 'padding: 7px 18px;');
+      if (p.title) add('src/components/AppBar.jsx', '<h1>' + b.title + '</h1>', '<h1>' + p.title + '</h1>');
+      if (p.head) add('src/pages/Courses.jsx', '<h2>' + b.head + '</h2>', '<h2>' + p.head + '</h2>');
+      if (p.sub) add('src/pages/Courses.jsx', '<p>' + b.sub + '</p>', '<p>' + p.sub + '</p>');
+      if (p.waitLabel) add('src/components/CourseRow.jsx', '<WaitlistButton>' + b.waitLabel + '</WaitlistButton>', '<WaitlistButton>' + p.waitLabel + '</WaitlistButton>');
+      if ('addr' in p) add('src/pages/Courses.jsx', p.addr ? '' : ADDR, p.addr ? ADDR : '');
+      if (p.sorted) add('src/pages/Courses.jsx', 'courses.map(renderCourse)', 'sortByTime(courses).map(renderCourse)');
+    },
+    feat: {
+      key: 'wait', re: /候补|排队|报满|满员/, title: '报满的课可以排候补', head: '我准备这样做：给报满的课加上候补',
+      again: '候补已经在用了。想改哪里，可以直接说，比如“把候补按钮改成 有空位告诉我”。', next: '把候补按钮改成 有空位告诉我',
+      yes: ['报满的课出现“排候补”按钮', '客人填名字和手机号就能排上', '你能看到一份候补名单'], no: ['自动发短信', '收候补定金', '改动现在的报名和价格'],
+      q: '有人退课时，怎么通知候补的人？', opts: [['你看名单，自己打电话', '不用额外花钱，这次就能做好'], ['自动发短信', '要先开通短信服务。会记到“以后再说”，这次先做名单']], later: '有人退课时自动发短信',
+      look: ['找到 3 门课和报名的地方', '弄清楚报名信息存在哪里', '想好要动哪些地方'], lookFiles: 'src/pages/Courses.jsx，src/components/CourseRow.jsx，server/signup.js',
+      make: (d) => ['给报满的课加上“' + d.waitLabel + '”按钮', '做出填名字和手机号的小窗口', '做出只有你能看的候补名单'], files: ['src/components/CourseRow.jsx', 'src/components/WaitlistForm.jsx', 'server/waitlist.js'],
+      block: '付款页面', blockText: '想顺手改付款页面', test: ['对照说好的内容，一条条看', '像客人那样排一次候补', '手快连点两下“排上”'], bug: '连点两下会排上两次',
+      fix: ['点过一次后，按钮先不能再点', '同一个手机号再来，会提示已经排上了'], retest: ['连点两下，只排上一次', '原来的报名还是好的', '手机上显示正常'], plain: ['应用能正常打开', '原来的报名还是好的', '手机上显示正常'], still: '候补功能还是好的',
+      ask: '一个手机号能给几个人排候补？这是你的规矩，AI 不替你决定。', askOpts: [['一个手机号只排一个人', '名单清楚，不容易占位'], ['可以帮朋友一起排', '填的时候多问一句“一共几个人”']],
+      set: [['同一个手机号只能排一次', '重复排会提示已经在名单里'], ['小窗口里多问一句“一共几个人”', '一次排 2 个人，名单里写得对']],
+      todo: (m) => [['a', '给报满的“手捏杯子”排一个候补'], m.multi ? ['b', '一次帮 2 个人排候补'] : ['b', '用同一个手机号再排一次，看它怎么说'], ['c', '打开候补名单看一眼']],
+      done: '用上了，客人现在可以排候补', adjust: '比如选中候补按钮，写“改成 有空位告诉我”。',
+      diff: (d, fixed) => [
+        { file: 'src/components/CourseRow.jsx', rows: ['  {course.left > 0', '    ? <SignupButton course={course} />', '-   : <span className="full">已满</span>}', '+   : <WaitlistButton course={course}>' + d.waitLabel + '</WaitlistButton>}'] },
+        { file: 'src/components/WaitlistForm.jsx', rows: ['+ async function submit(event) {', '+   event.preventDefault();', ...(fixed ? ['+   if (sending) return;', '+   setSending(true);'] : []), '+   await addToWaitlist({ course, name, phone' + (d.multi ? ', people' : '') + ' });', '+   setDone(true);', '+ }'] },
+        { file: 'server/waitlist.js', rows: ['+ export async function addToWaitlist(entry) {', ...(fixed ? ['+   const same = await db.waitlist.find({ phone: entry.phone, course: entry.course });', '+   if (same) return { already: true, place: same.place };'] : []), '+   return db.waitlist.insert(entry);', '+ }'] },
+      ],
+    },
+  },
+  board: {
+    name: '门店看板', kind: 'web', av: '店', bg: '#dcecee', fg: '#0f5f6b', dir: 'store-board', when: '3 天前打开过',
+    sugs: ['把没达标的门店标成红色，排到最前面', '把柱状图改成绿色', '以后想每天早上自动发一份日报'], tip: '或者点“指给它看”，在预览里选中柱状图，再写“改成 紫色”',
+    base: { app: 'board', title: '门店看板', avg: false, bar: '#3d8b97', warn: false, warnTop: false },
+    old: [{ title: '加上客单价', text: '最上面再加一个客单价', patch: { avg: true }, steps: ['找到最上面的两个数字', '用营业额除以订单数，算出客单价'], when: '3 天前', time: '12 月 27 日 18:40' }],
+    pages: { home: '总览' },
+    parse(tx, pk) {
+      const c = hue(tx), p = {}, say = [], names = [];
+      if (pk === '客单价' || /客单价/.test(tx)) {
+        if (/去掉|隐藏|不要|删/.test(tx)) return { p: { avg: false }, say: ['把客单价去掉'], name: '去掉客单价' };
+        if (/加|显示|放回/.test(tx)) return { p: { avg: true }, say: ['在最上面加上客单价'], name: '加上客单价' };
+      }
+      if ((pk === '柱状图' || /柱/.test(tx)) && c) return { p: { bar: c[1] }, say: ['把柱状图改成' + c[0] + '色'], name: '柱状图：' + c[0] + '色' };
+      if (/达标|门店/.test(tx) || pk === '门店表格') {
+        if (/红|标出|标成|醒目|明显|提醒/.test(tx)) { p.warn = true; say.push('把完成目标不到 90% 的门店标成红色'); names.push('标成红色'); }
+        if (/前面|最前|最上|置顶|排到/.test(tx)) { p.warnTop = true; say.push('没达标的门店排到最前面'); names.push('排在前面'); }
+        if (names.length) return { p, say, name: '没达标的门店：' + names.join('、') };
+      }
+      return null;
+    },
+    code(p, b, add) {
+      if (p.title) add('src/components/AppBar.jsx', '<h1>' + b.title + '</h1>', '<h1>' + p.title + '</h1>');
+      if ('avg' in p) add('src/pages/Overview.jsx', p.avg ? '' : '<Stat name="客单价" value={sales / orders} />', p.avg ? '<Stat name="客单价" value={sales / orders} />' : '');
+      if (p.bar) add('src/components/SalesChart.jsx', '<Bar dataKey="sales" fill="' + b.bar + '" />', '<Bar dataKey="sales" fill="' + p.bar + '" />');
+      if ('warn' in p) add('src/components/StoreTable.jsx', '<tr key={store.id}>', p.warn ? "<tr key={store.id} className={store.rate < 0.9 ? 'bad' : ''}>" : '<tr key={store.id}>');
+      if ('warnTop' in p) add('src/components/StoreTable.jsx', 'stores.map(renderRow)', p.warnTop ? 'missedFirst(stores).map(renderRow)' : 'stores.map(renderRow)');
+    },
+  },
+  money: {
+    name: '记一笔', kind: 'phone', av: '记', bg: '#dcebe3', fg: '#1b5440', dir: 'daily-money', when: '上周打开过',
+    sugs: ['把支出改成红色，再按金额从大到小排', '每个月设一个预算，快超的时候提醒我', '以后想拍一下小票就能记账'], tip: '或者“把标题改成 我的账本”',
+    base: { app: 'money', title: '记一笔', cats: false, exp: '', bysize: false, budget: false, carry: false },
+    old: [{ title: '看得出钱花在哪', text: '首页加上每一类花了多少，看得出钱花在哪', patch: { cats: true }, steps: ['找到首页和每笔账的分类', '按分类加起来，从多到少排'], when: '上周', time: '12 月 22 日 21:15' }],
+    parse(tx) {
+      const c = hue(tx), p = {}, say = [], names = [];
+      if (/支出|金额|花/.test(tx)) {
+        if (c) { p.exp = c[1]; say.push('把支出的金额改成' + c[0] + '色'); names.push(c[0] + '色'); }
+        if (/从大到小|按金额|多的在前|大的在前/.test(tx)) { p.bysize = true; say.push('按金额从大到小排'); names.push('按金额排'); }
+        else if (/按时间|按日期/.test(tx)) { p.bysize = false; say.push('按时间排，新的在前面'); names.push('按时间排'); }
+        if (names.length) return { p, say, name: '支出：' + names.join('、') };
+      }
+      return null;
+    },
+    code(p, b, add) {
+      if (p.title) add('src/screens/HomeScreen.tsx', '<Title>' + b.title + '</Title>', '<Title>' + p.title + '</Title>');
+      if ('cats' in p) add('src/screens/HomeScreen.tsx', '', '<CategoryBars entries={entries} />');
+      if (p.exp) add('src/components/EntryRow.tsx', "color: " + (b.exp ? "'" + b.exp + "'" : 'colors.ink') + ',', "color: '" + p.exp + "',");
+      if ('bysize' in p) add('src/screens/HomeScreen.tsx', p.bysize ? 'data={entries}' : 'data={byAmount(entries)}', p.bysize ? 'data={byAmount(entries)}' : 'data={entries}');
+    },
+    feat: {
+      key: 'budget', re: /预算/, title: '每月预算和超支提醒', head: '我准备这样做：给支出加上每月预算',
+      again: '预算已经在用了。想改哪里，可以直接说，比如“把支出改成红色”。', next: '把标题改成 我的账本',
+      yes: ['能设一个每月预算', '首页写清楚这个月还能花多少', '花到八成时提醒你'], no: ['每一类分别设预算', '发手机通知', '改动已经记下的账'],
+      q: '快超预算时，怎么提醒你？', opts: [['在应用里提醒', '首页会写明已经花了多少，这次就能做好'], ['发手机通知', '要多申请一个通知权限。会记到“以后再说”，这次先在应用里提醒']], later: '快超预算时发手机通知',
+      look: ['找到首页和记账的地方', '弄清楚每笔账存在哪里', '想好要动哪些地方'], lookFiles: 'src/screens/HomeScreen.tsx，src/store/entries.ts',
+      make: () => ['做出设每月预算的小窗口', '首页写出这个月还能花多少', '花到八成时换成提醒的颜色'], files: ['src/components/BudgetBar.tsx', 'src/screens/HomeScreen.tsx', 'src/store/budget.ts'],
+      block: '导出账单', blockText: '想顺手改导出账单的代码', test: ['对照说好的内容，一条条看', '设一次预算，再记一笔账', '把预算填成 0'], bug: '预算填成 0 时，首页打不开',
+      fix: ['预算填 0 时，提示重新填', '没有设预算时，首页和原来一样'], retest: ['填 0 会提示重新填', '原来的记账还是好的', '应用能正常启动'], plain: ['应用能正常启动', '原来的记账还是好的', '自带的测试都通过了'], still: '预算功能还是好的',
+      ask: '上个月没花完的预算，要不要算到这个月？这是你的习惯，AI 不替你决定。', askOpts: [['不算，每个月重新开始', '简单好懂'], ['算进来', '上个月省下的，这个月可以多花']],
+      set: [['每个月重新开始算预算', '换一个月，预算会重新开始'], ['把上个月没花完的加进来', '上个月省下 320 元，这个月加得对']],
+      todo: () => [['a', '设一个每月预算'], ['b', '记一笔支出，看还能花多少有没有变'], ['c', '把预算改到 3000，看它怎么提醒']],
+      done: '用上了，现在可以设每月预算', adjust: '比如“把支出改成红色”。',
+      diff: (d, fixed) => [
+        { file: 'src/components/BudgetBar.tsx', rows: ['+ export function BudgetBar({ spent, budget }: Props) {', ...(fixed ? ['+   if (!budget) return null;'] : []), '+   const rate = spent / budget;', '+   return <Bar value={rate} warn={rate >= 0.8} />;', '+ }'] },
+        { file: 'src/screens/HomeScreen.tsx', rows: ['  <MonthTotal value={spent} />', '+ <BudgetBar spent={spent} budget={budget} />'] },
+        { file: 'src/store/budget.ts', rows: ['+ export function setBudget(value: number) {', ...(fixed ? ["+   if (value <= 0) throw new Error('budget must be positive');"] : []), "+   return storage.set('budget', value" + (d.carry ? ' + leftOver(lastMonth())' : '') + ');', '+ }'] },
+      ],
+    },
+  },
+  tool: {
+    name: '批量改名', kind: 'desk', av: '改', bg: '#e6e0f4', fg: '#5a3f9e', dir: 'photo-rename', when: '上周打开过',
+    sugs: ['不用改名的文件显示成灰色，排到最后', '把标题改成 照片改名', '以后想按拍照日期来改名'], tip: '或者“把标题改成 照片改名”',
+    base: { app: 'tool', title: '批量改名', prev: false, dim: false, dimLast: false },
+    old: [{ title: '先看改名后的样子', text: '点开始之前，先让我看到改完叫什么', patch: { prev: true }, steps: ['找到文件列表', '在右边写出每个文件的新名字'], when: '上周', time: '12 月 23 日 14:02' }],
+    parse(tx) {
+      const p = {}, say = [], names = [];
+      if (/不用改|不改名|文件/.test(tx)) {
+        if (/灰|淡|变浅/.test(tx)) { p.dim = true; say.push('不用改名的文件显示成灰色'); names.push('显示成灰色'); }
+        if (/最后|后面|下面/.test(tx)) { p.dimLast = true; say.push('把它们排到最后'); names.push('排到最后'); }
+        if (names.length) return { p, say, name: '不用改名的文件：' + names.join('、') };
+      }
+      return null;
+    },
+    code(p, b, add) {
+      if (p.title) add('src/renderer/RuleBar.jsx', '<h1>' + b.title + '</h1>', '<h1>' + p.title + '</h1>');
+      if ('prev' in p) add('src/renderer/FileList.jsx', '', '<span className="new">{newName(file)}</span>');
+      if ('dim' in p) add('src/renderer/FileList.jsx', '<li key={file.path}>', "<li key={file.path} className={file.skip ? 'skip' : ''}>");
+      if ('dimLast' in p) add('src/renderer/FileList.jsx', 'files.map(renderFile)', 'skippedLast(files).map(renderFile)');
+    },
+  },
+};
+/* 网页类有内置预览；手机和桌面应用由 Waylo 启动，在模拟器或自己的窗口里看 */
+const CHECKS = { web: ['应用能正常打开', '手机上显示正常', '没有动到别的地方'], phone: ['应用能正常启动', '自带的测试都通过了', '没有动到别的地方'], desk: ['应用能正常启动', '自带的测试都通过了', '没有动到别的地方'] };
 const DETAIL = [['less', '简洁', '只显示正在做的那一步，做完后只留结果。'], ['mid', '适中', '正在做时列出每一步，做完后收成一行，可以点开。'], ['more', '详细', '一直列出每一步，还会写出动了哪些代码文件。']];
 const line = (t) => (t[0] === '+' ? 'a' : t[0] === '-' ? 'd' : '');
-const FEAT_DIFF = (d, fixed) => [
-  { file: 'src/components/CourseRow.jsx', rows: ['  {course.left > 0', '    ? <SignupButton course={course} />', '-   : <span className="full">已满</span>}', '+   : <WaitlistButton course={course}>' + d.waitLabel + '</WaitlistButton>}'] },
-  { file: 'src/components/WaitlistForm.jsx', rows: ['+ async function submit(event) {', '+   event.preventDefault();', ...(fixed ? ['+   if (sending) return;', '+   setSending(true);'] : []), '+   await addToWaitlist({ course, name, phone' + (d.multi ? ', people' : '') + ' });', '+   setDone(true);', '+ }'] },
-  { file: 'server/waitlist.js', rows: ['+ export async function addToWaitlist(entry) {', ...(fixed ? ['+   const same = await db.waitlist.find({ phone: entry.phone, course: entry.course });', '+   if (same) return { already: true, place: same.place };'] : []), '+   return db.waitlist.insert(entry);', '+ }'] },
-];
+const cap1 = (S) => (S.os === 'mac' ? '~/projects/' : 'C:\\projects\\');
+const KEEPS = ['versions', 'cur', 'site', 'tasks', 'home', 'id', 'later', 'waits', 'input', 'picked', 'side', 'page', 'vw'];
 let UID = 0;
 
 class Component extends DCLogic {
@@ -845,7 +1123,7 @@ class Component extends DCLogic {
     this.jump(props.scene || 'chat', !!props.bare);
   }
   componentDidMount() { this.on = true; this.commit(); this.pump(); }
-  componentWillUnmount() { this.on = false; clearTimeout(this.tm); clearTimeout(this.tt); if (this.ro) this.ro.disconnect(); }
+  componentWillUnmount() { this.on = false; clearTimeout(this.tm); clearTimeout(this.lt); clearTimeout(this.tt); if (this.ro) this.ro.disconnect(); }
   componentDidUpdate() {
     const t = this.task(), k = t.id + t.msgs.length + ':' + t.msgs.reduce((a, m) => a + (m.rows ? m.rows.length : 0) + (m.result ? 1 : 0) + (m.n || 0), 0);
     if (k !== this.seen) { this.seen = k; if (this.log) this.log.scrollTop = t.msgs.length ? this.log.scrollHeight : 0; }
@@ -870,43 +1148,57 @@ class Component extends DCLogic {
       this.commit(); this.pump();
     }, this.q[0][0]);
   }
+  proj(k) {
+    const A = APPS[k], v = [{ id: 1, name: '打开项目时的版本', time: A.old.length > 1 ? '12 月 28 日 20:05' : '12 月 21 日 10:30', site: { ...A.base } }], tasks = [], ok = CHECKS[A.kind];
+    A.old.forEach((o, i) => {
+      const a = v[i].site, site = { ...a, ...o.patch }, diffs = this.diff(o.patch, a);
+      v.push({ id: i + 2, name: o.title, time: o.time, site });
+      tasks.unshift({ id: 'o' + i, title: o.title, when: o.when, kind: 'small', status: 'done', sub: '已经用上', at: 9, dev: 'Claude', chk: 'Codex', before: a, site, stops: ['修改', '自动检查', '完成'], checks: ok, diffs, msgs: [
+        { k: 'me', text: o.text }, { k: 'act', agent: 'Claude', who: 'Claude', title: '改好了', rows: o.steps.map((t) => ({ t, ok: true })), files: diffs.map((d) => d.file).join('，') },
+        { k: 'done', title: o.title + '，已经用上', patch: o.patch, before: a, rows: ['自动检查都通过了'] }] });
+    });
+    return { versions: v, cur: v.length, site: v[v.length - 1].site, tasks, home: { id: 'home', kind: 'home', msgs: [] }, id: 'home', later: [], waits: [], input: '', picked: '', side: 'b', page: 'home', vw: 48 };
+  }
+  load(k) {
+    const S = this.S, o = {};
+    if (S.app) { KEEPS.forEach((x) => { o[x] = S[x]; }); S.saved[S.app] = o; }
+    clearTimeout(this.lt); this.seen = '';
+    Object.assign(S, S.saved[k] || this.proj(k), { app: k, rn: '', rs: 0, wx: 0, wy: 0, picking: false, menu: false, hist: false, tech: false, pane: 'c', phone: false, scene: 'chat' });
+  }
   jump(k, still) {
     clearTimeout(this.tm); this.tm = 0; this.q = []; this.held = false; this.until = null;
-    const v = [
-      { id: 1, name: '打开项目时的网页', time: '12 月 28 日 20:05', site: { ...BASE } },
-      { id: 2, name: '加上上课地址', time: '昨天 16:20', site: { ...BASE, addr: true } },
-      { id: 3, name: '课程按时间排序', time: '今天 09:12', site: { ...BASE, addr: true, sorted: true } },
-    ];
-    const old = (id, title, text, a, b, patch, steps, when) => ({ id, title, when, kind: 'small', status: 'done', sub: '已经用上', at: 9, dev: 'Claude', chk: 'Codex', before: v[a].site, site: v[b].site, stops: ['修改', '自动检查', '完成'], checks: ['网页能正常打开', '手机上显示正常', '没有动到别的地方'], diffs: this.diff(patch, v[a].site), msgs: [
-      { k: 'me', text }, { k: 'act', agent: 'Claude', who: 'Claude', title: '改好了', rows: steps.map((t) => ({ t, ok: true })), files: this.diff(patch, v[a].site).map((d) => d.file).join('，') },
-      { k: 'done', title: title + '，已经用上', patch, before: v[a].site, rows: ['自动检查都通过了'] }] });
-    this.S = {
-      ...this.keep, screen: 'work', tab: 'way', kind: 'feat', sel: 'check', scene: k,
-      versions: v, cur: 3, site: v[2].site, tasks: [], home: { id: 'home', kind: 'home', msgs: [] }, id: 'home', later: [], waits: [],
-      input: '', picked: '', picking: false, menu: false, mode: 'auto', side: 'b', page: 'home', phone: false, hist: false, tech: false, tech2: false, pane: 'c', out: '', show: !this.props.closed, vw: 48,
-    };
-    this.S.tasks = [
-      old('o2', '课程按时间排序', '课程按上课时间排一下，早的在前面', 1, 2, { sorted: true }, ['找到课程列表', '改成按上课时间排，早的在前面'], '今天'),
-      old('o1', '加上上课地址', '页面最下面加上上课地址：青石巷 18 号二楼', 0, 1, { addr: true }, ['找到页面底部', '加上地址，写明提前 10 分钟到'], '昨天'),
-    ];
+    this.S = { ...this.keep, screen: 'work', tab: 'way', kind: 'feat', sel: 'check', scene: k, saved: {}, app: '', mode: 'auto', out: '', tech2: false, show: !this.props.closed, dev: '' };
+    this.load(k === 'phone' ? 'money' : k === 'desk' ? 'tool' : k === 'dash' ? 'board' : 'class');
     this.nid = 10;
     this.fast = true;
-    const upto = SCENES.findIndex((x) => x[0] === k);
+    const A = APPS[this.S.app];
     if (k === 'start') this.S.screen = 'start';
     if (k === 'set') this.S.screen = 'set';
     if (k === 'small') { this.fast = still; this.send(S1); }
-    if (upto >= 3 && k !== 'set') {
-      this.send(S2);
+    if (k === 'desk' || k === 'dash') this.send(A.sugs[0]);
+    if (FLOW.includes(k) || k === 'phone') {
+      this.send(A.sugs[1]);
       if (k === 'quota') this.task().quota = true;
       if (k === 'work') { if (still) this.until = 'fix'; else this.fast = false; }
       if (k !== 'plan') this.approve();
-      if (k === 'trial' || k === 'done') this.answer(0);
+      if (k === 'trial' || k === 'done' || k === 'phone') this.answer(0);
       if (k === 'done') this.adopt();
     }
+    if (k === 'phone' || k === 'desk') this.S.rn = 'up';
     this.fast = false;
-    this.S.scene = k; this.S.rk = this.rk = (this.rk || 0) + 1;
+    this.S.scene = k; this.renew();
     this.commit(); this.pump();
   }
+
+  /* ---------- 启动应用（手机、桌面） ---------- */
+  native() { return APPS[this.S.app].kind !== 'web'; }
+  launch() {
+    const S = this.S; clearTimeout(this.lt);
+    S.rn = 'go'; S.rs = 0; this.renew();
+    const next = () => { this.lt = setTimeout(() => { S.rs += 1; if (S.rs > 2) { S.rn = 'up'; S.rs = 0; } else next(); this.commit(); }, 750); };
+    next(); this.commit();
+  }
+  halt() { clearTimeout(this.lt); this.S.rn = ''; this.S.rs = 0; }
 
   /* ---------- 小工具 ---------- */
   renew() { this.S.rk = this.rk = (this.rk || 0) + 1; }
@@ -937,60 +1229,29 @@ class Component extends DCLogic {
   }
   chkName(t) { return t.chk === t.dev ? t.chk + '，另一次独立对话' : t.chk; }
   diff(p, b) {
-    const f = {}; const add = (file, a, c) => { (f[file] = f[file] || []).push(...(a ? ['- ' + a] : []), '+ ' + c); };
-    if (p.btn) add('src/components/SignupButton.css', 'background: ' + b.btn + ';', 'background: ' + p.btn + ';');
-    if ('big' in p) add('src/components/SignupButton.css', p.big ? 'padding: 8px 18px;' : 'padding: 13px 28px;', p.big ? 'padding: 13px 28px;' : 'padding: 8px 18px;');
-    if (p.title) add('src/pages/Home.jsx', '<h1>' + b.title + '</h1>', '<h1>' + p.title + '</h1>');
-    if (p.sub) add('src/pages/Home.jsx', '<p>' + b.sub + '</p>', '<p>' + p.sub + '</p>');
-    if (p.waitLabel) add('src/components/CourseRow.jsx', '<WaitlistButton>' + b.waitLabel + '</WaitlistButton>', '<WaitlistButton>' + p.waitLabel + '</WaitlistButton>');
-    if ('addr' in p) { if (p.addr) add('src/components/Footer.jsx', '', '<p>上课地址：青石巷 18 号二楼，提前 10 分钟到就好</p>'); else f['src/components/Footer.jsx'] = ['- <p>上课地址：青石巷 18 号二楼，提前 10 分钟到就好</p>']; }
-    if (p.sorted) add('src/pages/Home.jsx', 'courses.map(renderCourse)', 'sortByTime(courses).map(renderCourse)');
+    const f = {}; APPS[b.app].code(p, b, (file, a, c) => { (f[file] = f[file] || []).push(...(a ? ['- ' + a] : []), ...(c ? ['+ ' + c] : [])); });
     return Object.keys(f).map((file) => ({ file, rows: f[file] }));
   }
+  made(t) { return !!t.site && (t.kind === 'small' || (!!t.f && !!t.site[t.f.key])); }
   save(name, site) { const S = this.S; S.site = { ...site }; S.cur = ++this.nid; S.versions = [...S.versions, { id: S.cur, name, time: '刚刚', site: S.site }]; }
-
-  /* ---------- 听懂一句话 ---------- */
-  parse(tx, pk, site) {
-    const p = {}, say = [], names = [];
-    const val = (re) => { const m = tx.match(re); return m ? m[m.length - 1].replace(/^[\s：:“"「『]+|[\s”"」』。.！!]+$/g, '').slice(0, 24) : ''; };
-    const to = '(?:的字|的文字|文字|内容)?\\s*[”"」]?\\s*(?:改成|改为|换成|改叫|变成|叫做|叫)\\s*(.+)$';
-    const wait = pk === '候补按钮' || (site.wait && /候补/.test(tx));
-    let v;
-    if (wait && (v = val(new RegExp(to)))) { p.waitLabel = v.slice(0, 10); names.push('候补按钮改名'); say.push('把候补按钮的字改成“' + p.waitLabel + '”'); return { p, say, name: names[0] }; }
-    const isBtn = /按钮|报名/.test(tx) || pk === '报名按钮' || pk === '候补按钮';
-    if (isBtn) {
-      const c = COLORS.find((x) => tx.includes(x[0] + '色') || new RegExp('(成|为|用|要|点)' + x[0]).test(tx));
-      if (c) { p.btn = c[1]; say.push('把按钮改成' + c[0] + '色'); names.push(c[0] + '色'); }
-      if (/大(一)?(点|些)|放大|更大|变大|显眼|醒目|明显/.test(tx)) { p.big = true; say.push('按钮放大，手机上也更好点'); names.push('更大'); }
-      else if (/小(一)?(点|些)|缩小|更小|变小/.test(tx)) { p.big = false; say.push('按钮缩小一点'); names.push('更小'); }
-      if (names.length) return { p, say, name: '报名按钮：' + names.join('、') };
-    }
-    if ((pk === '介绍文字' || /介绍|副标题/.test(tx)) && (v = val(new RegExp(to)))) return { p: { sub: v }, say: ['把介绍文字改成“' + v + '”'], name: '改介绍文字' };
-    if ((pk === '标题' || (!pk && /标题|店名|名字/.test(tx))) && (v = val(new RegExp(to)))) return { p: { title: v.slice(0, 12) }, say: ['把标题改成“' + v.slice(0, 12) + '”'], name: '改标题' };
-    if (/地址/.test(tx) || pk === '页脚') {
-      if (/去掉|隐藏|不要|删/.test(tx)) return { p: { addr: false }, say: ['把页面底部的上课地址去掉'], name: '去掉上课地址' };
-      if (/加上|显示|放回/.test(tx)) return { p: { addr: true }, say: ['在页面底部加上上课地址'], name: '加上上课地址' };
-    }
-    return null;
-  }
 
   /* ---------- 发送 ---------- */
   send(given) {
     const S = this.S, tx = (typeof given === 'string' ? given : S.input).trim();
     if (!tx) return this.focus();
     let t = this.task(); const pk = S.picked, me = { k: 'me', text: tx, chip: pk };
-    const base = t.site || S.site, p = this.parse(tx, pk, base), other = S.tasks.find((x) => x.status === 'run');
+    const base = t.site || S.site, A = APPS[S.app], p = A.parse(tx, pk, base) || retitle(tx, pk), other = S.tasks.find((x) => x.status === 'run');
     const clear = () => { S.input = ''; S.picked = ''; S.picking = false; S.menu = false; };
     if (/以后|将来|有空再|先不急|下次再/.test(tx)) {
       clear(); const text = tx.replace(/^(我|我们)?(以后|将来|下次)(再|想|要|可以|能)*/, '').replace(/[。.]$/, '') || tx;
       S.later.push({ text }); this.push(t, me); this.play(this.say(t, '记到“以后再说”了，这次不会动它。想做的时候，在左边点一下就行。')); return;
     }
     if (t.kind === 'home' || t.status === 'done') {
-      const feat = /候补|排队|报满|满员/.test(tx) && !p;
+      const F = A.feat, feat = !!F && F.re.test(tx) && !p;
       if ((feat || p) && other) return this.toast('“' + other.title + '”还在进行，做完再开始新的');
       if (/撤销|撤回|改回去|退回去/.test(tx)) { const d = [...t.msgs].reverse().find((m) => m.k === 'done'); if (d) { clear(); this.push(t, me); this.flip(t, d); return; } }
-      if (feat && !S.site.wait) {
-        clear(); t = { id: 't' + (++this.nid), title: '报满的课可以排候补', kind: 'feat', msgs: [], before: S.site, checks: [], diffs: [] };
+      if (feat && !S.site[F.key]) {
+        clear(); t = { id: 't' + (++this.nid), title: F.title, kind: 'feat', f: F, msgs: [], before: S.site, checks: [], diffs: [] };
         S.tasks.unshift(t); S.home.msgs = []; S.id = t.id; this.push(t, me); return this.feature(t);
       }
       if (p) {
@@ -999,26 +1260,26 @@ class Component extends DCLogic {
         t.title = p.name; this.push(t, me); return this.small(t, p);
       }
       clear(); this.push(t, me);
-      return this.play(this.say(t, feat ? '候补已经在用了。想改哪里，可以直接说，比如“把候补按钮改成 有空位告诉我”。' : this.shrug()));
+      return this.play(this.say(t, feat ? F.again : this.shrug()));
     }
     clear(); this.push(t, me);
     const last = [...t.msgs].reverse().find((m) => m.k === 'plan' || m.k === 'trial');
     if (last && last.k === 'plan' && !last.used) {
       last.extra = last.extra ? last.extra + '；' + tx : tx;
-      if (p && p.p.waitLabel) t.label = p.p.waitLabel; else if (/按钮.*(叫|写|改成|写成)/.test(tx)) t.label = tx.replace(/.*(?:叫做|叫|改成|写成|写)\s*/, '').replace(/[“”"「」。]/g, '').slice(0, 10);
+      if (p && p.p.waitLabel) t.label = p.p.waitLabel; else if (t.f.key === 'wait' && /按钮.*(叫|写|改成|写成)/.test(tx)) t.label = tx.replace(/.*(?:叫做|叫|改成|写成|写)\s*/, '').replace(/[“”"「」。]/g, '').slice(0, 10);
       t.msgs = t.msgs.filter((m) => m !== last); this.push(t, last);
       return this.play(this.say(t, '写进方案了，你再看一眼。没问题就点“就这么做”。'));
     }
     if (last && last.k === 'trial' && !last.used && p) {
       t.msgs = t.msgs.filter((m) => m !== last);
       t.status = 'run'; t.sub = '正在按你说的改'; t.at = 1;
-      return this.play([...this.act(t, t.dev, { doing: '正在改', did: '改好了', rows: p.say, files: this.diff(p.p, t.site).map((d) => d.file).join('，'), end: () => { const d = this.diff(p.p, t.site); t.site = { ...t.site, ...p.p }; t.diffs = p.p.waitLabel ? [...FEAT_DIFF(t.site, true), ...t.diffs.slice(3)] : [...t.diffs, ...d]; t.at = 2; } }),
-        ...this.act(t, 'Waylo', { doing: '自动检查', did: '自动检查', rows: ['网页能正常打开', '候补功能还是好的'] }),
+      return this.play([...this.act(t, t.dev, { doing: '正在改', did: '改好了', rows: p.say, files: this.diff(p.p, t.site).map((d) => d.file).join('，'), end: () => { const d = this.diff(p.p, t.site); t.site = { ...t.site, ...p.p }; t.diffs = p.p.waitLabel ? [...t.f.diff(t.site, true), ...t.diffs.slice(3)] : [...t.diffs, ...d]; t.at = 2; } }),
+        ...this.act(t, 'Waylo', { doing: '自动检查', did: '自动检查', rows: [CHECKS[A.kind][0], t.f.still] }),
         [300, () => { this.push(t, last); this.toTrial(t); }]]);
     }
     this.play(this.say(t, this.shrug()));
   }
-  shrug() { return '这是产品原型，只认得几种示例说法，这句话还处理不了。可以试试“' + S1 + '”，或者点“指给它看”，在网页上选中标题，再写“改成 青石巷陶艺”。'; }
+  shrug() { const A = APPS[this.S.app]; return '这是产品原型，只认得几种示例说法，这句话还处理不了。可以试试“' + A.sugs[0] + '”，' + A.tip + '。'; }
 
   /* ---------- 界面小改 ---------- */
   small(t, p) {
@@ -1027,15 +1288,15 @@ class Component extends DCLogic {
     t.stops = ['修改', '自动检查', ...(sop.check.on ? ['再看一遍'] : []), '完成'];
     t.before = S.site; t.site = { ...S.site }; t.status = 'run'; t.sub = t.dev + ' 正在改'; t.at = 0; S.side = 'b'; S.scene = 'small';
     const d = this.diff(p.p, S.site), keys = Object.keys(p.p), files = d.map((x) => x.file).join('，');
-    const rows = ['找到要改的地方', ...(sop.do.note ? ['照你的要求来：' + sop.do.note] : []), ...p.say], first = rows.length - p.say.length, each = {};
+    const rows = ['找到要改的地方', ...(sop.do.note ? ['照你的要求来：' + sop.do.note] : []), ...p.say], first = rows.length - p.say.length, each = {}, ok = CHECKS[APPS[S.app].kind];
     p.say.forEach((x, i) => { each[first + i] = () => { if (keys[i]) t.site = { ...t.site, [keys[i]]: p.p[keys[i]] }; t.diffs = d; }; });
     this.play([
       ...this.act(t, t.dev, { doing: '正在改', did: '改好了', rows, each, files, end: () => { t.site = { ...t.site, ...p.p }; t.at = 1; t.sub = '自动检查'; } }),
-      ...this.act(t, 'Waylo', { doing: '自动检查', did: '自动检查', rows: ['网页能正常打开', '手机上显示正常', '没有动到别的地方'], end: () => { t.checks = ['网页能正常打开', '手机上显示正常', '没有动到别的地方']; t.at = 2; } }),
-      ...(sop.check.on ? this.act(t, t.chk, { who: this.chkName(t), doing: '正在再看一遍', did: '看过了', rows: ['和你说的一致', '按钮上的字看得清'], result: '没有发现问题。', end: () => { t.checks = [...t.checks, t.chk + '：和要求一致，字看得清']; t.at = 3; } }) : []),
+      ...this.act(t, 'Waylo', { doing: '自动检查', did: '自动检查', rows: ok, end: () => { t.checks = ok; t.at = 2; } }),
+      ...(sop.check.on ? this.act(t, t.chk, { who: this.chkName(t), doing: '正在再看一遍', did: '看过了', rows: ['和你说的一致', '改过的地方看得清楚'], result: '没有发现问题。', end: () => { t.checks = [...t.checks, t.chk + '：和要求一致，改过的地方看得清楚']; t.at = 3; } }) : []),
       [300, () => {
         S.tasks.forEach((x) => { if (x !== t && x.status === 'ask' && x.site) x.site = { ...x.site, ...p.p }; });
-        t.at = 9; t.status = 'done'; t.sub = '已经用上'; this.save(p.name, { ...S.site, ...p.p }); t.site = S.site;
+        t.at = 9; t.status = 'done'; t.sub = '已经用上'; this.save(p.name, { ...S.site, ...p.p }); t.site = S.site; if (S.rn && !this.fast) this.launch();
         this.push(t, { k: 'done', title: '改好了，已经用上', patch: p.p, before: t.before, rows: ['自动检查都通过了', ...(sop.check.on ? [t.chk + ' 也看过了'] : []), '原来的样子保存在历史版本里'] });
       }],
     ]);
@@ -1044,8 +1305,8 @@ class Component extends DCLogic {
   flip(t, m) {
     const on = this.live(m), S = this.S, src = on ? m.before : m.patch, s = { ...S.site };
     Object.keys(m.patch).forEach((k) => { s[k] = src[k]; });
-    if (!s.wait) S.page = 'home';
-    S.side = on ? 'a' : 'b'; this.renew(); this.save((on ? '撤销：' : '恢复：') + t.title, s); this.toast(on ? '已经撤销，网页回到改之前' : '已经恢复这次改动');
+    S.page = s.wait || S.page !== 'list' ? S.page : 'home';
+    S.side = on ? 'a' : 'b'; this.renew(); this.save((on ? '撤销：' : '恢复：') + t.title, s); if (S.rn) this.launch(); this.toast(on ? '已经撤销，应用回到改之前' : '已经恢复这次改动');
   }
 
   /* ---------- 新功能 ---------- */
@@ -1053,48 +1314,48 @@ class Component extends DCLogic {
     const S = this.S, sop = S.sop.feat;
     t.dev = this.who('feat', 'do'); t.chk = this.who('feat', 'check', t.dev); t.asker = this.who('feat', 'talk');
     t.stops = ['说清楚', '开发', ...(sop.check.on ? ['检查'] : []), ...(sop.try.on ? ['试用'] : []), '用上'];
-    t.at = 0; t.status = 'run'; t.sub = '正在看你的网页'; S.scene = 'plan'; S.side = 'b';
+    t.at = 0; t.status = 'run'; t.sub = '正在看你的应用'; const F = t.f; S.scene = 'plan'; S.side = 'b';
     this.play([
-      ...this.say(t, '这是一个新功能。我先看看你的网页，再跟你说清楚要做什么。'),
-      ...this.act(t, t.asker, { doing: '正在看你的网页', did: '看过你的网页了', files: 'src/pages/Home.jsx，src/components/CourseRow.jsx，server/signup.js', rows: [...(sop.talk.note ? ['照你的要求来：' + sop.talk.note] : []), '找到 3 门课和报名的地方', '弄清楚报名信息存在哪里', '想好要动哪些地方'] }),
+      ...this.say(t, '这是一个新功能。我先看看你的应用，再跟你说清楚要做什么。'),
+      ...this.act(t, t.asker, { doing: '正在看你的应用', did: '看过你的应用了', files: F.lookFiles, rows: [...(sop.talk.note ? ['照你的要求来：' + sop.talk.note] : []), ...F.look] }),
       [400, () => { this.push(t, { k: 'plan', pick: 0 }); t.status = 'ask'; t.sub = '等你确认'; }],
     ]);
   }
   approve() {
     const S = this.S, t = this.task(), m = t.msgs.find((x) => x.k === 'plan'); if (!m || m.used) return;
-    m.used = true; if (m.pick === 1) S.later.push({ text: '有人退课时自动发短信' });
+    m.used = true; const F = t.f; if (m.pick === 1) S.later.push({ text: F.later });
     const sop = S.sop.feat, site = (o) => { t.site = { ...(t.site || S.site), ...o }; };
     t.at = 1; t.status = 'run'; t.sub = t.dev + ' 正在开发'; S.scene = 'work'; t.site = { ...S.site, ...(t.label ? { waitLabel: t.label } : {}) }; S.side = 'b';
-    const label = t.site.waitLabel, r = ['给报满的课加上“' + label + '”按钮', '做出填名字和手机号的小窗口', '做出只有你能看的候补名单'];
+    const r = F.make(t.site);
     const note = sop.do.note ? ['照你的要求来：' + sop.do.note] : [];
-    const show = () => { site({ wait: true }); t.diffs = FEAT_DIFF(t.site, false); };
+    const show = () => { site({ [F.key]: true }); t.diffs = F.diff(t.site, false); };
     if (t.quota) {
       return this.play([
-        ...this.act(t, t.dev, { doing: '正在开发', did: '做到一半', files: 'src/components/CourseRow.jsx', rows: [...note, r[0]], each: { [note.length]: show }, result: '额度用完了，先停在这里。' }),
+        ...this.act(t, t.dev, { doing: '正在开发', did: '做到一半', files: F.files[0], rows: [...note, r[0]], each: { [note.length]: show }, result: '额度用完了，先停在这里。' }),
         [300, () => { S.out = t.dev; t.status = 'ask'; t.sub = '等你决定'; S.scene = 'quota'; const o = t.dev === 'Claude' ? 'Codex' : 'Claude';
           this.push(t, { k: 'ask', kind: 'quota', to: o, title: t.dev + ' 的额度用完了', text: '做好的部分都保存着，没有丢。', opts: [['让 ' + o + ' 接着做', '它会先看完已经做好的部分，再往下做'], ['等 ' + t.dev + ' 恢复', '进度留在这里，随时可以回来改主意']] }); }],
       ]);
     }
     this.play([
-      ...this.act(t, t.dev, { doing: '正在开发', did: '开发好了', files: 'src/components/CourseRow.jsx，src/components/WaitlistForm.jsx，server/waitlist.js', rows: [...note, ...r], each: { [note.length]: show } }),
+      ...this.act(t, t.dev, { doing: '正在开发', did: '开发好了', files: F.files.join('，'), rows: [...note, ...r], each: { [note.length]: show } }),
       ...this.after(t),
     ]);
   }
   after(t) {
-    const S = this.S, sop = S.sop.feat, site = (o) => { t.site = { ...t.site, ...o }; };
+    const S = this.S, sop = S.sop.feat, F = t.f;
     return [
-      [500, () => { t.blocked = 1; this.push(t, { k: 'block', text: t.dev + ' 想顺手改付款页面，不在说好的范围里，已经拦下并还原。' }); }],
+      [500, () => { t.blocked = 1; this.push(t, { k: 'block', text: t.dev + ' ' + F.blockText + '，不在说好的范围里，已经拦下并还原。' }); }],
       ...(sop.check.on ? [
         [300, () => { t.at = 2; t.sub = t.chk + ' 正在检查'; }],
-        ...this.act(t, t.chk, { who: this.chkName(t), doing: '正在检查', did: '检查完了', rows: ['对照说好的内容，一条条看', '像客人那样排一次候补', '手快连点两下“排上”'], bad: 2, result: '发现 1 个问题：连点两下会排上两次。退回给 ' + t.dev + ' 改。', end: () => { t.back = 1; t.at = 1; t.sub = t.dev + ' 正在修'; t.checks = ['找到 1 个问题：连点两下会排上两次']; } }),
-        ...this.act(t, t.dev, { doing: '正在修', did: '修好了', files: 'src/components/WaitlistForm.jsx，server/waitlist.js', rows: ['点过一次后，按钮先不能再点', '同一个手机号再来，会提示已经排上了'], mark: 'fix', end: () => { t.diffs = FEAT_DIFF(t.site, true); t.at = 2; t.sub = t.chk + ' 正在重新检查'; } }),
-        ...this.act(t, t.chk, { who: this.chkName(t), doing: '正在重新检查', did: '重新检查过了', rows: ['连点两下，只排上一次', '原来的报名还是好的', '手机上显示正常'], result: '刚才的问题修好了，没有发现别的问题。', end: () => { t.checks = ['连点两下，只排上一次', '原来的报名还是好的', '手机上显示正常', '没有动到付款页面']; } }),
+        ...this.act(t, t.chk, { who: this.chkName(t), doing: '正在检查', did: '检查完了', rows: F.test, bad: 2, result: '发现 1 个问题：' + F.bug + '。退回给 ' + t.dev + ' 改。', end: () => { t.back = 1; t.at = 1; t.sub = t.dev + ' 正在修'; t.checks = ['找到 1 个问题：' + F.bug]; } }),
+        ...this.act(t, t.dev, { doing: '正在修', did: '修好了', files: F.files.slice(1).join('，'), rows: F.fix, mark: 'fix', end: () => { t.diffs = t.f.diff(t.site, true); t.at = 2; t.sub = t.chk + ' 正在重新检查'; } }),
+        ...this.act(t, t.chk, { who: this.chkName(t), doing: '正在重新检查', did: '重新检查过了', rows: F.retest, result: '刚才的问题修好了，没有发现别的问题。', end: () => { t.checks = [...F.retest, '没有动到' + F.block]; } }),
       ] : [
-        ...this.act(t, 'Waylo', { doing: '自动检查', did: '自动检查', rows: ['网页能正常打开', '原来的报名还是好的', '手机上显示正常'], end: () => { t.checks = ['网页能正常打开', '原来的报名还是好的', '手机上显示正常']; t.diffs = FEAT_DIFF(t.site, true); } }),
+        ...this.act(t, 'Waylo', { doing: '自动检查', did: '自动检查', rows: F.plain, end: () => { t.checks = F.plain; t.diffs = t.f.diff(t.site, true); } }),
       ]),
       [300, () => {
         t.status = 'ask'; t.sub = '等你决定'; S.scene = 'decide';
-        this.push(t, { k: 'ask', kind: 'people', title: '有件事要你来定', text: '一个手机号能给几个人排候补？这是你的规矩，AI 不替你决定。', opts: [['一个手机号只排一个人', '名单清楚，不容易占位'], ['可以帮朋友一起排', '填的时候多问一句“一共几个人”']] });
+        this.push(t, { k: 'ask', kind: 'people', title: '有件事要你来定', text: F.ask, opts: F.askOpts });
       }],
     ];
   }
@@ -1104,24 +1365,24 @@ class Component extends DCLogic {
     if (m.kind === 'quota') {
       if (i === 1) { t.sub = '等 ' + t.dev + ' 恢复'; return this.toast('进度已经保存。改主意了，再点上面那一项就行'); }
       m.used = true; const was = t.dev; t.dev = m.to; t.chk = m.to; t.status = 'run'; t.sub = t.dev + ' 接着开发'; S.scene = 'work';
-      return this.play([...this.act(t, t.dev, { doing: '接着开发', did: '开发好了', files: 'src/components/WaitlistForm.jsx，server/waitlist.js', rows: ['看完 ' + was + ' 已经做好的部分', '做出填名字和手机号的小窗口', '做出只有你能看的候补名单'] }), ...this.after(t)]);
+      return this.play([...this.act(t, t.dev, { doing: '接着开发', did: '开发好了', files: t.f.files.slice(1).join('，'), rows: ['看完 ' + was + ' 已经做好的部分', ...t.f.make(t.site).slice(1)] }), ...this.after(t)]);
     }
-    m.used = true; t.status = 'run'; t.sub = '按你的选择改'; const multi = i === 1;
+    m.used = true; t.status = 'run'; t.sub = '按你的选择改'; const multi = i === 1, F = t.f, ck = F.key === 'budget' ? 'carry' : 'multi';
     if (t.stops.includes('检查')) t.at = 1;
     this.play([
-      ...this.act(t, t.dev, { doing: '按你的选择改', did: '按你的选择改好了', files: 'src/components/WaitlistForm.jsx', rows: [multi ? '小窗口里多问一句“一共几个人”' : '同一个手机号只能排一次'], end: () => { t.site = { ...t.site, multi }; t.diffs = FEAT_DIFF(t.site, true); if (t.stops.includes('检查')) t.at = 2; } }),
-      ...this.act(t, t.stops.includes('检查') ? t.chk : 'Waylo', { who: t.stops.includes('检查') ? this.chkName(t) : 'Waylo', doing: '再检查一次', did: '再检查了一次', rows: [multi ? '一次排 2 个人，名单里写得对' : '重复排会提示已经在名单里'], result: '没有发现问题。' }),
+      ...this.act(t, t.dev, { doing: '按你的选择改', did: '按你的选择改好了', files: F.files[1], rows: [F.set[i][0]], end: () => { t.site = { ...t.site, [ck]: multi }; t.diffs = t.f.diff(t.site, true); if (t.stops.includes('检查')) t.at = 2; } }),
+      ...this.act(t, t.stops.includes('检查') ? t.chk : 'Waylo', { who: t.stops.includes('检查') ? this.chkName(t) : 'Waylo', doing: '再检查一次', did: '再检查了一次', rows: [F.set[i][1]], result: '没有发现问题。' }),
       [400, () => { if (t.stops.includes('试用')) { this.push(t, { k: 'trial', multi, on: {} }); this.toTrial(t); } else this.finish(t); }],
     ]);
   }
-  toTrial(t) { t.status = 'ask'; t.sub = '请你试用'; t.at = t.stops.indexOf('试用'); this.S.scene = 'trial'; if (this.S.id === t.id) { this.S.side = 'b'; this.S.page = 'home'; } }
+  toTrial(t) { t.status = 'ask'; t.sub = '请你试用'; t.at = t.stops.indexOf('试用'); this.S.scene = 'trial'; if (this.S.id === t.id) { this.S.side = 'b'; this.S.page = 'home'; } if (this.native()) this.halt(); }
   adopt() { const t = this.task(), m = t.msgs.find((x) => x.k === 'trial'); if (!m || m.used) return; m.used = true; this.finish(t); this.commit(); }
   finish(t) {
     const S = this.S, n = S.waits.length, patch = {};
-    ['wait', 'multi', 'waitLabel', 'btn', 'big', 'title', 'sub', 'addr'].forEach((k) => { if (t.site[k] !== S.site[k]) patch[k] = t.site[k]; });
+    Object.keys(t.site).forEach((k) => { if (t.site[k] !== S.site[k]) patch[k] = t.site[k]; });
     const before = S.site; t.status = 'done'; t.sub = '已经用上'; t.at = 9; S.scene = 'done'; this.save(t.title, t.site); t.before = before; t.site = S.site; S.waits = [];
     const asides = [t.back ? '检查时退回 1 次' : '', t.blocked ? '拦下 1 处多余的改动' : ''].filter(Boolean).join('，');
-    this.push(t, { k: 'done', title: '用上了，客人现在可以排候补', patch, before, rows: [...(n ? ['试用时填的信息已经清掉'] : []), t.stops.includes('检查') ? t.dev + ' 开发，' + this.chkName(t) + ' 检查' : t.dev + ' 开发，Waylo 自动检查', ...(asides ? [asides] : []), '原来的样子保存在历史版本里'] });
+    this.push(t, { k: 'done', title: t.f.done, patch, before, rows: [...(n ? ['试用时填的信息已经清掉'] : []), t.stops.includes('检查') ? t.dev + ' 开发，' + this.chkName(t) + ' 检查' : t.dev + ' 开发，Waylo 自动检查', ...(asides ? [asides] : []), '原来的样子保存在历史版本里'] });
     if (S.later.length) this.play(this.say(t, '你之前还提到“' + S.later[S.later.length - 1].text + '”。想做的话，在左边“以后再说”里点一下。'));
   }
 
@@ -1148,16 +1409,17 @@ class Component extends DCLogic {
       o.showLines = o.rows.length > 0 && (full || !!m.live); o.showFiles = more && !!m.files && full; o.files = '动到的文件：' + (m.files || '');
       o.found = !!m.result && !!m.issue; o.good = !!m.result && !m.issue; o.toggle = () => { m.open = !full; this.commit(); };
     }
-    if (o.isBlock) { o.keepText = m.used ? '已经记下' : '以后再说'; o.keep = () => { m.used = true; S.later.push({ text: '看看付款页面要不要改' }); this.commit(); }; }
-    if (o.isPlan) o.opts = [['你看名单，自己打电话', '不用额外花钱，这次就能做好'], ['自动发短信', '要先开通短信服务。会记到“以后再说”，这次先做名单']].map((x, i) => ({ name: x[0], sub: x[1], on: m.pick === i, go: () => { m.pick = i; this.commit(); } }));
+    if (o.isBlock) { o.keepText = m.used ? '已经记下' : '以后再说'; o.keep = () => { m.used = true; S.later.push({ text: '看看' + t.f.block + '要不要改' }); this.commit(); }; }
+    if (o.isPlan) { o.head = t.f.head; o.q = t.f.q; o.yes = t.f.yes.map((x) => ({ t: x })); o.no = t.f.no.map((x) => ({ t: x })); }
+    if (o.isPlan) o.opts = t.f.opts.map((x, i) => ({ name: x[0], sub: x[1], on: m.pick === i, go: () => { m.pick = i; this.commit(); } }));
     if (o.isAsk) o.opts = m.opts.map((x, i) => ({ name: x[0], sub: x[1], on: m.pick === i, go: () => { this.answer(i); this.commit(); } }));
     if (o.isTrial) {
-      const td = [['a', '给报满的“手捏杯子”排一个候补'], m.multi ? ['b', '一次帮 2 个人排候补'] : ['b', '用同一个手机号再排一次，看它怎么说'], ['c', '打开候补名单看一眼']];
+      const td = t.f.todo(m);
       o.todo = td.map((x) => ({ t: x[1], cls: m.on[x[0]] ? 'on' : '' }));
-      o.head = '做好了，请你试一下';
+      o.head = '做好了，请你试一下'; o.run = this.native() && !S.rn; o.look = !this.native() && !S.show;
       o.hint = td.every((x) => m.on[x[0]]) ? '都试过了' : '没试完也能先用上';
     }
-    if (o.isDone) { const on = this.live(m); o.title = on ? m.title : '这次改动现在没有在用'; o.rows = m.rows.map((x) => ({ t: x })); o.undoText = on ? '撤销这次改动' : '恢复这次改动'; o.undo = () => this.flip(t, m); o.dcls = on ? '' : 'off'; o.sa = m.before; o.sb = { ...m.before, ...m.patch }; const see = (side) => () => { S.side = side; S.show = true; S.pane = 'v'; S.page = 'home'; this.commit(); }; o.seeA = see('a'); o.seeB = see('b'); }
+    if (o.isDone) { const on = this.live(m); o.title = on ? m.title : '这次改动现在没有在用'; o.rows = m.rows.map((x) => ({ t: x })); o.undoText = on ? '撤销这次改动' : '恢复这次改动'; o.undo = () => this.flip(t, m); o.dcls = on ? '' : 'off'; o.sa = m.before; o.sb = { ...m.before, ...m.patch }; const see = (side) => () => { S.side = side; S.show = true; S.pane = 'v'; S.page = 'home'; this.commit(); }; o.seeA = see('a'); o.seeB = see('b'); o.web = !this.native(); o.run = !o.web && !S.rn; }
     return o;
   }
   renderVals() {
@@ -1166,13 +1428,14 @@ class Component extends DCLogic {
     const go = (id) => set({ id, screen: 'work', side: 'b', page: 'home', hist: false, tech: false, picked: '', picking: false, menu: false, nav: false });
     const busy = this.q.length > 0 && t.status === 'run';
     const label = (x) => { const d = x.status === 'done' && [...x.msgs].reverse().find((m) => m.k === 'done'); return d && !this.live(d) ? '没有在用' : S.paused && x.status === 'run' ? '已经停下' : x.sub; };
-    const seg = !!(t.site && (t.kind === 'small' || t.site.wait)), shown = seg ? (S.side === 'a' ? t.before : t.site) : S.site;
-    const page = shown.wait ? S.page : 'home', draft = seg && t.status !== 'done' && S.side === 'b';
+    const A = APPS[S.app], nat = this.native(), trying = nat && t.status === 'ask' && t.msgs.some((m) => m.k === 'trial' && !m.used), seg = !nat && this.made(t), shown = nat ? (trying ? t.site : S.site) : seg ? (S.side === 'a' ? t.before : t.site) : S.site;
+    const page = shown.wait || S.page !== 'list' ? S.page : 'home', draft = seg && t.status !== 'done' && S.side === 'b';
     const trial = t.msgs.find((m) => m.k === 'trial' && !m.used), plan = t.msgs.find((m) => m.k === 'plan' && !m.used);
     const st = STAGES[S.kind], cfg = S.sop[S.kind], sel = st.find((x) => x.id === S.sel) || st[0], sc = cfg[sel.id] || {};
     const put = (o) => { S.sop = { ...S.sop, [S.kind]: { ...cfg, [sel.id]: { ...sc, ...o } } }; keep({ sop: S.sop }); };
     const auto = (id) => { const dev = this.who(S.kind, 'do'); return id === 'check' ? this.who(S.kind, 'check', dev) : this.who(S.kind, id); };
-    const openPage = (p) => set({ page: p }, () => { if (p === 'list' && trial && S.waits.length) trial.on.c = true; });
+    const run = () => { set({ show: true, pane: 'v', hist: false, tech: false })(); this.launch(); };
+    const device = S.os !== 'mac' ? '安卓' : S.dev || 'iPhone', place = A.kind === 'phone' ? device + ' 模拟器'.slice(device === '安卓' ? 1 : 0) : '自己的窗口';
     const ais = [['Claude Code', 'Claude'], ['Codex', 'Codex']].map(([name, k]) => ({ name, cls: k, can: true, on: S.ai[k], dot: S.ai[k] ? '' : 'off', note: S.ai[k] ? '已经登录' : '已经关掉', flip: () => { if (S.ai[k] && Object.values(S.ai).filter(Boolean).length === 1) return this.toast('至少要留一个 AI'); keep({ ai: { ...S.ai, [k]: !S.ai[k] } }); } }));
     const mode = S.mode === 'auto' ? '自动分工' : '只用 ' + S.mode;
     const mk = (list, cur, f) => list.map((x) => ({ name: x[1], sub: x[2], on: cur === x[0], go: () => f(x[0]) }));
@@ -1180,9 +1443,9 @@ class Component extends DCLogic {
       root: 'wl ' + (S.os === 'mac' ? 'mac' : 'pc') + (S.theme === 'dark' ? ' dark' : '') + (this.props.bare ? ' bare' : ''),
       showStrip: !this.props.bare, scenes: SCENES.map((x) => ({ name: x[1], on: (S.screen === 'set' ? 'set' : S.screen === 'start' ? 'start' : S.scene) === x[0], go: () => this.jump(x[0]) })),
       mac: S.os === 'mac', pc: S.os !== 'mac', osName: S.os === 'mac' ? '看 Windows 版' : '看 macOS 版', darkName: S.theme === 'dark' ? '看浅色' : '看深色', toggleDark: () => keep({ theme: S.theme === 'dark' ? 'light' : 'dark' }), toggleOs: () => keep({ os: S.os === 'mac' ? 'win' : 'mac' }),
-      isStart: S.screen === 'start', isSet: S.screen === 'set', isWork: S.screen === 'work', path1: S.os === 'mac' ? '~/projects/pottery' : 'C:\\projects\\pottery',
-      opening: !!S.opening, notOpening: !S.opening, projNote: S.opening || (S.os === 'mac' ? '~/projects/pottery' : 'C:\\projects\\pottery') + '，昨天打开过', openProj: () => { if (S.opening) return; this.play([[0, () => { S.opening = '正在试着运行你的网页'; }], [1100, () => { S.opening = '可以运行，正在打开'; }], [800, () => { S.opening = ''; S.screen = 'work'; S.scene = 'chat'; }]]); },
-      pickFolder: () => this.toast('这是原型，只能打开“周末陶艺课”这个示例项目'), agents: [...ais, { name: 'Antigravity', cls: 'Antigravity', can: false, note: '以后会支持' }],
+      isStart: S.screen === 'start', isSet: S.screen === 'set', isWork: S.screen === 'work', path1: cap1(S) + A.dir, appName: A.name, av: A.av, avSt: 'background: ' + A.bg + '; color: ' + A.fg,
+      projs: Object.keys(APPS).map((k) => { const a = APPS[k], on = !!S.opening && S.opening.k === k; return { name: a.name, av: a.av, st: 'background: ' + a.bg + '; color: ' + a.fg, type: KINDS[a.kind], note: on ? S.opening.t : cap1(S) + a.dir + '，' + a.when, busy: on, idle: !on, go: () => { if (S.opening) return; this.play([[0, () => { S.opening = { k, t: '正在看这个项目怎么启动' }; }], [1000, () => { S.opening = { k, t: '看好了，是' + KINDS[a.kind] + '，正在打开' }; }], [900, () => { S.opening = null; if (k !== S.app) this.load(k); S.screen = 'work'; S.scene = ''; }]]); } }; }),
+      pickFolder: () => this.toast('这是原型，只能打开上面的 4 个示例应用'), agents: [...ais, { name: 'Antigravity', cls: 'Antigravity', can: false, note: '以后会支持' }],
 
       backWork: set({ screen: 'work' }), tabWay: S.tab === 'way', tabAi: S.tab === 'ai', tabGen: S.tab === 'gen', setTabs: mk([['way', '工作方式'], ['ai', 'AI 工具'], ['gen', '通用']], S.tab, (k) => set({ tab: k })()),
       kinds: mk([['small', '界面小改'], ['feat', '新功能']], S.kind, (k) => set({ kind: k, sel: k === 'feat' ? 'check' : 'do' })()),
@@ -1193,7 +1456,7 @@ class Component extends DCLogic {
       details: mk(DETAIL, S.detail, (k) => keep({ detail: k })), detailAbout: DETAIL.find((x) => x[0] === S.detail)[2], themes: mk([['light', '浅色'], ['dark', '深色']], S.theme, (k) => keep({ theme: k })),
 
       workCls: 'work ' + (S.pane === 'c' ? 'pc' : 'pv') + (S.nav ? ' nx' : '') + (S.paused && busy ? ' halt' : ''), onChat: S.pane === 'c', onView: S.pane === 'v', goChat: set({ pane: 'c' }), goView: set({ pane: 'v', show: true }), navOpen: !!S.nav, toggleNav: set({ nav: !S.nav }),
-      goStart: () => { if (this.q.length) return this.toast('等手上的任务停下来，再换项目'); set({ screen: 'start', nav: false })(); }, newTask: () => { S.home.msgs = []; go('home')(); this.focus(); },
+      goStart: () => { if (this.q.length) return this.toast('等手上的任务停下来，再换应用'); set({ screen: 'start', nav: false })(); }, newTask: () => { S.home.msgs = []; go('home')(); this.focus(); },
       taskList: S.tasks.map((x) => { const l = label(x), off = l === '没有在用', run = x.status === 'run', ask = x.status === 'ask'; return { title: x.title, run, ask, off, done: !run && !ask && !off, meta: ask ? x.sub : run ? (S.paused ? '已停下' : '进行中') : off ? '没在用' : x.when || '刚刚', mcls: ask ? 'ask' : '', on: S.id === x.id, go: go(x.id) }; }),
       laterList: S.later.map((l) => ({ text: l.text, go: () => { go('home')(); S.home.msgs = []; S.input = l.text; this.commit(); this.focus(); } })), noLater: !S.later.length,
       agentsOn: ['Claude', 'Codex'].filter((k) => S.ai[k]).map((name) => ({ name })), aiLine: S.out ? S.out + ' 的额度用完了' : ['Claude', 'Codex'].filter((k) => S.ai[k]).join('、') + ' 可以用',
@@ -1208,39 +1471,48 @@ class Component extends DCLogic {
       liveCls: 'pv0' + (draft ? ' draft' : seg && t.status === 'done' && (S.side === 'a') !== (label(t) === '没有在用') ? ' past' : ''),
       goAi: set({ screen: 'set', tab: 'ai', nav: false }), goWay: set({ screen: 'set', tab: 'way', nav: false }),
 
-      head: home ? '新的修改' : t.title, clock: home ? '' : label(t), hasMap: !home, map: this.course(t), mapCls: 'map' + (t.back || t.blocked ? ' up' : ''), mapRef: this.mapRef, logRef: this.logRef, boxRef: this.boxRef,
+      head: home ? '新任务' : t.title, clock: home ? '' : label(t), hasMap: !home, map: this.course(t), mapCls: 'map' + (t.back || t.blocked ? ' up' : ''), mapRef: this.mapRef, logRef: this.logRef, boxRef: this.boxRef,
       mapLabel: home ? '' : '进度：' + t.stops.join('、') + '。现在：' + t.sub,
-      isHome: home && !t.msgs.length, sugs: [[S1, '小改动，马上就能看到'], S.site.wait ? ['把候补按钮改成 有空位告诉我', '小改动，马上就能看到'] : [S2, '新功能，会先跟你说清楚'], [S3, '先记下来，不现在做']].map((x, i) => ({ text: x[0], sub: x[1], k0: i === 0 || (i === 1 && !!S.site.wait), k1: i === 1 && !S.site.wait, k2: i === 2, go: () => this.send(x[0]) })),
+      isHome: home && !t.msgs.length, sugs: A.sugs.map((x, i) => (i === 1 && A.feat ? (S.site[A.feat.key] ? [A.feat.next, '小改动，马上就能看到'] : [x, '新功能，会先跟你说清楚', 1]) : i === 2 ? [x, '先记下来，不现在做', 2] : [x, '小改动，马上就能看到'])).map((x) => ({ text: x[0], sub: x[1], k0: !x[2], k1: x[2] === 1, k2: x[2] === 2, go: () => this.send(x[0]) })),
       msgs: t.msgs.map((m) => this.row(t, m)),
       approve: () => this.approve(), adopt: () => this.adopt(), focusBox: () => this.focus(),
-      adjust: () => { this.play(this.say(t, '想改哪里？直接说，或者点“指给它看”，在网页上选中要改的地方。比如选中候补按钮，写“改成 有空位告诉我”。')); this.focus(); },
+      adjust: () => { this.play(this.say(t, '想改哪里？直接说' + (nat ? '就行，' : '，或者点“指给它看”，在预览里选中要改的地方。') + t.f.adjust)); this.focus(); },
       openTech: set({ tech: true, hist: false, pane: 'v', show: true }),
 
-      picked: S.picked, picking: !!S.picking, unpick: set({ picked: '' }), togglePick: set({ picking: !S.picking, picked: '', menu: false, page: 'home', show: true, pane: S.picking ? S.pane : 'v' }),
+      picked: S.picked, picking: !!S.picking, unpick: set({ picked: '' }), togglePick: set({ picking: !S.picking, picked: '', menu: false, page: 'home', side: 'b', show: true, pane: S.picking ? S.pane : 'v' }),
       boxId: this.uid + 'box', input: S.input, type: (e) => { S.input = e.target.value; this.commit(); },
       key: (e) => { if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent && e.nativeEvent.isComposing) && e.keyCode !== 229) { e.preventDefault(); if (!busy) { this.send(); this.commit(); } } },
-      hint: S.picking ? '在网页上点一下想改的地方' : S.picked ? '想把“' + S.picked + '”改成什么？' : busy ? (S.paused ? '已经停下，点“继续做”接着来' : '正在做，想停下就点右边的方块') : plan ? '想补充什么，直接写在这里' : trial ? '哪里要改，直接说' : '想改什么，直接说',
+      hint: S.picking ? '在预览里点一下想改的地方' : S.picked ? '想把“' + S.picked + '”改成什么？' : busy ? (S.paused ? '已经停下，点“继续做”接着来' : '正在做，想停下就点右边的方块') : plan ? '想补充什么，直接写在这里' : trial ? '哪里要改，直接说' : home ? '想做什么、改什么，直接说' : '还想改什么，直接说',
       menu: S.menu, toggleMenu: set({ menu: !S.menu }), modeName: mode,
       modes: mk([['auto', '自动分工', '一个开发，另一个检查'], ...['Claude', 'Codex'].filter((k) => S.ai[k]).map((k) => [k, '只用 ' + k, '用两次独立的对话，分别开发和检查'])], S.mode, (k) => set({ mode: k, menu: false })()),
       send: () => { this.send(); this.commit(); }, showSend: !busy, showStop: busy && !S.paused, showGo: busy && !!S.paused,
       stop: () => { S.paused = !S.paused; this.held = false; clearTimeout(this.tm); this.tm = 0; this.commit(); this.pump(); },
 
-      hasSeg: seg, noSeg: !seg, sideA: S.side === 'a', sideB: S.side === 'b', showA: set({ side: 'a' }), showB: set({ side: 'b' }), segA: t.status === 'done' ? '改之前' : '现在的网页', segB: t.status === 'done' ? '改之后' : t.kind === 'small' ? '改之后' : '新版本', 
-      wide: !S.phone, phone: S.phone, setWide: set({ phone: false }), setPhone: set({ phone: true }),
+      hasSeg: seg, noSeg: !seg, sideA: S.side === 'a', sideB: S.side === 'b', showA: set({ side: 'a' }), showB: set({ side: 'b' }), segA: t.status === 'done' ? '改之前' : '现在的版本', segB: t.status === 'done' ? '改之后' : t.kind === 'small' ? '改之后' : '新版本', 
+      wide: !S.phone,  phone: S.phone, setWide: set({ phone: false }), setPhone: set({ phone: true }),
       histOpen: S.hist, techOpen: S.tech, toggleHist: set({ hist: !S.hist, tech: false }), toggleTech: set({ tech: !S.tech, hist: false }), closePane: set({ hist: false, tech: false }),
       reload: () => { S.re = true; this.renew(); this.commit(); setTimeout(() => { S.re = false; this.commit(); }, 420); }, siteRun: 'r' + (S.rk || 0), siteCls: 'site' + (S.re ? ' re' : ''),
-      page, canList: !!shown.wait, onlyHome: !shown.wait, pgHome: page === 'home', pgList: page === 'list', goHome: openPage('home'), goList: openPage('list'),
+      page, verCls: 'ver' + (nat ? ' flat' : ''), where: A.pages ? (Object.keys(A.pages).length > 1 ? A.name + '，' + A.pages[page] : A.name) : '',
+      web: !nat, native: nat, viewName: nat ? '启动应用' : '应用预览', viewTab: nat ? '启动应用' : '看应用', closeName: nat ? '收起右侧' : '关闭预览', openName: !nat ? '打开预览' : S.rn ? '打开右侧' : '启动应用', openSide: () => { this.seen = ''; if (nat && !S.rn) run(); else set({ show: true, pane: 'v' })(); },
+      rnIdle: !S.rn, rnGo: S.rn === 'go', rnUp: S.rn === 'up', rnAny: !!S.rn, launch: run, halt: () => { this.halt(); this.commit(); },
+      lauCls: 'lau' + (S.rn === 'up' && A.kind === 'phone' ? ' side1' : ''), rnCls: 'rs' + (S.rn === 'up' ? ' up' : ''), rnText: S.rn === 'up' ? '正在' + (place[0] === 'i' ? ' ' : '') + place + '里运行' : S.rn === 'go' ? '正在启动' : '没有启动', rnVer: trying ? '新版本，还没用上' : '正在使用的版本', rnVerCls: 'pv0' + (trying ? ' draft' : ''),
+      kindName: KINDS[A.kind], rnSteps: ['准备好要用的东西', '用项目自己的方式启动', A.kind === 'phone' ? '在' + (place[0] === 'i' ? ' ' : '') + place + '里打开' : '打开应用的窗口'].map((x, i) => ({ t: x, ok: i < S.rs, on: i === S.rs, cls: i === S.rs ? 'on' : i > S.rs ? 'wait' : '' })),
+      rnWhy: A.kind === 'phone' ? '手机应用不在这里显示。Waylo 会启动项目，在手机模拟器里打开，和真正用的时候一样。' : '桌面应用不在这里显示。Waylo 会启动项目，打开它自己的窗口，和真正用的时候一样。',
+      rnFirst: A.kind === 'phone' ? '第一次用要先装好模拟器。没有装时，Waylo 会一步步告诉你怎么装。' : '做好新版本以后，正在运行的应用会自动重新启动。',
+      hasDev: A.kind === 'phone' && S.os === 'mac', devs: mk([['iPhone', 'iPhone'], ['安卓', '安卓']], device, (k) => { S.dev = k; if (S.rn) this.launch(); else this.commit(); }),
+      showWin: nat && S.rn === 'up' && S.screen === 'work' && !S.hist && !S.tech, winCls: 'fw ' + A.kind + (device === '安卓' ? ' droid' : '') + (S.pane === 'c' ? ' back' : ''), winName: A.kind === 'phone' ? place : A.name, winSt: 'transform: translate(' + (S.wx || 0) + 'px, ' + (S.wy || 0) + 'px)', isPhone: A.kind === 'phone',
+      fwDown: (e) => { if (e.target.closest('button')) return; this.fw = { x: e.clientX - (S.wx || 0), y: e.clientY - (S.wy || 0) }; e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); }, fwMove: (e) => { if (!this.fw) return; S.wx = e.clientX - this.fw.x; S.wy = e.clientY - this.fw.y; this.commit(); }, fwUp: () => { this.fw = null; },
       siteData: shown, waits: S.waits,
       onPick: (name) => { S.picked = name; S.picking = false; S.pane = 'c'; this.commit(); this.focus(); },
-      onEvent: (type, one, n) => { if (type === 'wait') { S.waits = [...S.waits, one]; if (trial) { trial.on.a = true; if (trial.multi && n > 1) trial.on.b = true; } } if (type === 'again' && trial) trial.on.b = true; this.commit(); },
-      versions: [...S.versions].reverse().map((v) => ({ ...v, now: v.id === S.cur, old: v.id !== S.cur, back: () => { this.renew(); this.save('退回到：' + v.name, v.site); S.page = 'home'; S.id = 'home'; S.home.msgs = []; this.toast('网页已经退回到“' + v.name + '”'); } })),
+      onEvent: (type, one, n) => { if (type === 'nav') { S.page = one; if (one === 'list' && trial && S.waits.length) trial.on.c = true; } if (trial && type === 'budget') { trial.on.a = true; if (n) trial.on.c = true; } if (trial && type === 'spent' && trial.on.a) trial.on.b = true; if (type === 'wait') { S.waits = [...S.waits, one]; if (trial) { trial.on.a = true; if (trial.multi && n > 1) trial.on.b = true; } } if (type === 'again' && trial) trial.on.b = true; this.commit(); },
+      versions: [...S.versions].reverse().map((v) => ({ ...v, now: v.id === S.cur, old: v.id !== S.cur, back: () => { this.renew(); this.save('退回到：' + v.name, v.site); S.page = 'home'; S.id = 'home'; S.home.msgs = []; if (S.rn) this.launch(); this.toast('应用已经退回到“' + v.name + '”'); } })),
       t1: !S.tech2, t2: !!S.tech2, goT1: set({ tech2: false }), goT2: set({ tech2: true }), noDiff: !(t.diffs || []).length, diffs: (t.diffs || []).map((f) => ({ file: f.file, rows: f.rows.map((r) => ({ t: r, c: line(r) })) })), noChecks: !(t.checks || []).length, checks: (t.checks || []).map((x) => ({ t: x })),
       toast: S.toast || '',
     };
   }
 }
 Component.prototype.render = function () { const v = this.renderVals(); return h(F, null,
-h("div",{className:v.root}," ",(v.showStrip)?h(F,null," ",h("div",{className:"strip"}," ",h("span",{className:"hide"},"原型，内容为示例")," ",h("div",{className:"scenes","role":"group","aria-label":"跳到画面"},(v.scenes||[]).map((c,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":c?.on,"onClick":c?.go},N(c?.name)))))," ",h("button",{"type":"button","onClick":v.toggleDark},N(v.darkName)),h("button",{"type":"button","onClick":v.toggleOs},N(v.osName))," ")," "):null," ",h("div",{className:"win"}," ",(v.isStart)?h(F,null," ",h("div",{className:"open"}," ",h("div",{className:"top"},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null,h("span",{className:"grow"}),(v.pc)?h(F,null,h("div",{style:S("display: flex; align-self: stretch; margin-right: 10px")},h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"})))))):null)," ",h("div",{className:"wel"}," ",h("span",{className:"mark","aria-hidden":"true"},h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"})))," ",h("h1",null,"想把网页改成什么样，说出来就行")," ",h("p",null,"Waylo 会先跟你说清楚要做什么，再安排电脑上的 AI 分工开发和检查。做好以后你来试用，满意了才会用上。")," ",h("h2",null,"打开你的网页项目")," ",h("div",{className:"group"}," ",h("button",{"type":"button",className:"gr","onClick":v.openProj},h("span",{className:"av","aria-hidden":"true"},"陶"),h("span",null,h("strong",null,"周末陶艺课"),h("small",null,N(v.projNote))),(v.opening)?h(F,null,h("span",{className:"spin",style:S("margin-left: auto")})):null,(v.notOpening)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M9 5l7 7-7 7"}))):null)," ",h("button",{"type":"button",className:"gr","onClick":v.pickFolder},h("span",{className:"av n","aria-hidden":"true"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 5v14M5 12h14"}))),h("span",null,h("strong",null,"选择其他文件夹"),h("small",null,"已经有网页代码的文件夹都可以")),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M9 5l7 7-7 7"})))," ")," ",h("h2",null,"这台电脑上的 AI")," ",h("div",{className:"group"},(v.agents||[]).map((a,i)=>h(F,{key:i},h("div",{className:"gr"},h("span",{className:"ag "+T(a?.cls)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),h("span",{className:"grow"},h("strong",null,N(a?.name))),h("small",null,N(a?.note))))))," ",h("p",{className:"tip"},"有一个能用就可以开始。两个都有时，会由一个开发，另一个检查。")," ")," ")," "):null," ",(v.isSet)?h(F,null," ",h("div",{className:"set"}," ",h("nav",{className:"side","aria-label":"设置"}," ",h("div",{className:"top"},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null)," ",h("button",{"type":"button",className:"row","onClick":v.backWork},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M15 5l-7 7 7 7"})),"回到项目")," ",h("ul",{style:S("padding-top: 10px")},(v.setTabs||[]).map((t,i)=>h(F,{key:i},h("li",null,h("button",{"type":"button",className:"row","aria-current":t?.on,"onClick":t?.go},N(t?.name))))))," ")," ",h("main",null," ",h("div",{className:"bar"},h("span",{className:"grow"}),(v.pc)?h(F,null,h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"}))))):null)," ",h("div",{className:"bd2"}," ",(v.tabWay)?h(F,null," ",h("h1",null,"工作方式")," ",h("p",{className:"lead"},"默认就能用，不改也没关系。想多检查一遍，或者换个 AI 来做，可以在这里调整。")," ",h("div",{className:"seg"},(v.kinds||[]).map((k,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":k?.on,"onClick":k?.go},N(k?.name)))))," ",h("div",{className:"sop"}," ",h("div",null," ",h("div",{className:"group"},(v.stages||[]).map((g,i)=>h(F,{key:i},h("div",{className:"stg "+T(g?.cls)},h("i",null),h("button",{"type":"button",className:"nm","aria-pressed":g?.sel,"onClick":g?.pick},h("strong",null,N(g?.name)),h("small",null,N(g?.sum))),(g?.can)?h(F,null,h("button",{"type":"button",className:"sw","role":"switch","aria-checked":g?.on,"aria-label":g?.name,"onClick":g?.flip})):null,(g?.locked)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M7 11V8a5 5 0 0 1 10 0v3M5.500 11h13v9h-13z"}))):null))))," ",h("p",{className:"tip"},"带锁的步骤不能关，它们保证改动不越界、随时能撤销。")," ")," ",h("div",{className:"group det"}," ",h("div",null,h("h2",null,N(v.sel?.name)),h("p",{className:"mu"},N(v.sel?.about)))," ",(v.sel?.hasWho)?h(F,null,h("label",{className:"fld"},"由谁来做",h("select",{"id":"who","value":v.sel?.who,"onChange":v.setWho},h("option",{"value":"auto"},"自动安排"),h("option",{"value":"Claude"},"Claude"),h("option",{"value":"Codex"},"Codex")))):null," ",(v.sel?.hasMax)?h(F,null,h("label",{className:"fld"},"发现问题后，最多退回几次",h("select",{"id":"max","value":v.sel?.max,"onChange":v.setMax},h("option",{"value":"1"},"1 次，然后来问我"),h("option",{"value":"2"},"2 次，然后来问我"),h("option",{"value":"3"},"3 次，然后来问我")))):null," ",(v.sel?.hasNote)?h(F,null,h("label",{className:"fld"},"特别要求",h("textarea",{"id":"req","value":v.sel?.note,"onChange":v.setNote,"placeholder":"例如：保持现在的配色和布局"}))):null," ",h("div",{style:S("display: flex; align-items: center; gap: 12px")},h("button",{"type":"button",className:"btn","onClick":v.resetSop},"全部恢复默认"),h("small",{className:"mu",style:S("font-size: 12.5px; line-height: 1.4")},"自动保存，下一个任务生效"))," ")," ")," "):null," ",(v.tabAi)?h(F,null," ",h("h1",null,"AI 工具")," ",h("p",{className:"lead"},"Waylo 使用你电脑上已经登录的 AI，不会要你的密码。关掉其中一个，剩下的那个会用两次独立的对话分别开发和检查。")," ",h("div",{className:"group"},(v.agents||[]).map((a,i)=>h(F,{key:i},h("div",{className:"gr"},h("span",{className:"ag "+T(a?.cls)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),h("span",{className:"grow"},h("strong",null,N(a?.name)),h("small",null,N(a?.note))),(a?.can)?h(F,null,h("button",{"type":"button",className:"sw","role":"switch","aria-checked":a?.on,"aria-label":a?.name,"onClick":a?.flip})):null))))," "):null," ",(v.tabGen)?h(F,null," ",h("h1",null,"通用")," ",h("p",{className:"lead"},"这些设置只影响你看到的样子，不影响 AI 怎么做。")," ",h("div",{className:"group"}," ",h("div",{className:"gr"},h("span",{className:"grow"},h("strong",null,"显示多少过程"),h("small",null,N(v.detailAbout))),h("div",{className:"seg"},(v.details||[]).map((d,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":d?.on,"onClick":d?.go},N(d?.name))))))," ",h("div",{className:"gr"},h("span",{className:"grow"},h("strong",null,"外观"),h("small",null,"浅色或深色界面")),h("div",{className:"seg"},(v.themes||[]).map((d,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":d?.on,"onClick":d?.go},N(d?.name))))))," ")," "):null," ")," ")," ")," "):null," ",(v.isWork)?h(F,null," ",h("div",{className:v.workCls,"ref":v.workRef}," ",h("div",{className:"tabs"},h("button",{"type":"button","aria-pressed":v.onChat,"onClick":v.goChat},"聊天"),h("button",{"type":"button","aria-pressed":v.onView,"onClick":v.goView},"看网页"))," ",h("nav",{className:"side","aria-label":"项目和任务"}," ",h("div",{className:"top"},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null,h("span",{className:"brand"},h("span",{className:"ag Waylo"},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),"Waylo"),h("span",{className:"grow"}),h("button",{"type":"button",className:"ib","aria-label":"收起侧栏","title":"收起侧栏","onClick":v.toggleNav},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM9.500 5v14"}))))," ",h("button",{"type":"button",className:"row proj","title":"换一个项目","onClick":v.goStart},h("span",{className:"av","aria-hidden":"true"},"陶"),h("span",{className:"grow"},h("strong",null,"周末陶艺课"),h("small",{className:"cut"},N(v.path1))),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8.500 9.500L12 6l3.500 3.500M8.500 14.500L12 18l3.500-3.500"})))," ",h("button",{"type":"button",className:"row","onClick":v.newTask},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12.500 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.500M10 14l.500-2.500L17.700 4.300a1.400 1.400 0 0 1 2 2L12.500 13.500z"})),"新的修改")," ",h("h2",null,"任务")," ",h("ul",null,(v.taskList||[]).map((t,i)=>h(F,{key:i},h("li",null,h("button",{"type":"button",className:"row","aria-current":t?.on,"onClick":t?.go},(t?.done)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M8.700 12.300l2.300 2.300 4.400-4.900"}))):null,(t?.off)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0"}))):null,(t?.run)?h(F,null,h("span",{className:"st0"},h("span",{className:"spin"}))):null,(t?.ask)?h(F,null,h("span",{className:"st0 ask"})):null,h("span",{className:"cut"},N(t?.title)),h("em",{className:t?.mcls},N(t?.meta)))))))," ",h("h2",null,"以后再说")," ",h("ul",null,(v.laterList||[]).map((l,i)=>h(F,{key:i},h("li",null,h("button",{"type":"button",className:"row","onClick":l?.go},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M12 8.200v4.200l2.700 1.600"})),h("span",{className:"cut"},N(l?.text))))))),(v.noLater)?h(F,null,h("p",{className:"none"},"随口提到的想法会记在这里")):null," ",h("div",{className:"foot"},h("button",{"type":"button",className:"row","onClick":v.goAi},h("span",{className:"duo"},(v.agentsOn||[]).map((a,i)=>h(F,{key:i},h("span",{className:"ag "+T(a?.name)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"})))))),h("span",{className:"cut"},N(v.aiLine))),h("button",{"type":"button",className:"row","onClick":v.goWay},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4"})),"工作方式"))," ")," ",h("section",{className:v.chatCls,"aria-label":"聊天"}," ",h("div",{className:"bar"},h("span",{className:"only",style:S("align-items: center; margin-left: -8px; margin-right: 6px")},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null,h("button",{"type":"button",className:"ib","aria-label":"显示或隐藏侧栏","title":"侧栏","onClick":v.toggleNav},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM9.500 5v14"})))),h("h1",{className:"cut"},N(v.head)),(v.clock)?h(F,null,h("span",{className:v.clockCls},N(v.clock))):null,h("span",{className:"grow"}),(v.closed)?h(F,null,h("button",{"type":"button",className:"tb shut","onClick":v.openView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM14 5v14"})),"打开预览")):null,(v.pcClosed)?h(F,null,h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"}))))):null)," ",(v.hasMap)?h(F,null," ",h("div",{className:v.mapCls,"ref":v.mapRef,"role":"img","aria-label":v.mapLabel}," ",h("svg",{"aria-hidden":"true"},h("path",{className:"leg next","d":v.map?.next}),h("path",{className:v.map?.arcCls,"d":v.map?.arc}),h("path",{className:"leg thin","d":v.map?.stub}),h("path",{className:"leg","d":v.map?.done}),h("path",{className:"leg now","d":v.map?.now}))," ",(v.map?.stops||[]).map((p,i)=>h(F,{key:i},h("div",{className:"stop "+T(p?.cls),style:S("left: "+T(p?.x)+"px")},h("i",null,(p?.done)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null),h("span",null,N(p?.name)),h("small",null,N(p?.who)))))," ",(v.map?.stubText)?h(F,null,h("span",{className:"tag l",style:S("left: "+T(v.map?.stubX)+"px; top: 5px")},N(v.map?.stubText))):null," ",(v.map?.arcText)?h(F,null,h("span",{className:"tag c",style:S("left: "+T(v.map?.arcX)+"px")},N(v.map?.arcText))):null," ")," "):null," ",h("div",{className:"log","ref":v.logRef},h("div",{className:"col"}," ",(v.isHome)?h(F,null,h("h2",null,"这次想改什么？")):null," ",(v.msgs||[]).map((m,i)=>h(F,{key:i}," ",h("div",{className:"item"}," ",(m?.isMe)?h(F,null,h("div",{className:"me"},(m?.chip)?h(F,null,h("span",{className:"chip"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 4l5.500 15 2.300-6.200L19 10.500zM13 13l6 6"})),N(m?.chip)),h("br",null)):null,N(m?.text))):null," ",(m?.isSay)?h(F,null,h("p",null,N(m?.shown))):null," ",(m?.isAct)?h(F,null," ",h("button",{"type":"button",className:"acth","aria-expanded":m?.open,"onClick":m?.toggle},h("span",{className:"ag "+T(m?.agent)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),h("strong",null,N(m?.who)),h("span",{className:"mu"},N(m?.title)),(m?.live)?h(F,null,h("span",{className:"spin"})):null,(m?.rest)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M9 5l7 7-7 7"}))):null)," ",(m?.showLines)?h(F,null,h("ul",{className:"lines"},(m?.rows||[]).map((r,i)=>h(F,{key:i},h("li",{className:r?.cls},(r?.ok)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null,(r?.bad)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"}))):null,(r?.on)?h(F,null,h("span",{className:"spin"})):null,h("span",null,N(r?.t))))))):null," ",(m?.showFiles)?h(F,null,h("p",{className:"files"},N(m?.files))):null," ",(m?.good)?h(F,null,h("p",{className:"res"},N(m?.result))):null," ",(m?.found)?h(F,null,h("p",{className:"res bad"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500l8.300 14.500H3.700zM12 10v4M12 16.500v.1"})),h("span",null,N(m?.result)))):null," "):null," ",(m?.isBlock)?h(F,null,h("div",{className:"note"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 3.800l6.800 2.400v5.300c0 4.200-2.800 7.200-6.800 8.700-4-1.500-6.800-4.500-6.800-8.700V6.200z"})),h("p",null,N(m?.text)),h("button",{"type":"button",className:"lk","disabled":m?.used,"onClick":m?.keep},N(m?.keepText)))):null," ",(m?.isPlan)?h(F,null,h("div",{className:"card "+T(m?.cls)},h("h2",null,"我准备这样做：给报满的课加上候补")," ",h("div",{className:"two"},h("div",null,h("h3",null,"这次会做"),h("ul",null,h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"})),"报满的课出现“排候补”按钮"),h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"})),"客人填名字和手机号就能排上"),h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"})),"你能看到一份候补名单"))),h("div",{className:"no"},h("h3",null,"这次不做"),h("ul",null,h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M7 12h10"})),"自动发短信"),h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M7 12h10"})),"收候补定金"),h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M7 12h10"})),"改动现在的报名和价格"))))," ",(m?.extra)?h(F,null,h("p",{className:"extra"},h("strong",null,"你补充的："),N(m?.extra))):null," ",h("h3",{className:"q"},"有人退课时，怎么通知候补的人？"),h("div",{className:"opts"},(m?.opts||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button",className:"opt","aria-pressed":o?.on,"disabled":m?.used,"onClick":o?.go},h("i",null),h("span",null,N(o?.name),h("small",null,N(o?.sub)))))))," ",(m?.fresh)?h(F,null,h("div",{className:"acts"},h("button",{"type":"button",className:"btn go","onClick":v.approve},"就这么做"),h("button",{"type":"button",className:"btn","onClick":v.focusBox},"我要补充"))):null,(m?.used)?h(F,null,h("div",{style:S("height: 14px")})):null)):null," ",(m?.isAsk)?h(F,null,h("div",{className:"card "+T(m?.cls)},h("h2",null,N(m?.title)),h("p",null,N(m?.text)),h("div",{className:"opts last"},(m?.opts||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button",className:"opt","aria-pressed":o?.on,"disabled":m?.used,"onClick":o?.go},h("i",null),h("span",null,N(o?.name),h("small",null,N(o?.sub))))))))):null," ",(m?.isTrial)?h(F,null,h("div",{className:"card "+T(m?.cls)},h("h2",null,N(m?.head)),h("ul",{className:"todo"},(m?.todo||[]).map((o,i)=>h(F,{key:i},h("li",{className:o?.cls},h("i",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))),h("span",null,N(o?.t)))))),(m?.fresh)?h(F,null,h("div",{className:"acts"},(v.closed)?h(F,null,h("button",{"type":"button",className:"btn","onClick":v.openView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM14 5v14"})),"打开预览来试")):null,h("button",{"type":"button",className:"btn go","onClick":v.adopt},"没问题，用上"),h("button",{"type":"button",className:"btn","onClick":v.adjust},"要改一下"),h("small",null,N(m?.hint)))):null,(m?.used)?h(F,null,h("div",{style:S("height: 12px")})):null)):null," ",(m?.isDone)?h(F,null,h("div",{className:"card"},h("div",{className:"dh "+T(m?.dcls)},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M8.700 12.300l2.300 2.300 4.400-4.900"})),h("h2",null,N(m?.title)))," ",h("div",{className:"ba"},h("button",{"type":"button","onClick":m?.seeA},h("span",{className:"shot","aria-hidden":"true"},h("span",null,h("div",{className:"host"},h(Site,{"data":m?.sa,"thumb":true})))),"改之前"),h("button",{"type":"button","onClick":m?.seeB},h("span",{className:"shot","aria-hidden":"true"},h("span",null,h("div",{className:"host"},h(Site,{"data":m?.sb,"thumb":true})))),"改之后"))," ",h("ul",{className:"facts"},(m?.rows||[]).map((r,i)=>h(F,{key:i},h("li",null,N(r?.t))))),h("div",{className:"acts"},h("button",{"type":"button",className:"btn","onClick":m?.undo},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-4"})),N(m?.undoText)),h("button",{"type":"button",className:"btn","onClick":v.openTech},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"})),"技术详情")))):null," ")," "))," "))," ",h("div",{className:"col cw"},h("div",{className:"comp"}," ",(v.picked)?h(F,null,h("div",null,h("button",{"type":"button",className:"chip","onClick":v.unpick,"aria-label":"取消选中"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 4l5.500 15 2.300-6.200L19 10.500zM13 13l6 6"})),N(v.picked),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"}))))):null," ",h("label",{"htmlFor":v.boxId,style:S("position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)")},"想改什么")," ",h("textarea",{"id":v.boxId,"ref":v.boxRef,"value":v.input,"onChange":v.type,"onKeyDown":v.key,"placeholder":v.hint})," ",h("div",{className:"tools"}," ",h("button",{"type":"button",className:"tb","aria-expanded":v.menu,"onClick":v.toggleMenu},h("span",{className:"duo"},(v.modeAgs||[]).map((a,i)=>h(F,{key:i},h("span",{className:"ag "+T(a?.name)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"})))))),N(v.modeName),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 9l6 6 6-6"})))," ",h("button",{"type":"button",className:"tb","aria-pressed":v.picking,"onClick":v.togglePick},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 4l5.500 15 2.300-6.200L19 10.500zM13 13l6 6"})),"指给它看")," ",(v.menu)?h(F,null,h("div",{className:"menu"},(v.modes||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":o?.on,"onClick":o?.go},h("span",null,N(o?.name),h("small",null,N(o?.sub))),(o?.on)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null))))):null," ",(v.showSend)?h(F,null,h("button",{"type":"button",className:v.sendCls,"aria-label":"发送","onClick":v.send},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 19V5M6 11l6-6 6 6"})))):null," ",(v.showStop)?h(F,null,h("button",{"type":"button",className:"send","aria-label":"先停下","title":"先停下","onClick":v.stop},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("rect",{"x":"7","y":"7","width":"10","height":"10","rx":"1.5","fill":"currentColor"})))):null," ",(v.showGo)?h(F,null,h("button",{"type":"button",className:"btn go",style:S("margin-left: auto"),"onClick":v.stop},"继续做")):null," ")," "))," ",(v.isHome)?h(F,null,h("div",{className:"col sugs"},(v.sugs||[]).map((g,i)=>h(F,{key:i},h("button",{"type":"button",className:"sug","onClick":g?.go},(g?.k0)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M14.500 5.500l4 4L9 19H5v-4zM12 8l4 4"}))):null,(g?.k1)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4l1.900 5.100L19 11l-5.100 1.900L12 18l-1.900-5.100L5 11l5.100-1.900zM18.500 16v4M16.500 18h4"}))):null,(g?.k2)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M12 8.200v4.200l2.700 1.600"}))):null,h("span",{className:"cut"},N(g?.text)),h("small",null,N(g?.sub))))))):null," ")," ",(v.opened)?h(F,null," ",h("div",{className:"rz","role":"separator","aria-orientation":"vertical","aria-label":"拖动调整预览宽度","aria-valuenow":v.vw,"tabIndex":"0","onPointerDown":v.rzDown,"onPointerMove":v.rzMove,"onPointerUp":v.rzUp,"onKeyDown":v.rzKey})," ",h("section",{className:"view","aria-label":"网页预览",style:S("flex-basis: "+T(v.vw)+"%")}," ",h("div",{className:"bar"}," ",(v.hasSeg)?h(F,null,h("div",{className:"seg"},h("button",{"type":"button","aria-pressed":v.sideA,"onClick":v.showA},N(v.segA)),h("button",{"type":"button","aria-pressed":v.sideB,"onClick":v.showB},N(v.segB)))):null," ",(v.noSeg)?h(F,null,h("h1",{className:"cut",style:S("padding-left: 6px")},"网页预览")):null," ",h("span",{className:"grow"})," ",h("button",{"type":"button",className:"ib opt1","aria-label":"电脑宽度","title":"电脑宽度","aria-pressed":v.wide,"onClick":v.setWide},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M3 5h18v11H3zM9 20h6M12 16v4"})))," ",h("button",{"type":"button",className:"ib opt1","aria-label":"手机宽度","title":"手机宽度","aria-pressed":v.phone,"onClick":v.setPhone},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"})))," ",h("span",{className:"sep opt1"})," ",h("button",{"type":"button",className:"tb","aria-label":"历史版本","title":"历史版本","aria-pressed":v.histOpen,"onClick":v.toggleHist},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2"})),h("span",null,"历史版本"))," ",h("button",{"type":"button",className:"tb","aria-label":"技术详情","title":"技术详情","aria-pressed":v.techOpen,"onClick":v.toggleTech},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"})),h("span",null,"技术详情"))," ",h("span",{className:"sep shut"})," ",(v.mac)?h(F,null,h("button",{"type":"button",className:"ib shut","aria-label":"关闭预览","title":"关闭预览","onClick":v.closeView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))):null,(v.pc)?h(F,null,h("button",{"type":"button",className:"tb shut","aria-label":"关闭预览","title":"关闭预览","onClick":v.closeView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM14 5v14"})),h("span",null,"关闭预览"))):null," ",(v.pc)?h(F,null,h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"}))))):null," ")," ",h("div",{className:"addr"},h("button",{"type":"button",className:"ib","aria-label":"刷新","title":"刷新","onClick":v.reload},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M20 12a8 8 0 1 1-2.500-5.800L20 8.500M20 4v4.500h-4.500"}))),h("button",{"type":"button",className:"pg","aria-pressed":v.pgHome,"onClick":v.goHome},"首页"),(v.canList)?h(F,null,h("button",{"type":"button",className:"pg","aria-pressed":v.pgList,"onClick":v.goList},"候补名单")):null,h("span",{className:v.liveCls},N(v.liveText)))," ",h("div",{className:v.stageCls},h("div",{className:v.siteCls},h("div",{className:"host"},h(Site,{"data":v.siteData,"waits":v.waits,"page":v.page,"pick":v.picking,"phone":v.phone,"run":v.siteRun,"onPick":v.onPick,"onEvent":v.onEvent}))))," ",(v.histOpen)?h(F,null," ",h("aside",{className:"pane","aria-label":"历史版本"},h("div",{className:"bar",style:S("padding-left: 16px")},h("h1",null,"历史版本"),h("span",{className:"grow"}),h("button",{"type":"button",className:"ib","aria-label":"关闭","onClick":v.closePane},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))),h("div",{className:"in"},h("p",{className:"mu",style:S("margin-bottom: 8px")},"可以退回到任何一个版本。退回的是网页，客人已经提交的信息不会变。")," ",(v.versions||[]).map((v,i)=>h(F,{key:i},h("div",{className:"ver"},h("span",{className:"shot","aria-hidden":"true"},h("span",null,h("div",{className:"host"},h(Site,{"data":v?.site,"thumb":true})))),h("div",null,h("strong",null,N(v?.name)),h("p",null,N(v?.time)),(v?.now)?h(F,null,h("p",{style:S("color: var(--ok)")},"正在使用")):null,(v?.old)?h(F,null,h("button",{"type":"button",className:"lk",style:S("color: var(--go)"),"onClick":v?.back},"退回到这个版本")):null))))))," "):null," ",(v.techOpen)?h(F,null," ",h("aside",{className:"pane low","aria-label":"技术详情"},h("div",{className:"bar"},h("div",{className:"seg"},h("button",{"type":"button","aria-pressed":v.t1,"onClick":v.goT1},"改动的代码"),h("button",{"type":"button","aria-pressed":v.t2,"onClick":v.goT2},"做过的检查")),h("span",{className:"grow"}),h("button",{"type":"button",className:"ib","aria-label":"关闭","onClick":v.closePane},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))),h("div",{className:"in"}," ",(v.t1)?h(F,null,(v.noDiff)?h(F,null,h("p",{className:"mu"},"这里还没有代码改动。")):null,(v.diffs||[]).map((f,i)=>h(F,{key:i},h("div",{className:"diff"},h("h3",null,N(f?.file)),(f?.rows||[]).map((r,i)=>h(F,{key:i},h("p",{className:r?.c},N(r?.t)))))))):null," ",(v.t2)?h(F,null,(v.noChecks)?h(F,null,h("p",{className:"mu"},"还没有做过检查。")):null,(v.checks||[]).map((k,i)=>h(F,{key:i},h("div",{className:"chk"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"})),h("span",null,N(k?.t)))))):null," "))," "):null," ")," "):null," ")," "):null," ",(v.toast)?h(F,null,h("div",{className:"toast","role":"status"},N(v.toast))):null," ")," ")); };
+h("div",{className:v.root}," ",(v.showStrip)?h(F,null," ",h("div",{className:"strip"}," ",h("span",{className:"hide"},"原型，内容为示例")," ",h("div",{className:"scenes","role":"group","aria-label":"跳到画面"},(v.scenes||[]).map((c,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":c?.on,"onClick":c?.go},N(c?.name)))))," ",h("button",{"type":"button","onClick":v.toggleDark},N(v.darkName)),h("button",{"type":"button","onClick":v.toggleOs},N(v.osName))," ")," "):null," ",h("div",{className:"win"}," ",(v.isStart)?h(F,null," ",h("div",{className:"open"}," ",h("div",{className:"top"},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null,h("span",{className:"grow"}),(v.pc)?h(F,null,h("div",{style:S("display: flex; align-self: stretch; margin-right: 10px")},h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"})))))):null)," ",h("div",{className:"wel"}," ",h("span",{className:"mark","aria-hidden":"true"},h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"})))," ",h("h1",null,"想把应用做成什么样，说出来就行")," ",h("p",null,"Waylo 会先跟你说清楚要做什么，再安排电脑上的 AI 分工开发和检查。做好以后你来试用，满意了才会用上。")," ",h("h2",null,"你的应用")," ",h("div",{className:"group"}," ",(v.projs||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button",className:"gr","onClick":o?.go},h("span",{className:"av",style:S(o?.st),"aria-hidden":"true"},N(o?.av)),h("span",null,h("strong",null,N(o?.name)),h("small",null,N(o?.note))),h("span",{className:"ty"},N(o?.type)),(o?.busy)?h(F,null,h("span",{className:"spin"})):null,(o?.idle)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M9 5l7 7-7 7"}))):null)))," ",h("button",{"type":"button",className:"gr","onClick":v.pickFolder},h("span",{className:"av n","aria-hidden":"true"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.500h9A1.5 1.5 0 0 1 21 9v8.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"}))),h("span",null,h("strong",null,"选择其他文件夹"),h("small",null,"电脑上已有的应用项目，网页、手机、桌面都可以")),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M9 5l7 7-7 7"})))," ",h("div",{className:"gr soon"},h("span",{className:"av n","aria-hidden":"true"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4l1.900 5.100L19 11l-5.100 1.900L12 18l-1.900-5.100L5 11l5.100-1.900zM18.500 16v4M16.500 18h4"}))),h("span",null,h("strong",null,"从零做一个新应用"),h("small",null,"以后会支持")))," ")," ",h("h2",null,"这台电脑上的 AI")," ",h("div",{className:"group"},(v.agents||[]).map((a,i)=>h(F,{key:i},h("div",{className:"gr"},h("span",{className:"ag "+T(a?.cls)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),h("span",{className:"grow"},h("strong",null,N(a?.name))),h("small",null,N(a?.note))))))," ",h("p",{className:"tip"},"有一个能用就可以开始。两个都有时，会由一个开发，另一个检查。")," ")," ")," "):null," ",(v.isSet)?h(F,null," ",h("div",{className:"set"}," ",h("nav",{className:"side","aria-label":"设置"}," ",h("div",{className:"top"},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null)," ",h("button",{"type":"button",className:"row","onClick":v.backWork},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M15 5l-7 7 7 7"})),"回到应用")," ",h("ul",{style:S("padding-top: 10px")},(v.setTabs||[]).map((t,i)=>h(F,{key:i},h("li",null,h("button",{"type":"button",className:"row","aria-current":t?.on,"onClick":t?.go},N(t?.name))))))," ")," ",h("main",null," ",h("div",{className:"bar"},h("span",{className:"grow"}),(v.pc)?h(F,null,h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"}))))):null)," ",h("div",{className:"bd2"}," ",(v.tabWay)?h(F,null," ",h("h1",null,"工作方式")," ",h("p",{className:"lead"},"默认就能用，不改也没关系。想多检查一遍，或者换个 AI 来做，可以在这里调整。")," ",h("div",{className:"seg"},(v.kinds||[]).map((k,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":k?.on,"onClick":k?.go},N(k?.name)))))," ",h("div",{className:"sop"}," ",h("div",null," ",h("div",{className:"group"},(v.stages||[]).map((g,i)=>h(F,{key:i},h("div",{className:"stg "+T(g?.cls)},h("i",null),h("button",{"type":"button",className:"nm","aria-pressed":g?.sel,"onClick":g?.pick},h("strong",null,N(g?.name)),h("small",null,N(g?.sum))),(g?.can)?h(F,null,h("button",{"type":"button",className:"sw","role":"switch","aria-checked":g?.on,"aria-label":g?.name,"onClick":g?.flip})):null,(g?.locked)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M7 11V8a5 5 0 0 1 10 0v3M5.500 11h13v9h-13z"}))):null))))," ",h("p",{className:"tip"},"带锁的步骤不能关，它们保证改动不越界、随时能撤销。")," ")," ",h("div",{className:"group det"}," ",h("div",null,h("h2",null,N(v.sel?.name)),h("p",{className:"mu"},N(v.sel?.about)))," ",(v.sel?.hasWho)?h(F,null,h("label",{className:"fld"},"由谁来做",h("select",{"id":"who","value":v.sel?.who,"onChange":v.setWho},h("option",{"value":"auto"},"自动安排"),h("option",{"value":"Claude"},"Claude"),h("option",{"value":"Codex"},"Codex")))):null," ",(v.sel?.hasMax)?h(F,null,h("label",{className:"fld"},"发现问题后，最多退回几次",h("select",{"id":"max","value":v.sel?.max,"onChange":v.setMax},h("option",{"value":"1"},"1 次，然后来问我"),h("option",{"value":"2"},"2 次，然后来问我"),h("option",{"value":"3"},"3 次，然后来问我")))):null," ",(v.sel?.hasNote)?h(F,null,h("label",{className:"fld"},"特别要求",h("textarea",{"id":"req","value":v.sel?.note,"onChange":v.setNote,"placeholder":"例如：保持现在的配色和布局"}))):null," ",h("div",{style:S("display: flex; align-items: center; gap: 12px")},h("button",{"type":"button",className:"btn","onClick":v.resetSop},"全部恢复默认"),h("small",{className:"mu",style:S("font-size: 12.5px; line-height: 1.4")},"自动保存，下一个任务生效"))," ")," ")," "):null," ",(v.tabAi)?h(F,null," ",h("h1",null,"AI 工具")," ",h("p",{className:"lead"},"Waylo 使用你电脑上已经登录的 AI，不会要你的密码。关掉其中一个，剩下的那个会用两次独立的对话分别开发和检查。")," ",h("div",{className:"group"},(v.agents||[]).map((a,i)=>h(F,{key:i},h("div",{className:"gr"},h("span",{className:"ag "+T(a?.cls)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),h("span",{className:"grow"},h("strong",null,N(a?.name)),h("small",null,N(a?.note))),(a?.can)?h(F,null,h("button",{"type":"button",className:"sw","role":"switch","aria-checked":a?.on,"aria-label":a?.name,"onClick":a?.flip})):null))))," "):null," ",(v.tabGen)?h(F,null," ",h("h1",null,"通用")," ",h("p",{className:"lead"},"这些设置只影响你看到的样子，不影响 AI 怎么做。")," ",h("div",{className:"group"}," ",h("div",{className:"gr"},h("span",{className:"grow"},h("strong",null,"显示多少过程"),h("small",null,N(v.detailAbout))),h("div",{className:"seg"},(v.details||[]).map((d,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":d?.on,"onClick":d?.go},N(d?.name))))))," ",h("div",{className:"gr"},h("span",{className:"grow"},h("strong",null,"外观"),h("small",null,"浅色或深色界面")),h("div",{className:"seg"},(v.themes||[]).map((d,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":d?.on,"onClick":d?.go},N(d?.name))))))," ")," "):null," ")," ")," ")," "):null," ",(v.isWork)?h(F,null," ",h("div",{className:v.workCls,"ref":v.workRef}," ",h("div",{className:"tabs"},h("button",{"type":"button","aria-pressed":v.onChat,"onClick":v.goChat},"聊天"),h("button",{"type":"button","aria-pressed":v.onView,"onClick":v.goView},N(v.viewTab)))," ",h("nav",{className:"side","aria-label":"应用和任务"}," ",h("div",{className:"top"},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null,h("span",{className:"brand"},h("span",{className:"ag Waylo"},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),"Waylo"),h("span",{className:"grow"}),h("button",{"type":"button",className:"ib","aria-label":"收起侧栏","title":"收起侧栏","onClick":v.toggleNav},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM9.500 5v14"}))))," ",h("button",{"type":"button",className:"row proj","title":"换一个应用","onClick":v.goStart},h("span",{className:"av",style:S(v.avSt),"aria-hidden":"true"},N(v.av)),h("span",{className:"grow"},h("strong",null,N(v.appName)),h("small",{className:"cut"},N(v.path1))),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8.500 9.500L12 6l3.500 3.500M8.500 14.500L12 18l3.500-3.500"})))," ",h("button",{"type":"button",className:"row","onClick":v.newTask},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12.500 5H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.500M10 14l.500-2.500L17.700 4.300a1.400 1.400 0 0 1 2 2L12.500 13.500z"})),"新任务")," ",h("h2",null,"任务")," ",h("ul",null,(v.taskList||[]).map((t,i)=>h(F,{key:i},h("li",null,h("button",{"type":"button",className:"row","aria-current":t?.on,"onClick":t?.go},(t?.done)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M8.700 12.300l2.300 2.300 4.400-4.900"}))):null,(t?.off)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0"}))):null,(t?.run)?h(F,null,h("span",{className:"st0"},h("span",{className:"spin"}))):null,(t?.ask)?h(F,null,h("span",{className:"st0 ask"})):null,h("span",{className:"cut"},N(t?.title)),h("em",{className:t?.mcls},N(t?.meta)))))))," ",h("h2",null,"以后再说")," ",h("ul",null,(v.laterList||[]).map((l,i)=>h(F,{key:i},h("li",null,h("button",{"type":"button",className:"row","onClick":l?.go},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M12 8.200v4.200l2.700 1.600"})),h("span",{className:"cut"},N(l?.text))))))),(v.noLater)?h(F,null,h("p",{className:"none"},"随口提到的想法会记在这里")):null," ",h("div",{className:"foot"},h("button",{"type":"button",className:"row","onClick":v.goAi},h("span",{className:"duo"},(v.agentsOn||[]).map((a,i)=>h(F,{key:i},h("span",{className:"ag "+T(a?.name)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"})))))),h("span",{className:"cut"},N(v.aiLine))),h("button",{"type":"button",className:"row","onClick":v.goWay},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4"})),"工作方式"))," ")," ",h("section",{className:v.chatCls,"aria-label":"聊天"}," ",h("div",{className:"bar"},h("span",{className:"only",style:S("align-items: center; margin-left: -8px; margin-right: 6px")},(v.mac)?h(F,null,h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")}))):null,h("button",{"type":"button",className:"ib","aria-label":"显示或隐藏侧栏","title":"侧栏","onClick":v.toggleNav},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM9.500 5v14"})))),h("h1",{className:"cut"},N(v.head)),(v.clock)?h(F,null,h("span",{className:v.clockCls},N(v.clock))):null,h("span",{className:"grow"}),(v.closed)?h(F,null,h("button",{"type":"button",className:"tb shut","onClick":v.openSide},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM14 5v14"})),N(v.openName))):null,(v.pcClosed)?h(F,null,h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"}))))):null)," ",(v.hasMap)?h(F,null," ",h("div",{className:v.mapCls,"ref":v.mapRef,"role":"img","aria-label":v.mapLabel}," ",h("svg",{"aria-hidden":"true"},h("path",{className:"leg next","d":v.map?.next}),h("path",{className:v.map?.arcCls,"d":v.map?.arc}),h("path",{className:"leg thin","d":v.map?.stub}),h("path",{className:"leg","d":v.map?.done}),h("path",{className:"leg now","d":v.map?.now}))," ",(v.map?.stops||[]).map((p,i)=>h(F,{key:i},h("div",{className:"stop "+T(p?.cls),style:S("left: "+T(p?.x)+"px")},h("i",null,(p?.done)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null),h("span",null,N(p?.name)),h("small",null,N(p?.who)))))," ",(v.map?.stubText)?h(F,null,h("span",{className:"tag l",style:S("left: "+T(v.map?.stubX)+"px; top: 5px")},N(v.map?.stubText))):null," ",(v.map?.arcText)?h(F,null,h("span",{className:"tag c",style:S("left: "+T(v.map?.arcX)+"px")},N(v.map?.arcText))):null," ")," "):null," ",h("div",{className:"log","ref":v.logRef},h("div",{className:"col"}," ",(v.isHome)?h(F,null,h("h2",null,"这次想做什么？")):null," ",(v.msgs||[]).map((m,i)=>h(F,{key:i}," ",h("div",{className:"item"}," ",(m?.isMe)?h(F,null,h("div",{className:"me"},(m?.chip)?h(F,null,h("span",{className:"chip"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 4l5.500 15 2.300-6.200L19 10.500zM13 13l6 6"})),N(m?.chip)),h("br",null)):null,N(m?.text))):null," ",(m?.isSay)?h(F,null,h("p",null,N(m?.shown))):null," ",(m?.isAct)?h(F,null," ",h("button",{"type":"button",className:"acth","aria-expanded":m?.open,"onClick":m?.toggle},h("span",{className:"ag "+T(m?.agent)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"}))),h("strong",null,N(m?.who)),h("span",{className:"mu"},N(m?.title)),(m?.live)?h(F,null,h("span",{className:"spin"})):null,(m?.rest)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M9 5l7 7-7 7"}))):null)," ",(m?.showLines)?h(F,null,h("ul",{className:"lines"},(m?.rows||[]).map((r,i)=>h(F,{key:i},h("li",{className:r?.cls},(r?.ok)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null,(r?.bad)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"}))):null,(r?.on)?h(F,null,h("span",{className:"spin"})):null,h("span",null,N(r?.t))))))):null," ",(m?.showFiles)?h(F,null,h("p",{className:"files"},N(m?.files))):null," ",(m?.good)?h(F,null,h("p",{className:"res"},N(m?.result))):null," ",(m?.found)?h(F,null,h("p",{className:"res bad"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500l8.300 14.500H3.700zM12 10v4M12 16.500v.1"})),h("span",null,N(m?.result)))):null," "):null," ",(m?.isBlock)?h(F,null,h("div",{className:"note"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 3.800l6.800 2.400v5.300c0 4.200-2.800 7.200-6.800 8.700-4-1.500-6.800-4.500-6.800-8.700V6.200z"})),h("p",null,N(m?.text)),h("button",{"type":"button",className:"lk","disabled":m?.used,"onClick":m?.keep},N(m?.keepText)))):null," ",(m?.isPlan)?h(F,null,h("div",{className:"card "+T(m?.cls)},h("h2",null,N(m?.head))," ",h("div",{className:"two"},h("div",null,h("h3",null,"这次会做"),h("ul",null,(m?.yes||[]).map((y,i)=>h(F,{key:i},h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"})),N(y?.t)))))),h("div",{className:"no"},h("h3",null,"这次不做"),h("ul",null,(m?.no||[]).map((y,i)=>h(F,{key:i},h("li",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M7 12h10"})),N(y?.t)))))))," ",(m?.extra)?h(F,null,h("p",{className:"extra"},h("strong",null,"你补充的："),N(m?.extra))):null," ",h("h3",{className:"q"},N(m?.q)),h("div",{className:"opts"},(m?.opts||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button",className:"opt","aria-pressed":o?.on,"disabled":m?.used,"onClick":o?.go},h("i",null),h("span",null,N(o?.name),h("small",null,N(o?.sub)))))))," ",(m?.fresh)?h(F,null,h("div",{className:"acts"},h("button",{"type":"button",className:"btn go","onClick":v.approve},"就这么做"),h("button",{"type":"button",className:"btn","onClick":v.focusBox},"我要补充"))):null,(m?.used)?h(F,null,h("div",{style:S("height: 14px")})):null)):null," ",(m?.isAsk)?h(F,null,h("div",{className:"card "+T(m?.cls)},h("h2",null,N(m?.title)),h("p",null,N(m?.text)),h("div",{className:"opts last"},(m?.opts||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button",className:"opt","aria-pressed":o?.on,"disabled":m?.used,"onClick":o?.go},h("i",null),h("span",null,N(o?.name),h("small",null,N(o?.sub))))))))):null," ",(m?.isTrial)?h(F,null,h("div",{className:"card "+T(m?.cls)},h("h2",null,N(m?.head)),h("ul",{className:"todo"},(m?.todo||[]).map((o,i)=>h(F,{key:i},h("li",{className:o?.cls},h("i",null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))),h("span",null,N(o?.t)))))),(m?.fresh)?h(F,null,h("div",{className:"acts"},(m?.look)?h(F,null,h("button",{"type":"button",className:"btn","onClick":v.openView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM14 5v14"})),"打开预览来试")):null,(m?.run)?h(F,null,h("button",{"type":"button",className:"btn","onClick":v.launch},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 5.500l10 6.500-10 6.500z"})),"启动应用来试")):null,h("button",{"type":"button",className:"btn go","onClick":v.adopt},"没问题，用上"),h("button",{"type":"button",className:"btn","onClick":v.adjust},"要改一下"),h("small",null,N(m?.hint)))):null,(m?.used)?h(F,null,h("div",{style:S("height: 12px")})):null)):null," ",(m?.isDone)?h(F,null,h("div",{className:"card"},h("div",{className:"dh "+T(m?.dcls)},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M8.700 12.300l2.300 2.300 4.400-4.900"})),h("h2",null,N(m?.title)))," ",(m?.web)?h(F,null,h("div",{className:"ba"},h("button",{"type":"button","onClick":m?.seeA},h("span",{className:"shot","aria-hidden":"true"},h("span",null,h("div",{className:"host"},h(Site,{"data":m?.sa,"thumb":true})))),"改之前"),h("button",{"type":"button","onClick":m?.seeB},h("span",{className:"shot","aria-hidden":"true"},h("span",null,h("div",{className:"host"},h(Site,{"data":m?.sb,"thumb":true})))),"改之后"))):null," ",h("ul",{className:"facts"},(m?.rows||[]).map((r,i)=>h(F,{key:i},h("li",null,N(r?.t))))),h("div",{className:"acts"},(m?.run)?h(F,null,h("button",{"type":"button",className:"btn","onClick":v.launch},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 5.500l10 6.500-10 6.500z"})),"启动应用看看")):null,h("button",{"type":"button",className:"btn","onClick":m?.undo},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-4"})),N(m?.undoText)),h("button",{"type":"button",className:"btn","onClick":v.openTech},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"})),"技术详情")))):null," ")," "))," "))," ",h("div",{className:"col cw"},h("div",{className:"comp"}," ",(v.picked)?h(F,null,h("div",null,h("button",{"type":"button",className:"chip","onClick":v.unpick,"aria-label":"取消选中"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 4l5.500 15 2.300-6.200L19 10.500zM13 13l6 6"})),N(v.picked),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"}))))):null," ",h("label",{"htmlFor":v.boxId,style:S("position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)")},"想做什么、改什么")," ",h("textarea",{"id":v.boxId,"ref":v.boxRef,"value":v.input,"onChange":v.type,"onKeyDown":v.key,"placeholder":v.hint})," ",h("div",{className:"tools"}," ",h("button",{"type":"button",className:"tb","aria-expanded":v.menu,"onClick":v.toggleMenu},h("span",{className:"duo"},(v.modeAgs||[]).map((a,i)=>h(F,{key:i},h("span",{className:"ag "+T(a?.name)},h("svg",{className:"gc","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500v15M4.500 12h15M6.700 6.700l10.600 10.600M17.300 6.700L6.700 17.300","stroke":"currentColor"})),h("svg",{className:"gx","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 7l5 5-5 5M13 17h6","stroke":"currentColor"})),h("svg",{className:"ga","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 18.500L12 5.500l6.500 13M9 14h6","stroke":"currentColor"})),h("svg",{className:"gw","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4.500 7.500l4 9.500 3.700-7.500 3.300 7.500 4-9.500","fill":"none","stroke":"currentColor","strokeWidth":"2.300","strokeLinecap":"round","strokeLinejoin":"round"})))))),N(v.modeName),h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 9l6 6 6-6"})))," ",(v.web)?h(F,null,h("button",{"type":"button",className:"tb","aria-pressed":v.picking,"onClick":v.togglePick},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 4l5.500 15 2.300-6.200L19 10.500zM13 13l6 6"})),"指给它看")):null," ",(v.menu)?h(F,null,h("div",{className:"menu"},(v.modes||[]).map((o,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":o?.on,"onClick":o?.go},h("span",null,N(o?.name),h("small",null,N(o?.sub))),(o?.on)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null))))):null," ",(v.showSend)?h(F,null,h("button",{"type":"button",className:v.sendCls,"aria-label":"发送","onClick":v.send},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 19V5M6 11l6-6 6 6"})))):null," ",(v.showStop)?h(F,null,h("button",{"type":"button",className:"send","aria-label":"先停下","title":"先停下","onClick":v.stop},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("rect",{"x":"7","y":"7","width":"10","height":"10","rx":"1.5","fill":"currentColor"})))):null," ",(v.showGo)?h(F,null,h("button",{"type":"button",className:"btn go",style:S("margin-left: auto"),"onClick":v.stop},"继续做")):null," ")," "))," ",(v.isHome)?h(F,null,h("div",{className:"col sugs"},(v.sugs||[]).map((g,i)=>h(F,{key:i},h("button",{"type":"button",className:"sug","onClick":g?.go},(g?.k0)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M14.500 5.500l4 4L9 19H5v-4zM12 8l4 4"}))):null,(g?.k1)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4l1.900 5.100L19 11l-5.100 1.900L12 18l-1.900-5.100L5 11l5.100-1.900zM18.500 16v4M16.500 18h4"}))):null,(g?.k2)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M12 4.500a7.500 7.500 0 1 0 .1 0M12 8.200v4.200l2.700 1.600"}))):null,h("span",{className:"cut"},N(g?.text)),h("small",null,N(g?.sub))))))):null," ")," ",(v.opened)?h(F,null," ",h("div",{className:"rz","role":"separator","aria-orientation":"vertical","aria-label":"拖动调整宽度","aria-valuenow":v.vw,"tabIndex":"0","onPointerDown":v.rzDown,"onPointerMove":v.rzMove,"onPointerUp":v.rzUp,"onKeyDown":v.rzKey})," ",h("section",{className:"view","aria-label":v.viewName,style:S("flex-basis: "+T(v.vw)+"%")}," ",h("div",{className:"bar"}," ",(v.hasSeg)?h(F,null,h("div",{className:"seg"},h("button",{"type":"button","aria-pressed":v.sideA,"onClick":v.showA},N(v.segA)),h("button",{"type":"button","aria-pressed":v.sideB,"onClick":v.showB},N(v.segB)))):null," ",(v.noSeg)?h(F,null,h("h1",{className:"cut",style:S("padding-left: 6px")},N(v.viewName))):null," ",h("span",{className:"grow"})," ",(v.web)?h(F,null,h("button",{"type":"button",className:"ib opt1","aria-label":"电脑宽度","title":"电脑宽度","aria-pressed":v.wide,"onClick":v.setWide},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M3 5h18v11H3zM9 20h6M12 16v4"})))," ",h("button",{"type":"button",className:"ib opt1","aria-label":"手机宽度","title":"手机宽度","aria-pressed":v.phone,"onClick":v.setPhone},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"})))," ",h("span",{className:"sep opt1"})):null," ",h("button",{"type":"button",className:"tb","aria-label":"历史版本","title":"历史版本","aria-pressed":v.histOpen,"onClick":v.toggleHist},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2"})),h("span",null,"历史版本"))," ",h("button",{"type":"button",className:"tb","aria-label":"技术详情","title":"技术详情","aria-pressed":v.techOpen,"onClick":v.toggleTech},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5"})),h("span",null,"技术详情"))," ",h("span",{className:"sep shut"})," ",(v.mac)?h(F,null,h("button",{"type":"button",className:"ib shut","aria-label":v.closeName,"title":v.closeName,"onClick":v.closeView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))):null,(v.pc)?h(F,null,h("button",{"type":"button",className:"tb shut","aria-label":v.closeName,"title":v.closeName,"onClick":v.closeView},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500v-11A1.500 1.500 0 0 1 5.500 5zM14 5v14"})),h("span",null,N(v.closeName)))):null," ",(v.pc)?h(F,null,h("div",{className:"cap","aria-hidden":"true"},h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M6 12h12"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7h10v10H7z"}))),h("span",null,h("svg",{className:"i","viewBox":"0 0 24 24"},h("path",{"d":"M7 7l10 10M17 7L7 17"}))))):null," ")," ",(v.web)?h(F,null," ",h("div",{className:"addr"},h("button",{"type":"button",className:"ib","aria-label":"刷新","title":"刷新","onClick":v.reload},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M20 12a8 8 0 1 1-2.500-5.800L20 8.500M20 4v4.500h-4.500"}))),h("span",{className:"wh cut"},N(v.where)),h("span",{className:v.liveCls},N(v.liveText)))," ",h("div",{className:v.stageCls},h("div",{className:v.siteCls},h("div",{className:"host"},h(Site,{"data":v.siteData,"waits":v.waits,"page":v.page,"pick":v.picking,"phone":v.phone,"run":v.siteRun,"onPick":v.onPick,"onEvent":v.onEvent}))))," "):null," ",(v.native)?h(F,null," ",h("div",{className:v.lauCls}," ",h("div",{className:"group"}," ",h("div",{className:"lh"},h("span",{className:"av",style:S(v.avSt),"aria-hidden":"true"},N(v.av)),h("div",{className:"grow"},h("h2",null,N(v.appName)),h("p",{className:v.rnCls,"role":"status"},h("i",null),h("span",null,N(v.kindName),"，",N(v.rnText)))),h("span",{className:v.rnVerCls},N(v.rnVer)))," ",h("div",{className:"la"},(v.rnIdle)?h(F,null,h("button",{"type":"button",className:"btn go","onClick":v.launch},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M8 5.500l10 6.500-10 6.500z"})),"启动应用")):null,(v.rnAny)?h(F,null,h("button",{"type":"button",className:"btn","disabled":v.rnGo,"onClick":v.launch},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M20 12a8 8 0 1 1-2.500-5.800L20 8.500M20 4v4.500h-4.500"})),"重新启动"),h("button",{"type":"button",className:"btn","onClick":v.halt},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("rect",{"x":"7","y":"7","width":"10","height":"10","rx":"1.5","fill":"currentColor"})),"停止")):null,(v.hasDev)?h(F,null,h("span",{className:"grow"}),h("div",{className:"seg","role":"group","aria-label":"用哪种手机"},(v.devs||[]).map((d,i)=>h(F,{key:i},h("button",{"type":"button","aria-pressed":d?.on,"onClick":d?.go},N(d?.name)))))):null)," ",(v.rnGo)?h(F,null,h("ul",{className:"lines"},(v.rnSteps||[]).map((r,i)=>h(F,{key:i},h("li",{className:r?.cls},(r?.ok)?h(F,null,h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"}))):null,(r?.on)?h(F,null,h("span",{className:"spin"})):null,h("span",null,N(r?.t))))))):null," ")," ",h("p",{className:"tip"},N(v.rnWhy)),h("p",{className:"tip"},N(v.rnFirst))," ")," "):null," ",(v.histOpen)?h(F,null," ",h("aside",{className:"pane","aria-label":"历史版本"},h("div",{className:"bar",style:S("padding-left: 16px")},h("h1",null,"历史版本"),h("span",{className:"grow"}),h("button",{"type":"button",className:"ib","aria-label":"关闭","onClick":v.closePane},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))),h("div",{className:"in"},h("p",{className:"mu",style:S("margin-bottom: 8px")},"可以退回到任何一个版本。退回的是应用本身，已经存下的数据不会变。")," ",(v.versions||[]).map((v,i)=>h(F,{key:i},h("div",{className:v.verCls},(v.web)?h(F,null,h("span",{className:"shot","aria-hidden":"true"},h("span",null,h("div",{className:"host"},h(Site,{"data":v?.site,"thumb":true}))))):null,h("div",null,h("strong",null,N(v?.name)),h("p",null,N(v?.time)),(v?.now)?h(F,null,h("p",{style:S("color: var(--ok)")},"正在使用")):null,(v?.old)?h(F,null,h("button",{"type":"button",className:"lk",style:S("color: var(--go)"),"onClick":v?.back},"退回到这个版本")):null))))))," "):null," ",(v.techOpen)?h(F,null," ",h("aside",{className:"pane low","aria-label":"技术详情"},h("div",{className:"bar"},h("div",{className:"seg"},h("button",{"type":"button","aria-pressed":v.t1,"onClick":v.goT1},"改动的代码"),h("button",{"type":"button","aria-pressed":v.t2,"onClick":v.goT2},"做过的检查")),h("span",{className:"grow"}),h("button",{"type":"button",className:"ib","aria-label":"关闭","onClick":v.closePane},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))),h("div",{className:"in"}," ",(v.t1)?h(F,null,(v.noDiff)?h(F,null,h("p",{className:"mu"},"这里还没有代码改动。")):null,(v.diffs||[]).map((f,i)=>h(F,{key:i},h("div",{className:"diff"},h("h3",null,N(f?.file)),(f?.rows||[]).map((r,i)=>h(F,{key:i},h("p",{className:r?.c},N(r?.t)))))))):null," ",(v.t2)?h(F,null,(v.noChecks)?h(F,null,h("p",{className:"mu"},"还没有做过检查。")):null,(v.checks||[]).map((k,i)=>h(F,{key:i},h("div",{className:"chk"},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M5 12.500l4.500 4.500L19 7.500"})),h("span",null,N(k?.t)))))):null," "))," "):null," ")," "):null," ")," "):null," ",(v.showWin)?h(F,null," ",h("div",{className:v.winCls,style:S(v.winSt),"role":"group","aria-label":v.winName}," ",h("div",{className:"fb","onPointerDown":v.fwDown,"onPointerMove":v.fwMove,"onPointerUp":v.fwUp},(v.mac)?h(F,null,h("button",{"type":"button",className:"lt","aria-label":"关闭应用窗口","title":"关闭","onClick":v.halt},h("span",{className:"lights","aria-hidden":"true"},h("i",{style:S("background: #ff5f57")}),h("i",{style:S("background: #febc2e")}),h("i",{style:S("background: #28c840")})))):null,h("strong",{className:"cut"},N(v.winName)),(v.pc)?h(F,null,h("button",{"type":"button",className:"ib","aria-label":"关闭应用窗口","title":"关闭","onClick":v.halt},h("svg",{className:"i","viewBox":"0 0 24 24","aria-hidden":"true"},h("path",{"d":"M6 6l12 12M18 6L6 18"})))):null)," ",h("div",{className:"fp"},(v.isPhone)?h(F,null,h("span",{className:"sb","aria-hidden":"true"},"9:41",h("i",null))):null,h("div",{className:"site"},h("div",{className:"host"},h(Site,{"data":v.siteData,"page":"home","run":v.siteRun,"onEvent":v.onEvent}))))," ")," "):null," ",(v.toast)?h(F,null,h("div",{className:"toast","role":"status"},N(v.toast))):null," ")," ")); };
 return Component;
 })();
 ReactDOM.createRoot(document.getElementById('app')).render(h(Main));
