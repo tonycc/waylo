@@ -12,6 +12,8 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   if (m.method === 'session/cancel') { if (slow) { out({ id: slow, result: { stopReason: 'cancelled' } }); slow = 0; } return; }
   if (m.method !== 'session/prompt') return;
   const all = m.params.prompt[0].text, t = all.match(/用户说：\n“([\s\S]*?)”/)?.[1] ?? '', done = () => ok({ stopReason: 'end_turn' }), small = (title, ...did) => { say('好了。', { kind: 'small', title, did }); done(); };
+  if (all.startsWith('你还没有回答')) { say('十点开门。', { kind: 'question', title: '营业时间' }); return done(); }
+  if (t.includes('几点')) { say('', { kind: 'question', title: '营业时间' }); return done(); }
   const look = all.includes('这一步只看不改');
   if (look && t.includes('多少')) { say('我先看看。'); update({ sessionUpdate: 'tool_call', toolCallId: 'r', title: 'Read', kind: 'read', status: 'completed', locations: [{ path: `${cwd}/index.html` }] }); say('现在有 3 门课。', { kind: 'question', title: '有几门课' }); return done(); }
   if (look && !/候补|退出/.test(t)) { const kind = /很久|绿色|标题|改坏|登录|没反应/.test(t) ? 'small' : 'unclear'; say(kind === 'small' ? '' : '你想改哪里？', { kind, title: '没说清' }); return done(); }

@@ -1,17 +1,18 @@
 // 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完一次界面小改。需要先构建（npm run e2e 会自动构建）
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
 import { project, temp } from './fixture.ts';
 
 const root = temp(), path = project(root), shots = process.env.SHOTS;
-const app = await _electron.launch({
+const launch = (user) => _electron.launch({
   executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')],
-  env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') },
+  env: { ...process.env, WAYLO_DATA: join(root, user), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') },
 });
+const app = await launch('user');
 const failures = []; let n = 0;
 app.process().stderr.on('data', (b) => { if (/\[engine\]|Uncaught|TypeError/.test(String(b))) failures.push(String(b)); });
 const html = () => readFileSync(join(path, 'index.html'), 'utf8');
@@ -51,4 +52,18 @@ try {
   await page.getByRole('button', { name: '存好并继续' }).click(); await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /青石巷约课/);
   assert.deepEqual(failures, []); console.log('端到端测试通过');
 } catch (e) { console.error(failures.join('\n')); throw e; } finally { await app.close(); }
+
+// 打开预览后马上退出，不能留下预览进程
+const quick = join(root, 'quick'); mkdirSync(quick);
+writeFileSync(join(quick, 'package.json'), JSON.stringify({ name: 'quick', private: true, scripts: { dev: 'node server.js' } })); writeFileSync(join(quick, 'index.html'), '<h1>x</h1>');
+writeFileSync(join(quick, 'server.js'), `const s = require('http').createServer((q, r) => r.end('<h1>x</h1>')).listen(process.env.PORT, '127.0.0.1', () => console.log('http://127.0.0.1:' + s.address().port, ${JSON.stringify(root)}));`);
+for (let i = 0; i < 4; i++) {
+  const a = await launch(`quit${i}`), page = await a.firstWindow(); page.setDefaultTimeout(20000);
+  await a.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, quick);
+  await page.getByText('选择文件夹').click(); await page.getByRole('button', { name: '打开预览' }).click();
+  if (i % 2) await page.getByText('正在使用').waitFor(); else await page.waitForTimeout(i * 100);
+  await a.close();
+}
+if (process.platform !== 'win32') assert.equal(execFileSync('sh', ['-c', 'ps -axo args= | grep "[n]ode server.js" || true'], { encoding: 'utf8' }), '', '退出后有残留的预览进程');
 if (process.platform !== 'win32') assert.equal(execFileSync('sh', ['-c', `ps -axo args= | grep -F '${root}' | grep -v grep || true`], { encoding: 'utf8' }), '', '退出后有残留进程');
+console.log('退出后没有残留进程');

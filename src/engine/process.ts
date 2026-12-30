@@ -12,6 +12,7 @@ const pages = new Map<number, { done(r: PageResult): void; fail(e: Error): void 
 let engine: Engine | undefined, nextPage = 0;
 
 process.on('exit', endAll);
+process.once('SIGTERM', () => process.exit());
 process.on('unhandledRejection', (e) => console.error('[engine]', e));
 
 async function handle(m: ToEngine) {
@@ -31,7 +32,7 @@ async function handle(m: ToEngine) {
   } else if (m.type === 'page') {
     const p = pages.get(m.id); pages.delete(m.id);
     if (m.result) p?.done(m.result); else p?.fail(new Error(m.error));
-  } else if (m.type === 'close') { await engine?.close().catch(() => {}); post({ type: 'closed' }); }
+  } else if (m.type === 'close') { await engine?.close().catch(() => {}); endAll(); post({ type: 'closed' }); }
   else {
     try {
       const name = METHODS.find((x) => x === m.method); if (!engine || !name) throw new Error('不支持的操作');

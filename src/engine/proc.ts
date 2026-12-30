@@ -3,9 +3,11 @@ import { childEnv } from './env.ts';
 
 const win = process.platform === 'win32';
 const groups = new Set<ChildProcess>();
+let over = false;
 
 /** 启动一个子进程，并保证它和它的子进程都能一起结束。 */
 export function start(command: string, args: string[], options: SpawnOptions): ChildProcess {
+  if (over) throw new Error('Waylo 正在退出');
   const child = spawn(command, args, { detached: !win, windowsHide: true, ...options });
   groups.add(child);
   child.once('exit', () => { if (win) groups.delete(child); });
@@ -28,8 +30,9 @@ export async function end(child: ChildProcess, grace = 1500): Promise<void> {
   groups.delete(child);
 }
 
-/** 引擎退出时的最后一道保证 */
-export function endAll(): void { for (const c of groups) signal(c, 'SIGKILL'); groups.clear(); }
+/** 引擎退出时的最后一道保证：结束剩下的进程，也不再启动新的 */
+export function endAll(): void {
+  over = true; for (const c of groups) signal(c, 'SIGKILL'); groups.clear(); }
 
 export interface RunResult { ok: boolean; out: string; stopped: boolean }
 

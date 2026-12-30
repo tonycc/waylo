@@ -7,7 +7,7 @@ import { detect, installArgs, scriptArgs, type Recipe } from './detect.ts';
 import { git, setupGit } from './git.ts';
 import { startPreview, type Preview } from './preview.ts';
 import { run } from './proc.ts';
-import { chatPrompt, firstPrompt, fixPrompt, nextPrompt, parse, type Answer } from './prompts.ts';
+import { ANSWER, chatPrompt, firstPrompt, fixPrompt, nextPrompt, parse, type Answer } from './prompts.ts';
 import { Store } from './store.ts';
 import { Conflict, Unsaved, Workspace, archive, diffOf, flip, goBack, needsOf } from './workspace.ts';
 
@@ -110,6 +110,7 @@ export class Engine implements Async<EngineApi> {
 
   /** 安装项目运行需要的组件。预览和任务可能同时用到，只装一次；停下任务不会打断它。 */
   private install(p: Project): Promise<void> {
+    if (this.closing) return Promise.reject(new Stopped());
     const old = this.installs.get(p.id); if (old) return old;
     const go = this.lock(p.id, async () => {
       const recipe = detect(p.path), before = await needsOf(p.path, recipe); if (!before.install) return;
@@ -165,6 +166,7 @@ export class Engine implements Async<EngineApi> {
 
   private show(projectId: string, side: Side): Promise<Preview | undefined> {
     const key = `${projectId}:${side}`, old = this.shown.get(key);
+    if (this.closing) return Promise.resolve(undefined); // 退出时界面还开着，可能又要求打开预览
     if (old && (old.starting || old.preview)) return old.starting ?? Promise.resolve(old.preview);
     const project = this.project(projectId), recipe = detect(project.path);
     if (!recipe.dev) return Promise.resolve(undefined);
@@ -292,11 +294,11 @@ export class Engine implements Async<EngineApi> {
   private async stageChat(run: Run): Promise<Step | 'end' | 'wait'> {
     const { task, input } = run, signal = run.stop.signal, dir = this.project(task.projectId).path;
     const agent = run.chat = await this.provider.open(task.agent, dir, true);
+    const ask = async (text: string) => { signal.throwIfAborted(); const r = await agent.prompt(text, { text: () => {}, tool: () => {} }); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
     try {
-      signal.throwIfAborted();
-      const r = await agent.prompt(chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id) }), { text: () => {}, tool: () => {} });
-      signal.throwIfAborted(); if (r.stopped) throw new Stopped();
-      const answer = parse(r.text);
+      let answer = await ask(chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id) }));
+      // 有时只写了分类，没有回答
+      if (answer.kind !== 'small' && !answer.text) answer = { ...answer, ...await ask(ANSWER) };
       return answer.kind === 'small' ? 'do' : this.talk(run, answer);
     } finally { run.chat = undefined; await agent.close(); }
   }
