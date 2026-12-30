@@ -1,6 +1,6 @@
 // 用电脑上真实的 Claude Code 或 Codex 走一遍界面小改，会消耗少量额度。用法：node test/real.mjs Claude [测试目录]
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
@@ -36,19 +36,24 @@ try {
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
   await page.getByText('选择文件夹').click();
   let t = Date.now(); await page.getByLabel('想做什么、改什么').waitFor(); note('直接进入对话，预览默认关闭', await page.locator('.view').count() === 0, secs(t));
-  t = Date.now(); await page.getByRole('button', { name: '打开预览' }).click(); await page.getByText('正在使用').waitFor(); note('安装组件并启动预览', true, secs(t));
   await page.locator('.tools .tb').first().click(); await page.getByRole('button', { name: `只用 ${agent}` }).click();
+  // 只聊天时：不存档、不装组件，也不动项目
+  const files0 = () => readdirSync(path).sort().join(); const was = files0();
+  let used = await say('现在有几门课？'); note('还没准备时提问，只有回答', files0() === was && /3|三/.test(await log()) && await page.locator('.item').count() === 2, used + '；' + (await log()).slice(-200));
+  await fresh(); t = Date.now(); await page.getByRole('button', { name: '打开预览' }).click(); await page.getByText('正在使用').waitFor(); note('安装组件并启动预览', true, secs(t));
 
-  let used = await say('把报名按钮改成绿色，再大一点');
+  used = await say('把报名按钮改成绿色，再大一点');
   const done = await page.getByText('改好了，已经用上').count(); note('界面小改', done === 1 && !css().includes('#1f3c93') && sh(path, 'status', '--porcelain') === '', used); console.log(await log());
   await page.screenshot({ path: join(root, 'done.png') });
   if (done) { await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); note('撤销', css() === files['src/app.css']); }
 
   const head = sh(path, 'rev-parse', 'HEAD');
   await fresh(); used = await say('现在有几门课？'); note('提问', sh(path, 'rev-parse', 'HEAD') === head && /3|三/.test(await log()), used + '；' + (await log()).slice(-200));
-  await fresh(); used = await say('课程报满后，让客人可以排候补'); note('新功能只记下来，不动代码', sh(path, 'rev-parse', 'HEAD') === head && await page.locator('.lat').count() === 1, used + '；' + (await log()).slice(-300));
+  await fresh(); used = await say('标题有点小，不太显眼'); note('说得含糊的小改', await page.getByText('改好了，已经用上').count() === 1, used + '；' + (await log()).slice(-300));
+  const head2 = sh(path, 'rev-parse', 'HEAD');
+  await fresh(); used = await say('课程报满后，让客人可以排候补'); note('新功能只记下来，不动代码', sh(path, 'rev-parse', 'HEAD') === head2 && await page.locator('.lat').count() === 1, used + '；' + (await log()).slice(-300));
 
   await fresh(); await page.getByLabel('想做什么、改什么').fill('把标题改成“青石巷约课”'); await page.keyboard.press('Enter');
-  await page.locator('.lines li').first().waitFor(); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，应用没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head && sh(path, 'status', '--porcelain') === '', secs(t));
+  await page.locator('.log .spin').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，应用没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
   assert.equal(sh(path, 'branch', '--format=%(refname:short)'), 'main');
 } catch (e) { note('运行', false, e.message.slice(0, 500)); } finally { await app.close(); console.log('测试目录：' + root); }

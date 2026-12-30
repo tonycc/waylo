@@ -19,6 +19,17 @@ const RULES = `请先判断这句话属于哪一种，再按对应的方式做�
 回复的最后单独一行，只写这个 JSON：
 {"kind":"small","title":"不超过 12 个字的任务名","did":["用大白话写改了什么，每条一句"]}`;
 
+const CHAT = `这一步只看不改：不要修改任何文件，也不要运行会改动项目的命令。
+请先判断这句话属于哪一种：
+- question（提问或讨论）：看需要看的代码，直接回答，或者说说你的建议。用户说“先别动手”时也属于这一种。
+- small（界面小改）：想马上调整现有界面的文字、颜色、大小、间距、顺序、显示或隐藏。不用细看代码，也不用回答，马上只写下面的 JSON，Waylo 会另外安排修改。
+- feature（新功能，或其他更大的改动，例如增加页面、保存新数据、改登录或付款）：用一两句话说明要做什么、为什么不是小改动。
+- unclear（看不出想要什么）：只问一个最关键的问题。
+
+用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
+回复的最后单独一行，只写这个 JSON：
+{"kind":"question","title":"不超过 12 个字的任务名"}`;
+
 /** Codex 只读 AGENTS.md，Claude Code 只读 CLAUDE.md。项目只写了其中一个时，把内容转给另一个。 */
 function conventions(dir: string, agent: AgentName): string {
   const [own, other] = agent === 'Claude' ? ['CLAUDE.md', 'AGENTS.md'] : ['AGENTS.md', 'CLAUDE.md'];
@@ -31,13 +42,15 @@ function history(messages: Message[]): string {
   return lines.length ? `这个任务之前的对话：\n${lines.join('\n').slice(-6000)}\n\n` : '';
 }
 
-export function firstPrompt(o: { dir: string; agent: AgentName; text: string; picked?: Picked; page: string; before: Message[] }): string {
-  return conventions(o.dir, o.agent) + history(o.before) + nextPrompt(o);
-}
-export function nextPrompt(o: { text: string; picked?: Picked; page: string }): string {
+interface Said { text: string; picked?: Picked; page: string }
+interface First extends Said { dir: string; agent: AgentName; before: Message[] }
+export const firstPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before) + nextPrompt(o);
+export const chatPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before) + said(o) + CHAT;
+export const nextPrompt = (o: Said): string => said(o) + RULES;
+function said(o: Said): string {
   const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';
   const pick = o.picked ? `用户在页面上点选了这个位置：${o.picked.selector}\n${o.picked.html}\n` : '';
-  return `用户说：\n“${o.text}”\n\n${seen}${pick}${seen || pick ? '\n' : ''}${RULES}`;
+  return `用户说：\n“${o.text}”\n\n${seen}${pick}${seen || pick ? '\n' : ''}`;
 }
 export const fixPrompt = (issues: string[]): string =>
   `Waylo 打开应用检查后发现：\n- ${issues.join('\n- ')}\n\n请修好这些问题，仍然只改和用户要求有关的地方。最后一行照旧写 JSON。`;

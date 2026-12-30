@@ -22,6 +22,7 @@ export interface Launch {
   command: string; args: string[]; env: Record<string, string>;
   /** 按顺序使用第一个可用的模式 */
   modes: string[];
+  readOnly?: boolean;
   meta?: Record<string, unknown>;
 }
 
@@ -35,7 +36,8 @@ export interface Agent {
 }
 export interface AgentProvider {
   check(name: AgentName): Promise<AgentInfo['status']>;
-  open(name: AgentName, cwd: string): Promise<Agent>;
+  /** readOnly：只看不改，直接在用户的项目里使用 */
+  open(name: AgentName, cwd: string, readOnly?: boolean): Promise<Agent>;
 }
 
 export class NeedLogin extends Error {}
@@ -107,7 +109,7 @@ export class AcpAgent implements Agent {
     const call = params.toolCall, known = this.tools.get(call.toolCallId);
     const kind = call.kind ?? known?.kind, paths = call.locations?.map((l) => l.path) ?? known?.paths ?? [];
     const inside = (p: string) => { const r = relative(this.cwd, resolve(this.cwd, p)); return !!r && !r.startsWith('..') && !isAbsolute(r); };
-    const yes = kind === 'edit' && paths.length > 0 && paths.every(inside);
+    const yes = !this.launch.readOnly && kind === 'edit' && paths.length > 0 && paths.every(inside);
     const option = params.options.find((o) => o.kind === (yes ? 'allow_once' : 'reject_once'));
     return { outcome: option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' } };
   }
@@ -168,17 +170,17 @@ export class LocalAgents implements AgentProvider {
     return r.ok && !/not logged in/i.test(r.out) ? 'ready' : /not logged in/i.test(r.out) ? 'login' : 'broken';
   }
 
-  async open(name: AgentName, cwd: string): Promise<Agent> {
+  async open(name: AgentName, cwd: string, readOnly = false): Promise<Agent> {
     const H = homedir();
     if (name === 'Claude') {
       const n = this.node(join(pkgDir('@agentclientprotocol/claude-agent-acp'), 'dist', 'index.js')), bin = await which('claude');
       return AcpAgent.open(name, cwd, {
-        ...n, env: { ...n.env, ...(bin && { CLAUDE_CODE_EXECUTABLE: bin }) }, modes: ['auto', 'acceptEdits'],
+        ...n, env: { ...n.env, ...(bin && { CLAUDE_CODE_EXECUTABLE: bin }) }, modes: readOnly ? ['default'] : ['auto', 'acceptEdits'], readOnly,
         // 保留项目自己的说明文件，只屏蔽个人全局设置
-        meta: { claudeCode: { options: { settingSources: ['project', 'local'], settings: { claudeMdExcludes: [join(H, 'CLAUDE.md'), join(H, '.claude/CLAUDE.md')], permissions: { blockWritesOutsideWorkingDirectories: true } } } } },
+        meta: { claudeCode: { options: { ...(readOnly && { disallowedTools: ['Edit', 'Write', 'NotebookEdit'] }), settingSources: ['project', 'local'], settings: { claudeMdExcludes: [join(H, 'CLAUDE.md'), join(H, '.claude/CLAUDE.md')], permissions: { blockWritesOutsideWorkingDirectories: true } } } } },
       });
     }
     const n = this.node(join(pkgDir('@agentclientprotocol/codex-acp'), 'dist', 'index.js'));
-    return AcpAgent.open(name, cwd, { ...n, env: { ...n.env, CODEX_PATH: this.codexBin() }, modes: ['workspace-write', 'agent'] });
+    return AcpAgent.open(name, cwd, { ...n, env: { ...n.env, CODEX_PATH: this.codexBin() }, modes: readOnly ? ['read-only'] : ['workspace-write', 'agent'], readOnly });
   }
 }

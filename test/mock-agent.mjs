@@ -12,6 +12,9 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   if (m.method === 'session/cancel') { if (slow) { out({ id: slow, result: { stopReason: 'cancelled' } }); slow = 0; } return; }
   if (m.method !== 'session/prompt') return;
   const all = m.params.prompt[0].text, t = all.match(/用户说：\n“([\s\S]*?)”/)?.[1] ?? '', done = () => ok({ stopReason: 'end_turn' }), small = (title, ...did) => { say('好了。', { kind: 'small', title, did }); done(); };
+  const look = all.includes('这一步只看不改');
+  if (look && t.includes('多少')) { say('我先看看。'); update({ sessionUpdate: 'tool_call', toolCallId: 'r', title: 'Read', kind: 'read', status: 'completed', locations: [{ path: `${cwd}/index.html` }] }); say('现在有 3 门课。', { kind: 'question', title: '有几门课' }); return done(); }
+  if (look && !/候补|退出/.test(t)) { const kind = /很久|绿色|标题|改坏|登录/.test(t) ? 'small' : 'unclear'; say(kind === 'small' ? '' : '你想改哪里？', { kind, title: '没说清' }); return done(); }
   if (all.startsWith('Waylo 打开应用检查后发现')) { edit('index.html', (s) => s.replace('<script>throw new Error("坏了")</script>', '').replace('width:900px', 'width:96%')); return small('修好'); }
   if (t.includes('很久')) { slow = m.id; edit('index.html', (s) => s + '<!-- 半成品 -->'); return; }
   if (t.includes('绿色')) { edit('index.html', (s) => s.replace('#1f3c93', '#1f7a4d')); edit('.env', () => 'X=1'); return small('按钮改成绿色', '把报名按钮改成绿色'); }

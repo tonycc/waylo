@@ -8,7 +8,7 @@ import { attempt, call, closePanel, openPanel, seen, set, useStore } from './sta
 export function Preview({ view, task, width }: { view: ProjectView; task?: Task; width: number }) {
   const s = useStore(), [phone, setPhone] = useState(false), [again, setAgain] = useState(0);
   const pane = s.panel?.pane, close = () => openPanel();
-  const both = view.previews.find((p) => p.side === 'new')!.status !== 'off' && !!task && task.stage >= 0, side: Side = both ? s.side : 'now', now = view.previews.find((p) => p.side === side)!;
+  const both = view.previews.find((p) => p.side === 'new')!.status !== 'off' && (task?.status === 'running' || task?.status === 'waiting'), side: Side = both ? s.side : 'now', now = view.previews.find((p) => p.side === side)!;
   const web = view.project.kind === 'web', tab = (x: 'hist' | 'tech') => openPanel({ pane: pane === x ? undefined : x });
   // 打开窗口后才启动应用，平时不占内存
   useEffect(() => { if (web && now.status === 'off') void attempt(() => call('openPreview', view.project.id, side)); }, [web, side, now.status, view.project.id]);

@@ -33,17 +33,18 @@ try {
   await app.evaluate(async ({ webContents }) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); await v.executeJavaScript(`document.querySelector('#a').click()`); });
   await page.getByRole('button', { name: '取消选中' }).waitFor(); assert.match(await page.getByRole('button', { name: '取消选中' }).innerText(), /按钮“报名”/); await shot('picked');
 
-  await say('把按钮改成绿色'); await page.locator('.flow').waitFor(); await shot('running');
+  await say('把按钮改成绿色'); await page.locator('.log .spin').first().waitFor(); assert.equal(await page.locator('.flow').count(), 0, '小改不应该显示流程'); await shot('running');
   await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); await page.getByRole('button', { name: '关闭预览' }).click(); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
   await page.locator('.acts').getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '关闭预览' }).click();
   await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); assert.match(html(), /#1f3c93/);
   await page.locator('.acts').getByRole('button', { name: '历史版本' }).click(); await page.getByText('开始用 Waylo 时的样子').waitFor(); await shot('history'); await page.getByRole('button', { name: '关闭预览' }).click();
 
   await page.getByRole('button', { name: '新任务' }).click(); await say('改坏它');
-  await page.getByText('发现 2 个问题').waitFor(); await page.getByText('改好了，已经用上').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
+  await page.getByText('改好了，已经用上').waitFor(); await page.locator('.acth').click(); await page.getByText('检查发现 2 个问题').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
   await page.getByRole('button', { name: '新任务' }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
   await page.getByRole('button', { name: '打开预览，看改之后的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
   await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('应用还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
+  await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); assert.equal(await page.locator('.item').count(), 2); await shot('question');
   // 有没存档的改动：直接进入对话，说了要改什么以后再问
   writeFileSync(join(path, 'notes.md'), 'x'); await page.getByRole('button', { name: '关闭预览' }).click();
   await page.getByRole('button', { name: '新任务' }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');

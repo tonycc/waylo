@@ -10,7 +10,8 @@ import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task } f
 import { project, sh, temp } from './fixture.ts';
 
 const launch = { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: {}, modes: [] };
-const provider: AgentProvider = { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd) => AcpAgent.open(n, cwd, launch) };
+const provider: AgentProvider = { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, readOnly) => { opened.push(readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, readOnly }); } };
+let opened: string[] = [];
 /** 用页面内容模拟浏览器检查 */
 const checkPage = async (c: PageCheck): Promise<PageResult> => {
   const html = await (await fetch(c.url)).text();
@@ -18,7 +19,7 @@ const checkPage = async (c: PageCheck): Promise<PageResult> => {
 };
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>;
 const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage }); };
-beforeEach(() => { root = temp(); path = project(root); events = []; tasks = new Map(); make(); });
+beforeEach(() => { root = temp(); path = project(root); events = []; opened = []; tasks = new Map(); make(); });
 afterEach(() => engine.close());
 
 const page = () => readFileSync(join(path, 'index.html'), 'utf8');
@@ -47,17 +48,33 @@ test('小改：改好、检查、合并、撤销、恢复', async () => {
 });
 test('检查发现问题后退回修改，修好才用上', async () => {
   const r = await say(await engine.openProject(path), '改坏它');
-  expect(r.msgs.filter((m) => m.kind === 'act')).toHaveLength(4); expect(r.msgs.some((m) => m.kind === 'act' && m.bad)).toBe(true);
+  const acts = r.msgs.filter((m) => m.kind === 'act'); expect(acts).toHaveLength(1); expect(acts[0]).toMatchObject({ title: '改好了', live: false }); expect(JSON.stringify(acts[0])).toContain('检查发现 2 个问题');
   expect(r.task.status).toBe('done'); expect(page()).not.toContain('throw');
 });
 test('提问不改代码，新功能记到以后再说，说不清时追问', async () => {
   const v = await engine.openProject(path), q = await say(v, '现在有多少门课');
-  expect(last(q.msgs, 'say').text).toBe('现在有 3 门课。');
+  expect(last(q.msgs, 'say').text).toBe('现在有 3 门课。'); expect(q.msgs.map((m) => m.kind)).toEqual(['me', 'say']); expect(opened).toEqual(['看']);
   await say(v, '让客人排候补'); const u = await say(v, '改一下'); expect(u.task.status).toBe('waiting');
   const l = await say(v, '以后想加老师介绍'); expect(l.task.status).toBe('done');
   expect((await engine.openProject(path)).later.map((x) => x.text)).toEqual(['让客人排候补', '加老师介绍']);
   expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
   await say(v, '改成绿色', u.id); expect(page()).toContain('#1f7a4d');
+});
+test('只聊天时什么都不准备，也没有流程', async () => {
+  writeFileSync(join(path, 'about.html'), 'x'); writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', dependencies: { a: '1' } }));
+  const r = await say(await engine.openProject(path), '现在有多少门课'); expect(r.task).toMatchObject({ status: 'done', stage: -1, stages: [] });
+  expect(r.msgs.map((m) => m.kind)).toEqual(['me', 'say']); expect(existsSync(join(path, 'node_modules'))).toBe(false); expect(existsSync(join(root, 'data/work'))).toBe(false); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
+  const n = join(root, 'plain'); mkdirSync(n); writeFileSync(join(n, 'index.html'), 'x'); await say(await engine.openProject(n), '现在有多少门课'); expect(existsSync(join(n, '.git'))).toBe(false);
+});
+test('说得明白的小改直接改，说得含糊的先看再改', async () => {
+  const v = await engine.openProject(path); const a = await say(v, '把按钮改成绿色'); expect(opened).toEqual(['改']); expect(a.task.stage).toBe(-1);
+  await say(v, '改标题'); expect(opened).toEqual(['改', '看', '改']);
+  opened = []; await say(v, '把按钮改成绿色好不好？现在多少'); expect(opened).toEqual(['看']);
+});
+test('等用户决定时提问，回答后接着等', async () => {
+  const v = await engine.openProject(path), r = await say(v, '改登录'), q = await say(v, '现在有多少门课', r.id);
+  expect(q.task.status).toBe('waiting'); expect(last(q.msgs, 'say').text).toBe('现在有 3 门课。'); const ask = last(q.msgs, 'ask'); expect(ask).toMatchObject({ title: '这次的改动比较大，要用上吗？' }); expect(ask.picked).toBeUndefined();
+  await engine.answer(r.id, ask.id, 'use'); await until(() => tasks.get(r.id)?.status === 'done'); expect(existsSync(join(path, 'login.html'))).toBe(true);
 });
 test('动到登录时先问用户', async () => {
   const v = await engine.openProject(path), r = await say(v, '改登录'), ask = last(r.msgs, 'ask');
@@ -85,7 +102,7 @@ test('用户同时改了项目：不同位置自动合并，没存档时先问�
 });
 test('没有存档的项目先准备好，.env 不进版本', async () => {
   const p = join(root, 'plain'); mkdirSync(p); writeFileSync(join(p, 'index.html'), '<h1>x</h1>'); writeFileSync(join(p, '.env'), 'SECRET=1');
-  const r = await say(await engine.openProject(p), '现在有多少门课'); expect(r.task.status).toBe('done');
+  const r = await say(await engine.openProject(p), '改标题'); expect(r.task.status).toBe('done');
   expect(r.msgs.some((m) => m.kind === 'note' && m.text.includes('存了一个版本'))).toBe(true); expect(sh(p, 'ls-files')).toBe('index.html');
 });
 test('有没存档的改动时在对话里问，同意后才存', async () => {
@@ -103,9 +120,9 @@ test('缺少组件时自动安装，装不上时在对话里说明', async () =>
   mkdirSync(join(root, 'dep')); writeFileSync(join(root, 'dep/package.json'), '{"name":"dep","version":"1.0.0"}');
   writeFileSync(join(path, '.gitignore'), 'node_modules\n'); writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', private: true, dependencies: { dep: 'file:../dep' } }));
   sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'pkg');
-  const v = await engine.openProject(path), r = await say(v, '现在有多少门课');
-  expect(r.msgs.some((m) => m.kind === 'act' && m.title === '准备好了')).toBe(true); expect(last(r.msgs, 'say').text).toBe('现在有 3 门课。');
-  expect(existsSync(join(path, 'node_modules/dep'))).toBe(true); expect(sh(path, 'status', '--porcelain')).toBe(''); expect(sh(path, 'log', '-1', '--format=%s')).toBe('更新组件清单');
+  const v = await engine.openProject(path), r = await say(v, '把按钮改成绿色');
+  expect(r.msgs.some((m) => m.kind === 'act' && m.title === '准备好了')).toBe(true); expect(page()).toContain('#1f7a4d');
+  expect(existsSync(join(path, 'node_modules/dep'))).toBe(true); expect(sh(path, 'status', '--porcelain')).toBe(''); expect(sh(path, 'log', '--skip=1', '-1', '--format=%s')).toBe('更新组件清单');
   rmSync(join(path, 'node_modules'), { recursive: true }); rmSync(join(path, 'package-lock.json')); writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', private: true, dependencies: { dep: 'workspace:nope' } })); sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'bad');
   const b = await say(v, '改标题'); expect(last(b.msgs, 'ask').title).toBe('应用需要的组件没有装好'); expect(existsSync(join(path, 'node_modules'))).toBe(false);
 }, 60_000);

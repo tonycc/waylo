@@ -12,7 +12,8 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   useLayoutEffect(() => { if (stick.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [s.messages, task.status]);
   return (
     <div className="log" ref={log} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
-      <div className="col">{s.messages.map((m) => <div className="item" key={m.id}><One m={m} live={view.live} web={view.project.kind === 'web'} /></div>)}</div>
+      <div className="col">{s.messages.map((m) => <div className="item" key={m.id}><One m={m} live={view.live} web={view.project.kind === 'web'} /></div>)}
+        {task.status === 'running' && !s.messages.some((m) => m.kind === 'act' && m.live) && <div className="item"><div className="acth"><Mark name={task.agent} /><strong>{task.agent}</strong><span className="mu">正在看</span><span className="spin" /></div></div>}</div>
     </div>
   );
 }
