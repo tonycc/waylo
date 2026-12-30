@@ -18,7 +18,7 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   if (t.includes('标题')) { edit('index.html', (s) => s.replace('<h1>约课</h1>', '<h1>青石巷约课</h1>')); return small('改标题', '把标题改成“青石巷约课”'); }
   if (t.includes('改坏')) { edit('index.html', (s) => s.replace('</body>', '<script>throw new Error("坏了")</script></body>').replace('width:auto', 'width:900px')); return small('加宽', '加宽了卡片'); }
   if (t.includes('登录')) { edit('login.html', () => '<h1>登录</h1>'); return small('改登录', '改了登录页'); }
-  if (t.includes('多少')) { edit('index.html', (s) => s + '<!-- 擅自改动 -->'); say('现在有 3 门课。', { kind: 'question', title: '有几门课', did: [] }); return done(); }
+  if (t.includes('多少')) { say('我先看看。'); edit('index.html', (s) => s + '<!-- 擅自改动 -->'); say('现在有 3 门课。', { kind: 'question', title: '有几门课', did: [] }); return done(); }
   if (t.includes('候补')) { say('这需要新的页面和数据。', { kind: 'feature', title: '候补', did: [] }); return done(); }
   if (t.includes('退出')) { rmSync(`${cwd}/x`, { force: true }); process.exit(3); }
   say('你想改哪里？', { kind: 'unclear', title: '没说清', did: [] }); done();

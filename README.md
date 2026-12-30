@@ -34,7 +34,7 @@ Waylo 是面向新手开发者的多 agent 协作平台，用来开发各类应�
 
 ```bash
 npm install
-npm run dev        # 启动 Waylo
+npm run dev        # 启动 Waylo，第一次会下载 Electron，需要等一会儿
 npm test           # 引擎测试
 npm run e2e        # 启动真实窗口，用模拟的 agent 走一遍
 ```

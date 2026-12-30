@@ -53,6 +53,8 @@ export class AcpAgent implements Agent {
   private err = '';
   private session = '';
   private text = '';
+  /** 最后一次动作之后的文字才是回复，之前的是过程中的说明 */
+  private cut = 0;
   private on?: AgentEvents;
   private tools = new Map<string, ToolCall>();
 
@@ -114,16 +116,18 @@ export class AcpAgent implements Agent {
     if (u.sessionUpdate === 'agent_message_chunk' && u.content.type === 'text') { this.text += u.content.text; this.on.text(u.content.text); }
     else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
       const old = this.tools.get(u.toolCallId);
+      if (!old) this.cut = this.text.length;
       const call: ToolCall = { id: u.toolCallId, title: u.title ?? old?.title ?? '', kind: u.kind ?? old?.kind, status: u.status ?? old?.status, paths: u.locations?.map((l) => l.path) ?? old?.paths ?? [] };
       this.tools.set(call.id, call); this.on.tool(call);
     }
   }
 
   async prompt(text: string, on: AgentEvents): Promise<{ text: string; stopped: boolean }> {
-    this.busy = true; this.on = on; this.text = '';
+    this.busy = true; this.on = on; this.text = ''; this.cut = 0;
     try {
       const r = await this.request('session/prompt', { sessionId: this.session, prompt: [{ type: 'text', text }] }, TIMEOUT);
-      return { text: this.text, stopped: r.stopReason === 'cancelled' };
+      const reply = this.text.slice(this.cut);
+      return { text: reply.trim() ? reply : this.text, stopped: r.stopReason === 'cancelled' };
     } catch (e) { throw explain(this.name, e); } finally { this.busy = false; this.on = undefined; this.tools.clear(); }
   }
   async cancel(): Promise<void> { if (this.busy) await this.link.agent.notify('session/cancel', { sessionId: this.session }); }
