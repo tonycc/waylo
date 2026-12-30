@@ -6,7 +6,7 @@ Waylo 是面向新手开发者的多 agent 协作平台，用来开发各类应�
 
 > *Waylo helps new developers build with AI agents, one clear step at a time.*
 
-**当前状态：方案和原型阶段，还没有可以使用的版本。** 下面写的是计划，不是已有功能。
+**当前状态：正在开发第一版。** 目前可以从代码运行，在已有的网页项目里做“界面小改”；还没有安装包。其他内容仍是计划。
 
 可以操作的产品原型在 [prototype/index.html](prototype/index.html)：下载后双击就能打开，不需要安装。里面的内容都是示例，没有接真实的 AI。
 
@@ -27,6 +27,26 @@ Waylo 是面向新手开发者的多 agent 协作平台，用来开发各类应�
 - **agent**：先支持 Claude Code 和 Codex，再加入 Antigravity。使用你自己的账号，只有一个 agent 也能完成全部流程。
 - **系统**：macOS 和 Windows。
 - **代码**：保存在你自己的电脑上。
+
+## 从代码运行
+
+需要 Node.js 22.13 以上，以及已经登录的 Claude Code 或 Codex。目前只在 macOS 和 Linux 上开发，Windows 还没有测试。
+
+```bash
+npm install
+npm run dev        # 启动 Waylo
+npm test           # 引擎测试
+npm run e2e        # 启动真实窗口，用模拟的 agent 走一遍
+```
+
+| 目录 | 内容 |
+|---|---|
+| `src/engine` | 流程引擎，在单独的进程里运行：安排步骤、启动 agent、检查、合并和撤销 |
+| `src/main` | Electron 主进程：窗口、预览的安全限制、打开页面做检查 |
+| `src/renderer` | 界面 |
+| `prototype` | 产品原型 |
+
+agent 只在任务的独立副本里工作，检查通过后才合并到你的项目。任务副本、聊天记录和进度保存在 Waylo 自己的数据文件夹里。
 
 ## 说明
 

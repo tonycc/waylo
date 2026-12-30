@@ -1,0 +1,46 @@
+// 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完一次界面小改。需要先构建（npm run e2e 会自动构建）
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import electron from 'electron';
+import { _electron } from 'playwright-core';
+import { project, temp } from './fixture.ts';
+
+const root = temp(), path = project(root), shots = process.env.SHOTS;
+const app = await _electron.launch({
+  executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')],
+  env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') },
+});
+const failures = []; let n = 0;
+app.process().stderr.on('data', (b) => { if (/\[engine\]|Uncaught|TypeError/.test(String(b))) failures.push(String(b)); });
+const html = () => readFileSync(join(path, 'index.html'), 'utf8');
+try {
+  const page = await app.firstWindow(); page.setDefaultTimeout(20000);
+  page.on('pageerror', (e) => failures.push(e.message));
+  const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${++n}-${name}.png`) }); } };
+  const say = async (text) => { await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); };
+  await page.getByText('已经登录').waitFor(); await shot('start');
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
+  await page.getByText('选择文件夹').click(); await page.getByText('正在使用').waitFor(); await shot('home');
+
+  const sizes = await app.evaluate(async ({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview').executeJavaScript('innerWidth'));
+  assert.ok(Math.abs(sizes - (await page.locator('.stage').boundingBox()).width) < 3, `预览宽度不对：${sizes}`);
+  // 在预览里点选按钮
+  await page.getByRole('button', { name: '指给它看' }).click(); await page.waitForTimeout(300);
+  await app.evaluate(async ({ webContents }) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); await v.executeJavaScript(`document.querySelector('#a').click()`); });
+  await page.getByRole('button', { name: '取消选中' }).waitFor(); assert.match(await page.getByRole('button', { name: '取消选中' }).innerText(), /按钮“报名”/); await shot('picked');
+
+  await say('把按钮改成绿色'); await page.locator('.flow').waitFor(); await shot('running');
+  await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
+  await page.getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '技术详情' }).click();
+  await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); assert.match(html(), /#1f3c93/);
+  await page.getByRole('button', { name: '历史版本' }).click(); await page.getByText('开始用 Waylo 时的样子').waitFor(); await shot('history'); await page.getByRole('button', { name: '历史版本' }).click();
+
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改坏它');
+  await page.getByText('发现 2 个问题').waitFor(); await page.getByText('改好了，已经用上').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); await shot('ask');
+  await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('应用还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
+  assert.deepEqual(failures, []); console.log('端到端测试通过');
+} catch (e) { console.error(failures.join('\n')); throw e; } finally { await app.close(); }
+if (process.platform !== 'win32') assert.equal(execFileSync('sh', ['-c', `ps -axo args= | grep -F '${root}' | grep -v grep || true`], { encoding: 'utf8' }), '', '退出后有残留进程');

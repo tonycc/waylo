@@ -1,0 +1,42 @@
+import type { FromEngine, ToEngine } from '../shared/rpc.ts';
+import type { PageResult } from '../shared/types.ts';
+import { AcpAgent, LocalAgents, type AgentProvider } from './agent.ts';
+import { Engine } from './engine.ts';
+import { loadShellPath } from './env.ts';
+import { endAll } from './proc.ts';
+
+/** 引擎进程的入口。界面卡住或关闭都不影响这里。 */
+const port = process.parentPort, post = (m: FromEngine) => port.postMessage(m);
+const METHODS = ['init', 'refreshAgents', 'openProject', 'prepare', 'messages', 'send', 'stop', 'resume', 'answer', 'toggle', 'restore', 'diff', 'startPreview', 'removeLater'] as const;
+const pages = new Map<number, { done(r: PageResult): void; fail(e: Error): void }>();
+let engine: Engine | undefined, nextPage = 0;
+
+process.on('exit', endAll);
+process.on('unhandledRejection', (e) => console.error('[engine]', e));
+
+async function handle(m: ToEngine) {
+  if (m.type === 'start') {
+    await loadShellPath();
+    // 端到端测试用假 agent 代替真实的 agent；打包后的程序会忽略这个变量
+    const fake = process.env.WAYLO_TEST_AGENT;
+    const provider: AgentProvider = fake
+      ? { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd) => AcpAgent.open(n, cwd, { command: 'node', args: [fake], env: {}, modes: [] }) }
+      : new LocalAgents(m.bootFile);
+    engine = new Engine(m.dataDir, provider, {
+      emit: (event) => post({ type: 'event', event }),
+      checkPage: (check) => new Promise((done, fail) => { const id = ++nextPage; pages.set(id, { done, fail }); post({ type: 'page', id, check }); }),
+    });
+    post({ type: 'ready' });
+  } else if (m.type === 'page') {
+    const p = pages.get(m.id); pages.delete(m.id);
+    if (m.result) p?.done(m.result); else p?.fail(new Error(m.error));
+  } else if (m.type === 'close') { await engine?.close().catch(() => {}); post({ type: 'closed' }); }
+  else {
+    try {
+      const name = METHODS.find((x) => x === m.method); if (!engine || !name) throw new Error('不支持的操作');
+      const fn = engine[name] as (...a: unknown[]) => Promise<unknown>;
+      post({ type: 'reply', id: m.id, result: await fn.apply(engine, m.args) });
+    } catch (e) { post({ type: 'reply', id: m.id, error: e instanceof Error ? e.message : String(e) }); }
+  }
+}
+port.on('message', (e) => void handle(e.data as ToEngine));

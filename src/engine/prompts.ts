@@ -1,0 +1,55 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { AgentName, Message, Picked } from '../shared/types.ts';
+
+export type Kind = 'small' | 'question' | 'feature' | 'unclear';
+export interface Answer { kind?: Kind; title?: string; did: string[]; text: string }
+
+const RULES = `请先判断这句话属于哪一种，再按对应的方式做：
+- small（界面小改）：调整现有界面的文字、颜色、大小、间距、顺序、显示或隐藏。直接改好。
+- question（提问）：只回答，不要修改任何文件。
+- feature（新功能，或其他更大的改动，例如增加页面、保存新数据、改登录或付款）：不要修改任何文件，用一两句话说明为什么这不是小改动。
+- unclear（看不出要改哪里）：不要修改任何文件，只问一个最关键的问题。
+
+做界面小改时：
+- 只改和这句话有关的地方，不要顺手改别的。
+- 不要安装依赖，不要提交代码或建立分支，也不需要启动应用。改完后 Waylo 会打开应用检查。
+
+用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
+回复的最后单独一行，只写这个 JSON：
+{"kind":"small","title":"不超过 12 个字的任务名","did":["用大白话写改了什么，每条一句"]}`;
+
+/** Codex 只读 AGENTS.md，Claude Code 只读 CLAUDE.md。项目只写了其中一个时，把内容转给另一个。 */
+function conventions(dir: string, agent: AgentName): string {
+  const [own, other] = agent === 'Claude' ? ['CLAUDE.md', 'AGENTS.md'] : ['AGENTS.md', 'CLAUDE.md'];
+  if (existsSync(join(dir, own)) || !existsSync(join(dir, other))) return '';
+  return `这个项目的约定（来自 ${other}）：\n${readFileSync(join(dir, other), 'utf8').slice(0, 8000)}\n\n`;
+}
+
+function history(messages: Message[]): string {
+  const lines = messages.flatMap((m) => m.kind === 'me' ? [`用户：${m.text}`] : m.kind === 'say' ? [`回复：${m.text}`] : m.kind === 'done' ? [`已完成：${m.title}`] : []).slice(-12);
+  return lines.length ? `这个任务之前的对话：\n${lines.join('\n').slice(-6000)}\n\n` : '';
+}
+
+export function firstPrompt(o: { dir: string; agent: AgentName; text: string; picked?: Picked; page: string; before: Message[] }): string {
+  return conventions(o.dir, o.agent) + history(o.before) + nextPrompt(o);
+}
+export function nextPrompt(o: { text: string; picked?: Picked; page: string }): string {
+  const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';
+  const pick = o.picked ? `用户在页面上点选了这个位置：${o.picked.selector}\n${o.picked.html}\n` : '';
+  return `用户说：\n“${o.text}”\n\n${seen}${pick}${seen || pick ? '\n' : ''}${RULES}`;
+}
+export const fixPrompt = (issues: string[]): string =>
+  `Waylo 打开应用检查后发现：\n- ${issues.join('\n- ')}\n\n请修好这些问题，仍然只改和用户要求有关的地方。最后一行照旧写 JSON。`;
+
+export function parse(text: string): Answer {
+  const at = [...text.matchAll(/\{[^{}]*"kind"[^{}]*\}/g)].at(-1);
+  const plain = (s: string) => s.replace(/```(?:json)?\s*```/g, '').trim();
+  if (!at) return { did: [], text: plain(text) };
+  const rest = plain(text.slice(0, at.index) + text.slice(at.index + at[0].length));
+  try {
+    const j = JSON.parse(at[0]) as { kind?: string; title?: unknown; did?: unknown };
+    const kind = (['small', 'question', 'feature', 'unclear'] as const).find((k) => k === j.kind);
+    return { kind, title: typeof j.title === 'string' ? j.title.trim().slice(0, 24) : undefined, did: Array.isArray(j.did) ? j.did.filter((d): d is string => typeof d === 'string').slice(0, 6) : [], text: rest };
+  } catch { return { did: [], text: rest }; }
+}
