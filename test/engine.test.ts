@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
 import { portArgs, scriptArgs } from '../src/engine/detect.ts';
+import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { parse } from '../src/engine/prompts.ts';
 import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task } from '../src/shared/types.ts';
@@ -100,4 +101,9 @@ test('识别启动参数和回复格式', () => {
   expect(scriptArgs('npm', 'dev', ['--port', '1'])).toEqual(['run', 'dev', '--', '--port', '1']); expect(scriptArgs('pnpm', 'dev', ['-p', '1'])).toEqual(['run', 'dev', '-p', '1']);
   expect(parse('改好了\n```json\n{"kind":"small","title":"a","did":["b"]}\n```')).toEqual({ kind: 'small', title: 'a', did: ['b'], text: '改好了' });
   expect(parse('没有格式')).toEqual({ did: [], text: '没有格式' });
+});
+test('从 npm run 启动时，不把 npm 的设置带给用户的项目', () => {
+  const env: NodeJS.ProcessEnv = { npm_lifecycle_event: 'dev', npm_config_allow_scripts: 'electron', NPM_CONFIG_REGISTRY: 'x', INIT_CWD: '/w', PATH: ['/w/node_modules/.bin', '/usr/bin'].join(delimiter) };
+  forgetLauncher(env); expect(env).toEqual({ NPM_CONFIG_REGISTRY: 'x', PATH: '/usr/bin' });
+  const own: NodeJS.ProcessEnv = { npm_config_registry: 'y', PATH: '/a' }; forgetLauncher(own); expect(own).toEqual({ npm_config_registry: 'y', PATH: '/a' });
 });

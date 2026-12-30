@@ -2,7 +2,7 @@ import type { FromEngine, ToEngine } from '../shared/rpc.ts';
 import type { PageResult } from '../shared/types.ts';
 import { AcpAgent, LocalAgents, type AgentProvider } from './agent.ts';
 import { Engine } from './engine.ts';
-import { loadShellPath } from './env.ts';
+import { forgetLauncher, loadShellPath } from './env.ts';
 import { endAll } from './proc.ts';
 
 /** 引擎进程的入口。界面卡住或关闭都不影响这里。 */
@@ -16,6 +16,7 @@ process.on('unhandledRejection', (e) => console.error('[engine]', e));
 
 async function handle(m: ToEngine) {
   if (m.type === 'start') {
+    forgetLauncher();
     await loadShellPath();
     // 端到端测试用假 agent 代替真实的 agent；打包后的程序会忽略这个变量
     const fake = process.env.WAYLO_TEST_AGENT;

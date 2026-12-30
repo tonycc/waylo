@@ -2,6 +2,17 @@ import { execFile } from 'node:child_process';
 import { delimiter } from 'node:path';
 
 /**
+ * 用 npm run dev 启动时，npm 会把自己的设置和 Waylo 的 node_modules/.bin 留在环境变量里。
+ * 不去掉的话，会影响用户项目里的 npm install 和启动命令，和从访达打开时的表现不一样。
+ */
+export function forgetLauncher(env: NodeJS.ProcessEnv = process.env): void {
+  if (!env.npm_lifecycle_event) return;
+  for (const k of Object.keys(env)) if (k.startsWith('npm_')) delete env[k];
+  delete env.INIT_CWD;
+  env.PATH = (env.PATH ?? '').split(delimiter).filter((p) => !/node_modules[\\/]\.bin$|node-gyp-bin$/.test(p)).join(delimiter);
+}
+
+/**
  * 从访达或程序坞打开的应用拿不到终端里的 PATH，会找不到 node、npm 和 claude。
  * 这里用用户的登录 shell 读一次。
  */
