@@ -78,7 +78,7 @@ export class Flows {
     if (!items.length) throw new Error('至少要留一个任务');
     if (e.current) throw new Error(`“${e.current.task.title}”还在进行，做完再开始`);
     const other = this.active(task.projectId);
-    if (other) throw new Error(`“${other.plan.title}”还没有做完。同一个应用一次只做一件事`);
+    if (other) throw new Error(`“${other.plan.title}”还没有做完。同一个项目一次只做一件事`);
     const p = e.project(task.projectId), { def, problem } = readDef(p.path), ready = e.ready();
     if (problem) e.post(task.id, { kind: 'note', text: `项目里的流程设置有问题：${problem}。这次先用默认流程。` });
     const build = m.agent && ready.includes(m.agent) ? m.agent : ready.includes(def.build.who) ? def.build.who : ready[0];
@@ -107,7 +107,7 @@ export class Flows {
   }
   private keepDesk(taskId: string, d: Desk) { this.edit(taskId, (f) => { f.base = d.ws.base; f.saved = d.ws.saved; }); }
 
-  /** 建好副本，或者把应用里新的改动同步进来 */
+  /** 建好副本，或者把项目里新的改动同步进来 */
   private async ready(run: Run, keep: boolean): Promise<Desk | undefined> {
     const e = this.e, id = run.task.id, f = this.of(id)!, d = this.desk(f), signal = run.stop.signal;
     if (d.ready) {
@@ -208,7 +208,7 @@ export class Flows {
   }
   private stuck(id: string) {
     const f = this.of(id)!;
-    this.ask(id, 'stuck', { title: '检查还是没有通过', text: `已经退回修改 ${f.def.check.max} 次，还有这些问题：\n${f.issues.map((x) => `· ${x.slice(0, 300)}`).join('\n')}\n\n你的应用没有受影响。`, side: 'new', choices: [{ id: 'retry', name: '再修一次', sub: '也可以先告诉它怎么改' }, { id: 'try', name: '我自己试试看', sub: '带着这些问题进入试用，由你决定要不要用' }, { id: 'pause', name: '先放一放', sub: '改动保留着，以后可以接着做' }] });
+    this.ask(id, 'stuck', { title: '检查还是没有通过', text: `已经退回修改 ${f.def.check.max} 次，还有这些问题：\n${f.issues.map((x) => `· ${x.slice(0, 300)}`).join('\n')}\n\n你的项目没有受影响。`, side: 'new', choices: [{ id: 'retry', name: '再修一次', sub: '也可以先告诉它怎么改' }, { id: 'try', name: '我自己试试看', sub: '带着这些问题进入试用，由你决定要不要用' }, { id: 'pause', name: '先放一放', sub: '改动保留着，以后可以接着做' }] });
   }
 
   /** 另一个 AI 对照方案检查。只提问题，改了什么都会还原，看完就关掉。 */
@@ -284,7 +284,7 @@ export class Flows {
     const f = this.of(id), old = f?.ask && this.e.store.messages(id).find((x) => x.id === f.ask!.id); if (!f?.ask || old?.kind !== 'ask' || old.picked) return;
     this.ask(id, f.ask.kind, { title: old.title, text: old.text, side: old.side, choices: old.choices });
   }
-  private clash(id: string) { this.ask(id, 'conflict', { title: '和应用里新的改动碰到了一起', text: '同样的地方后来又改过，不能自动合在一起。', choices: [{ id: 'redo', name: '在新的基础上重新做', sub: '只重做这个任务' }, { id: 'pause', name: '先放一放', sub: '应用保持现在的样子' }] }); }
+  private clash(id: string) { this.ask(id, 'conflict', { title: '和项目里新的改动碰到了一起', text: '同样的地方后来又改过，不能自动合在一起。', choices: [{ id: 'redo', name: '在新的基础上重新做', sub: '只重做这个任务' }, { id: 'pause', name: '先放一放', sub: '项目保持现在的样子' }] }); }
   private others(f: Flow, role: 'build' | 'check') {
     const me = f.who[role];
     return [{ id: `agent:${me}`, name: '再试一次', sub: `还是由 ${me} 来做` }, ...this.e.ready().filter((a) => a !== me).map((a) => ({ id: `agent:${a}`, name: `换 ${a} 接着做`, sub: '方案、已经做好的部分和检查结果都会交给它' })), { id: 'pause', name: '先放一放', sub: '已经做好的部分会留着' }];
@@ -399,11 +399,11 @@ export class Flows {
   async askDrop(id: string) {
     const f = this.of(id); if (!f) return;
     await this.pause(id);
-    this.ask(id, 'drop', { title: `要放弃“${f.plan.title}”吗？`, text: `还没用上的改动会删掉，找不回来。${f.at ? `已经用上的 ${f.at} 个任务会保留。` : '你的应用保持现在的样子。'}`, choices: [{ id: 'drop', name: '放弃', sub: '删掉还没用上的改动' }, { id: 'stay', name: '先留着', sub: '以后可以接着走' }] });
+    this.ask(id, 'drop', { title: `要放弃“${f.plan.title}”吗？`, text: `还没用上的改动会删掉，找不回来。${f.at ? `已经用上的 ${f.at} 个任务会保留。` : '你的项目保持现在的样子。'}`, choices: [{ id: 'drop', name: '放弃', sub: '删掉还没用上的改动' }, { id: 'stay', name: '先留着', sub: '以后可以接着走' }] });
   }
   private async drop(id: string) {
     const e = this.e, f = this.of(id)!; this.edit(id, (x) => { x.status = 'dropped'; }); await e.dropDesk(id);
-    e.post(id, { kind: 'say', text: f.at ? `已经放弃剩下的部分。用上的 ${f.at} 个任务都还在。` : '已经放弃，你的应用没有变化。' });
+    e.post(id, { kind: 'say', text: f.at ? `已经放弃剩下的部分。用上的 ${f.at} 个任务都还在。` : '已经放弃，你的项目没有变化。' });
     e.set(e.task(id), { status: 'done', stage: -1, stages: [], flow: undefined }); e.relax(f.projectId); await e.pushView(f.projectId);
   }
 
@@ -418,7 +418,7 @@ export class Flows {
     await this.sleep(f);
     const role = f.step === 'check' ? 'check' : 'build', who = f.who[role], login = x instanceof NeedLogin, setup = x instanceof SetupError;
     if (login) void e.refreshAgents();
-    this.ask(id, 'failed', { title: setup ? '应用需要的组件没有装好' : login ? `${who} 还没有登录` : `${who} 没有做完`, text: `${login ? '请先在终端里登录，再点“再试一次”。' : x instanceof Error ? x.message.slice(0, 400) : String(x)}\n已经做好的部分都留着，你的应用没有受影响。`, choices: this.others(f, role) });
+    this.ask(id, 'failed', { title: setup ? '应用需要的组件没有装好' : login ? `${who} 还没有登录` : `${who} 没有做完`, text: `${login ? '请先在终端里登录，再点“再试一次”。' : x instanceof Error ? x.message.slice(0, 400) : String(x)}\n已经做好的部分都留着，你的项目没有受影响。`, choices: this.others(f, role) });
   }
 
   /** 重新打开 Waylo 时：正在做的变成暂停，等用户的照旧。返回还要保留的副本。 */

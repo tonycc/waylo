@@ -24,10 +24,10 @@ function startEngine() {
     });
   });
   engine.once('exit', () => {
-    for (const done of calls.values()) done({ ok: false, error: '后台意外停止，已经重新启动。你的应用没有受影响。' });
+    for (const done of calls.values()) done({ ok: false, error: '后台意外停止，已经重新启动。你的项目没有受影响。' });
     calls.clear(); closed?.();
     if (quitting) return;
-    if (++crashes > 3) { dialog.showErrorBox('Waylo 的后台启动不了', '请重新打开 Waylo。如果还是这样，请到 GitHub 反馈。你的应用没有受影响。'); quitting = true; app.quit(); }
+    if (++crashes > 3) { dialog.showErrorBox('Waylo 的后台启动不了', '请重新打开 Waylo。如果还是这样，请到 GitHub 反馈。你的项目没有受影响。'); quitting = true; app.quit(); }
     else { setTimeout(() => { crashes = 0; }, 60_000).unref(); startEngine(); void ready.then(() => win?.webContents.reload()); }
   });
   send({ type: 'start', dataDir: join(app.getPath('userData'), 'data'), bootFile: join(HERE, 'agent-boot.js').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked') });
@@ -63,7 +63,7 @@ ipcMain.handle('call', async (e, method: string, args: unknown[]): Promise<CallR
   return new Promise((done) => { const id = ++nextCall; calls.set(id, done); send({ type: 'call', id, method, args }); });
 });
 ipcMain.handle('pick-folder', async () => {
-  const r = await dialog.showOpenDialog(win!, { title: '选择你的应用所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
+  const r = await dialog.showOpenDialog(win!, { title: '选择你的项目所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
   return r.filePaths[0];
 });
 

@@ -79,7 +79,7 @@ function History({ view, close }: { view: ProjectView; close: () => void }) {
   const back = (id: number) => { setBusy(true); void attempt(() => call('restore', view.project.id, id)).finally(() => { setBusy(false); set({ side: 'now' }); }); };
   return (
     <aside className="pane" aria-label="历史版本"><div className="bar"><h1>历史版本</h1><span className="grow" /><button type="button" className="ib" aria-label="关闭" onClick={close}><Icon name="x" /></button></div>
-      <div className="in"><p className="mu">{view.versions.length ? '可以退回到任何一个版本。退回的是应用本身，已经存下的数据不会变。如果有没存档的改动，会先存成一个版本。' : '第一次改动用上以后，这里会有可以退回的版本。'}</p>
+      <div className="in"><p className="mu">{view.versions.length ? '可以退回到任何一个版本。退回的是项目本身，已经存下的数据不会变。如果有没存档的改动，会先存成一个版本。' : '第一次改动用上以后，这里会有可以退回的版本。'}</p>
         {view.versions.map((v, i) => <div className="ver flat" key={v.id}><div><strong>{v.name}</strong><p>{when(v.at)} {new Date(v.at).toTimeString().slice(0, 5)}</p>{i === 0 ? <p className="ok">正在使用</p> : <button type="button" className="lk go" disabled={busy} onClick={() => back(v.id)}>退回到这个版本</button>}</div></div>)}
       </div></aside>
   );

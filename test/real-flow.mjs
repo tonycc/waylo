@@ -39,13 +39,13 @@ try {
   if (name === 'talk') { await say('方案里再加一条：收藏的课程要排在最前面'); note('按意见改了方案', await page.locator('.plan').count() === 2 && /最前/.test(await page.locator('.plan').last().innerText())); }
   let t = Date.now(); await page.getByRole('button', { name: '按这个开始' }).click(); await page.locator('.flow').waitFor();
   if (name === 'switch') {
-    while (!/改 .*src/.test(await log())) await page.waitForTimeout(500);
+    for (const until = Date.now() + 600_000; !/改 .*src/.test(await log());) { if (Date.now() > until || /Claude 做好了/.test(await titles())) throw new Error('没有赶上在开发中途让 AI 退出'); await page.waitForTimeout(300); }
     const now = mine(app.process().pid).filter((x) => /claude-agent-acp|codex-acp/.test(x.args)); console.log(`    让开发的 AI 中途退出：${now.length} 个进程`); for (const x of now) try { process.kill(x.pid, 'SIGKILL'); } catch { /* 已经退出 */ }
     await settle(); const other = page.getByRole('button', { name: /换 Codex 接着做/ }); note('AI 退出后，先问用户', await other.count() === 1); await shot('failed'); await other.click(); await page.waitForTimeout(1500);
   }
   if (name === 'talk') {
-    while (!/正在开发/.test(await page.locator('.fh').innerText())) await page.waitForTimeout(300);
-    await say('现在有几门课？', false); const q = Date.now(); await page.locator('.item', { hasText: /3|三/ }).last().waitFor(); await page.getByText('正在看你说的话').waitFor({ state: 'detached', timeout: 120_000 }); note('开发时提问，马上回答，不打断', true, secs(q));
+    await page.locator('.fh', { hasText: '正在开发' }).waitFor({ timeout: 600_000 });
+    await say('现在有几门课？', false); const q = Date.now(); await page.waitForTimeout(500); await page.getByText('正在看你说的话').waitFor({ state: 'detached', timeout: 180_000 }); const reply = (await page.locator('.item').allInnerTexts()).join('\n').split('现在有几门课？').at(-1); note('开发时提问，马上回答，不打断', /3|三/.test(reply), `${secs(q)}；${reply.slice(0, 120)}`);
     await say('把页面标题改成“青石巷约课”', false);
   }
   await settle(); console.log('    ' + await titles());

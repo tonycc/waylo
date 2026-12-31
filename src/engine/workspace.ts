@@ -91,12 +91,12 @@ export class Workspace {
     this.base = base; this.saved = saved; return true;
   }
 
-  /** 应用在别处有了新版本时，把它合进副本。合不进去时抛出 Conflict，副本不变。 */
+  /** 项目在别处有了新版本时，把它合进副本。合不进去时抛出 Conflict，副本不变。 */
   async sync(): Promise<boolean> {
     const head = await git(this.project, 'rev-parse', 'HEAD'); if (head === this.base) return false;
     await git(this.store, 'fetch', '-q', '--no-tags', this.project, 'HEAD');
     const tree = await mergeTree(this.store, this.base, head, this.saved), same = tree === await this.eng('rev-parse', head + '^{tree}');
-    const saved = same ? head : await this.eng('commit-tree', tree, '-p', head, '-m', '同步应用的新版本');
+    const saved = same ? head : await this.eng('commit-tree', tree, '-p', head, '-m', '同步项目的新版本');
     await this.eng('add', '-A'); await this.eng('read-tree', '-u', '--reset', saved); await this.eng('update-ref', '--no-deref', 'HEAD', saved);
     this.base = head; this.saved = saved; return true;
   }

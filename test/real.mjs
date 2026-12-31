@@ -45,6 +45,6 @@ try {
   await fresh(); used = await say('课程报满后，让客人可以排候补'); note('新功能先给方案或先问清楚，不动代码', sh(path, 'rev-parse', 'HEAD') === head2 && await page.locator('.flow').count() === 0, used + '；' + (await log()).slice(-300));
 
   await fresh(); await page.getByLabel('想做什么、改什么').fill('把标题改成“青石巷约课”'); await page.keyboard.press('Enter');
-  await page.locator('.log .spin').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，应用没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
+  await page.locator('.log .spin').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，项目没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
   assert.equal(sh(path, 'branch', '--format=%(refname:short)'), 'main');
 } catch (e) { note('运行', false, e.message.slice(0, 500)); } finally { await app.close(); console.log('测试目录：' + root); }

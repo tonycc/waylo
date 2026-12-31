@@ -37,9 +37,9 @@ export function Work({ view }: { view: ProjectView }) {
 function Side({ view, hide }: { view: ProjectView; hide: () => void }) {
   const s = useStore(), ready = s.agents.filter((a) => a.status === 'ready');
   return (
-    <nav className="side" aria-label="应用和任务">
+    <nav className="side" aria-label="项目和任务">
       <div className="top"><span className="brand"><Mark name="Waylo" />Waylo</span><span className="grow" /><button type="button" className="ib" aria-label="收起侧栏" title="收起侧栏" onClick={hide}><Icon name="panelL" /></button></div>
-      <button type="button" className="row proj" title="换一个应用" onClick={() => void goStart()}><Avatar name={view.project.name} /><span className="grow"><strong className="cut">{view.project.name}</strong><small className="cut">{view.project.path}</small></span><Icon name="updown" /></button>
+      <button type="button" className="row proj" title="换一个项目" onClick={() => void goStart()}><Avatar name={view.project.name} /><span className="grow"><strong className="cut">{view.project.name}</strong><small className="cut">{view.project.path}</small></span><Icon name="updown" /></button>
       <button type="button" className="row" onClick={() => void openTask()}><Icon name="compose" />新任务</button>
       <h2>任务</h2>
       {view.tasks.length ? <ul>{view.tasks.map((t) => (
@@ -89,9 +89,9 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
 
 /** 流程进度：平时一行，点开看全部步骤，也可以暂停或放弃。全部做完后消失 */
 function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () => void }) {
-  const f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
+  const preparing = useStore().messages.some((m) => m.kind === 'act' && m.live && m.title === '正在准备'), f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
   const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '';
-  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : '等你决定') : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
+  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : '等你决定') : preparing ? '正在准备' : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
   const cls = (i: number) => (i < task.stage ? 'done' : i === task.stage ? 'now' : 'next');
   return (
     <div className={`flow ${state}`}>

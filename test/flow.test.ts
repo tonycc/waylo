@@ -84,7 +84,7 @@ test('试用时说无关小改，做完后接着请用户试', async () => {
   const id = await begin('一'); await asked(id, '请你试一试'); await send('把按钮改成绿色', id); await until('绿色', () => page().includes('#1f7a4d'));
   await pick(id, '请你试一试', 'use'); await idle(id, 'done'); expect(page()).toContain('#1f7a4d'); expect(page()).toContain('<p>一</p>'); expect(count()).toBe(3);
 });
-test('和应用里新的改动碰到一起时，重新做这个任务', async () => {
+test('和项目里新的改动碰到一起时，重新做这个任务', async () => {
   const id = await begin('碰到'); await asked(id, '请你试一试'); await send('把标题改一下', id);
   await pick(id, '碰到了一起', 'redo'); await pick(id, '请你试一试', 'use'); await idle(id, 'done'); expect(page()).toContain('青石巷约课'); expect(page()).toContain('<p>碰到</p>');
 });
@@ -95,7 +95,7 @@ test('改方案前先说清楚影响；另外的新功能记下来', async () =>
   await send('方案还是换一种，做功能：新的', id); await pick(id, '要改已经确认的方案', 'replan'); await until('新方案', async () => (await engine.messages(id)).filter((m) => m.kind === 'plan').length === 2);
   await idle(id, 'waiting'); expect(tasks.get(id)!.flow).toBeUndefined(); expect(count()).toBe(1);
 });
-test('同一个应用一次只走一个流程', async () => {
+test('同一个项目一次只走一个流程', async () => {
   const id = await begin('一'); await asked(id, '请你试一试'); const other = await send('让客人排候补'); await idle(other, 'done');
   expect((await engine.openProject(path)).later).toHaveLength(1); expect((await engine.messages(other)).some((m) => m.kind === 'plan')).toBe(false); expect(tasks.get(id)!.flow).toBeDefined();
 });
