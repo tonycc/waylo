@@ -27,7 +27,7 @@ try {
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
   await page.getByRole('button', { name: '打开文件夹' }).click();
   let t = Date.now(); await page.getByLabel('想做什么、改什么').waitFor(); note('直接进入对话，预览默认关闭', await page.locator('.view').count() === 0, secs(t));
-  await page.locator('.tools .tb').first().click(); await page.getByRole('button', { name: `只用 ${agent}` }).click();
+  await page.locator('.cf .who').click(); await page.getByRole('button', { name: `只用 ${agent}` }).click();
   // 只聊天时：不存档、不装组件，也不动项目
   const files0 = () => readdirSync(path).sort().join(); const was = files0();
   let used = await say('现在有几门课？'); note('还没准备时提问，只有回答', files0() === was && /3|三/.test(await log()) && await page.locator('.item').count() === 2, used + '；' + (await log()).slice(-200));
@@ -45,6 +45,6 @@ try {
   await fresh(); used = await say('课程报满后，让客人可以排候补'); note('新功能先给方案或先问清楚，不动代码', sh(path, 'rev-parse', 'HEAD') === head2 && await page.locator('.flow').count() === 0, used + '；' + (await log()).slice(-300));
 
   await fresh(); await page.getByLabel('想做什么、改什么').fill('把标题改成“青石巷约课”'); await page.keyboard.press('Enter');
-  await page.locator('.log .spin').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，项目没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
+  await page.locator('.log .dots').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，项目没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
   assert.equal(sh(path, 'branch', '--format=%(refname:short)'), 'main');
 } catch (e) { note('运行', false, e.message.slice(0, 500)); } finally { await app.close(); console.log('测试目录：' + root); }

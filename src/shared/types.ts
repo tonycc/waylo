@@ -87,7 +87,8 @@ export type MessageBody =
   | { kind: 'place'; agent?: AgentName; picked?: string }
   | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
   | { kind: 'done'; title: string; /** 这次改动的名字 */ name?: string; commit: string; rows: string[]; before?: string; after?: string };
-export type Message = MessageBody & { id: string; taskId: string };
+/** at：什么时候发出来的；以前存下的没有 */
+export type Message = MessageBody & { id: string; taskId: string; at?: number };
 
 export interface Later { id: number; text: string }
 

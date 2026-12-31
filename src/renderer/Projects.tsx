@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FREE } from '../shared/types.ts';
 import type { AgentInfo, AppKind, Project, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
@@ -79,15 +79,23 @@ export function ProjectItem({ p }: { p: Project }) {
   );
 }
 
+/** 在原处改会话的名字。左侧和标题栏共用 */
+export function Rename({ t, done }: { t: Task; done: () => void }) {
+  const [name, setName] = useState(t.title), over = useRef(false);
+  const end = (keep: boolean) => { if (over.current) return; over.current = true; const next = name.trim(); done(); if (keep && next && next !== t.title) void attempt(() => call('renameTask', t.id, next)); };
+  return <input value={name} autoFocus maxLength={40} aria-label="会话的名字" onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onBlur={() => end(true)} onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } }} />;
+}
+/** 进行中的会话不能删除 */
+export const busyNow = (t: Task) => t.status === 'running' || t.status === 'queued' || !!t.flow;
+
 /** 左侧的一个会话。重命名直接在原处改 */
 function Session({ t, on }: { t: Task; on: boolean }) {
-  const s = useStore(), [name, setName] = useState<string>(), busy = t.status === 'running' || t.status === 'queued' || !!t.flow;
-  const save = () => { const next = name?.trim(); setName(undefined); if (next && next !== t.title) void attempt(() => call('renameTask', t.id, next)); };
-  if (name !== undefined) return <li className="ren"><input value={name} autoFocus maxLength={40} aria-label="会话的名字" onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setName(undefined); } }} /></li>;
+  const s = useStore(), [name, setName] = useState(false), busy = busyNow(t);
+  if (name) return <li className="ren"><Rename t={t} done={() => setName(false)} /></li>;
   return (
-    <li className="lat ses"><button type="button" className="row" aria-current={on} title={t.title} disabled={!!s.opening} onClick={() => void goTo(t.projectId, t.id)} onDoubleClick={() => setName(t.title)}>
+    <li className="lat ses"><button type="button" className="row" aria-current={on} title={t.title} disabled={!!s.opening} onClick={() => void goTo(t.projectId, t.id)} onDoubleClick={() => setName(true)}>
       <span className="cut">{t.title}</span><em className={t.status === 'waiting' ? 'ask' : ''}>{t.status === 'running' ? <><span className="spin" />进行中</> : t.status === 'waiting' ? '等你回复' : t.status === 'queued' ? '排队中' : t.status === 'stopped' && t.flow ? '已暂停' : when(t.updatedAt)}</em>
-    </button><button type="button" className="ib" aria-label={`重命名：${t.title}`} title="重命名" onClick={() => setName(t.title)}><Icon name="brush" /></button>
+    </button><button type="button" className="ib" aria-label={`重命名：${t.title}`} title="重命名" onClick={() => setName(true)}><Icon name="brush" /></button>
       <button type="button" className="ib" aria-label={`删除会话：${t.title}`} title={busy ? '停下或做完后才能删除' : '删除对话记录，不影响代码'} disabled={busy} onClick={() => set({ over: { kind: 'delete', task: t } })}><Icon name="trash" /></button></li>
   );
 }
