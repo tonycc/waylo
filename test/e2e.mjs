@@ -1,0 +1,69 @@
+// 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完一次界面小改。需要先构建（npm run e2e 会自动构建）
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import electron from 'electron';
+import { _electron } from 'playwright-core';
+import { project, temp } from './fixture.ts';
+
+const root = temp(), path = project(root), shots = process.env.SHOTS;
+const launch = (user) => _electron.launch({
+  executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')],
+  env: { ...process.env, WAYLO_DATA: join(root, user), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') },
+});
+const app = await launch('user');
+const failures = []; let n = 0;
+app.process().stderr.on('data', (b) => { if (/\[engine\]|Uncaught|TypeError/.test(String(b))) failures.push(String(b)); });
+const html = () => readFileSync(join(path, 'index.html'), 'utf8');
+try {
+  const page = await app.firstWindow(); page.setDefaultTimeout(20000);
+  page.on('pageerror', (e) => failures.push(e.message));
+  const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${++n}-${name}.png`) }); } };
+  const say = async (text) => { await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); };
+  await page.getByText('已经登录').waitFor(); await shot('start');
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
+  await page.getByText('选择文件夹').click(); await page.getByLabel('想做什么、改什么').waitFor(); await shot('home');
+  assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
+  await page.getByRole('button', { name: '打开预览' }).click(); await page.getByText('正在使用').waitFor(); await shot('preview');
+
+  const sizes = await app.evaluate(async ({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview').executeJavaScript('innerWidth'));
+  assert.ok(Math.abs(sizes - (await page.locator('.stage').boundingBox()).width) < 3, `预览宽度不对：${sizes}`);
+  // 在预览里点选按钮
+  await page.getByRole('button', { name: '指给它看' }).click(); await page.waitForTimeout(300);
+  await app.evaluate(async ({ webContents }) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); await v.executeJavaScript(`document.querySelector('#a').click()`); });
+  await page.getByRole('button', { name: '取消选中' }).waitFor(); assert.match(await page.getByRole('button', { name: '取消选中' }).innerText(), /按钮“报名”/); await shot('picked');
+
+  await say('把按钮改成绿色'); await page.locator('.log .spin').first().waitFor(); assert.equal(await page.locator('.flow').count(), 0, '小改不应该显示流程'); await shot('running');
+  await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); await page.getByRole('button', { name: '关闭预览' }).click(); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
+  await page.locator('.acts').getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '关闭预览' }).click();
+  await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); assert.match(html(), /#1f3c93/);
+  await page.locator('.acts').getByRole('button', { name: '历史版本' }).click(); await page.getByText('开始用 Waylo 时的样子').waitFor(); await shot('history'); await page.getByRole('button', { name: '关闭预览' }).click();
+
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改坏它');
+  await page.getByText('改好了，已经用上').waitFor(); await page.locator('.acth').click(); await page.getByText('检查发现 2 个问题').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
+  await page.getByRole('button', { name: '打开预览，看改之后的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
+  await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('应用还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
+  await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); assert.equal(await page.locator('.item').count(), 2); await shot('question');
+  // 有没存档的改动：直接进入对话，说了要改什么以后再问
+  writeFileSync(join(path, 'notes.md'), 'x'); await page.getByRole('button', { name: '关闭预览' }).click();
+  await page.getByRole('button', { name: '新任务' }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');
+  await page.getByRole('button', { name: '存好并继续' }).click(); await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /青石巷约课/);
+  assert.deepEqual(failures, []); console.log('端到端测试通过');
+} catch (e) { console.error(failures.join('\n')); throw e; } finally { await app.close(); }
+
+// 打开预览后马上退出，不能留下预览进程
+const quick = join(root, 'quick'); mkdirSync(quick);
+writeFileSync(join(quick, 'package.json'), JSON.stringify({ name: 'quick', private: true, scripts: { dev: 'node server.js' } })); writeFileSync(join(quick, 'index.html'), '<h1>x</h1>');
+writeFileSync(join(quick, 'server.js'), `const s = require('http').createServer((q, r) => r.end('<h1>x</h1>')).listen(process.env.PORT, '127.0.0.1', () => console.log('http://127.0.0.1:' + s.address().port, ${JSON.stringify(root)}));`);
+for (let i = 0; i < 4; i++) {
+  const a = await launch(`quit${i}`), page = await a.firstWindow(); page.setDefaultTimeout(20000);
+  await a.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, quick);
+  await page.getByText('选择文件夹').click(); await page.getByRole('button', { name: '打开预览' }).click();
+  if (i % 2) await page.getByText('正在使用').waitFor(); else await page.waitForTimeout(i * 100);
+  await a.close();
+}
+if (process.platform !== 'win32') assert.equal(execFileSync('sh', ['-c', 'ps -axo args= | grep "[n]ode server.js" || true'], { encoding: 'utf8' }), '', '退出后有残留的预览进程');
+if (process.platform !== 'win32') assert.equal(execFileSync('sh', ['-c', `ps -axo args= | grep -F '${root}' | grep -v grep || true`], { encoding: 'utf8' }), '', '退出后有残留进程');
+console.log('退出后没有残留进程');

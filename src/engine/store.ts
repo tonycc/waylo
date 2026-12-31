@@ -1,0 +1,54 @@
+import { DatabaseSync } from 'node:sqlite';
+import type { Later, Message, Project, Task, Version } from '../shared/types.ts';
+
+/** 本地数据：项目、任务、聊天记录、历史版本和“以后再说”。 */
+export class Store {
+  private db: DatabaseSync;
+  constructor(file: string) {
+    this.db = new DatabaseSync(file);
+    this.db.exec(`
+      PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;
+      CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, path TEXT UNIQUE NOT NULL, opened_at INTEGER NOT NULL, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, updated_at INTEGER NOT NULL, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, seq INTEGER NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS messages_task ON messages(task_id, seq);
+      CREATE TABLE IF NOT EXISTS versions (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, commit_id TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, live TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS later (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, text TEXT NOT NULL);
+    `);
+  }
+  close(): void { this.db.close(); }
+
+  private rows<T>(sql: string, ...args: (string | number)[]): T[] { return this.db.prepare(sql).all(...args) as T[]; }
+  private data<T>(sql: string, ...args: (string | number)[]): T[] { return this.rows<{ data: string }>(sql, ...args).map((r) => JSON.parse(r.data) as T); }
+
+  projects(): Project[] { return this.data('SELECT data FROM projects ORDER BY opened_at DESC'); }
+  project(id: string): Project | undefined { return this.data<Project>('SELECT data FROM projects WHERE id = ?', id)[0]; }
+  projectAt(path: string): Project | undefined { return this.data<Project>('SELECT data FROM projects WHERE path = ?', path)[0]; }
+  saveProject(p: Project): void {
+    this.db.prepare('INSERT INTO projects VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET opened_at = excluded.opened_at, data = excluded.data').run(p.id, p.path, p.openedAt, JSON.stringify(p));
+  }
+
+  tasks(projectId: string): Task[] { return this.data('SELECT data FROM tasks WHERE project_id = ? ORDER BY updated_at DESC', projectId); }
+  allTasks(): Task[] { return this.data('SELECT data FROM tasks'); }
+  task(id: string): Task | undefined { return this.data<Task>('SELECT data FROM tasks WHERE id = ?', id)[0]; }
+  saveTask(t: Task): void {
+    this.db.prepare('INSERT INTO tasks VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, data = excluded.data').run(t.id, t.projectId, t.updatedAt, JSON.stringify(t));
+  }
+
+  messages(taskId: string): Message[] { return this.data('SELECT data FROM messages WHERE task_id = ? ORDER BY seq', taskId); }
+  saveMessage(m: Message): void {
+    this.db.prepare('INSERT INTO messages VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages), ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(m.id, m.taskId, JSON.stringify(m));
+  }
+
+  versions(projectId: string): (Version & { live: string[] })[] {
+    return this.rows<{ id: number; commit_id: string; name: string; at: number; live: string }>('SELECT * FROM versions WHERE project_id = ? ORDER BY id DESC', projectId)
+      .map((r) => ({ id: r.id, commit: r.commit_id, name: r.name, at: r.at, live: JSON.parse(r.live) as string[] }));
+  }
+  addVersion(projectId: string, commit: string, name: string, live: string[]): void {
+    this.db.prepare('INSERT INTO versions (project_id, commit_id, name, at, live) VALUES (?, ?, ?, ?, ?)').run(projectId, commit, name, Date.now(), JSON.stringify(live));
+  }
+
+  later(projectId: string): Later[] { return this.rows<Later>('SELECT id, text FROM later WHERE project_id = ? ORDER BY id', projectId).map((r) => ({ ...r })); }
+  addLater(projectId: string, text: string): void { this.db.prepare('INSERT INTO later (project_id, text) VALUES (?, ?)').run(projectId, text); }
+  removeLater(projectId: string, id: number): void { this.db.prepare('DELETE FROM later WHERE project_id = ? AND id = ?').run(projectId, id); }
+}
