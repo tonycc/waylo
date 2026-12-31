@@ -219,11 +219,6 @@ export async function flip(project: string, commit: string, undo: boolean, title
   const tree = undo ? await mergeTree(project, commit, head, before) : await mergeTree(project, before, head, commit);
   return advance(project, head, tree, title);
 }
-/** 回到某个版本的样子。之后的版本仍然保留在历史里。 */
-export async function goBack(project: string, commit: string, title: string): Promise<string> {
-  const head = await clean(project);
-  return advance(project, head, await git(project, 'rev-parse', commit + '^{tree}'), title);
-}
 
 export async function diffOf(dir: string, from: string, to: string): Promise<DiffFile[]> {
   const out = await git(dir, 'diff', '--no-renames', '--no-ext-diff', '-U2', from, to);

@@ -46,8 +46,13 @@ test('小改：改好、检查、合并、撤销、恢复', async () => {
   await say(v, '改标题', r.id); expect(page()).toContain('青石巷约课');
   await engine.toggle(r.id, done.id); expect(page()).toContain('#1f3c93'); expect(page()).toContain('青石巷约课');
   await engine.toggle(r.id, done.id); expect(page()).toContain('#1f7a4d');
-  const w = await engine.openProject(path); expect(w.versions).toHaveLength(5); expect(w.live).toHaveLength(2);
-  await engine.restore(v.project.id, w.versions.at(-1)!.id); expect(page()).toContain('#1f3c93'); expect(page()).not.toContain('青石巷'); expect((await engine.openProject(path)).live).toEqual([]);
+  const w = await engine.openProject(path); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('5'); expect(w.live).toHaveLength(2);
+});
+test('后来的改动动了同样的地方：说明怎么办，先撤销后来的就能撤销', async () => {
+  const v = await engine.openProject(path), a = await say(v, '把按钮改成绿色'), first = last(a.msgs, 'done');
+  writeFileSync(join(path, 'index.html'), page().replace('#1f7a4d', '#222222')); sh(path, 'commit', '-qam', '自己改颜色');
+  await expect(engine.toggle(a.id, first.id)).rejects.toThrow('可以先撤销后来的改动'); expect(page()).toContain('#222222'); expect(sh(path, 'status', '--porcelain')).toBe('');
+  sh(path, 'revert', '--no-edit', 'HEAD'); await engine.toggle(a.id, first.id); expect(page()).toContain('#1f3c93');
 });
 test('检查发现问题后退回修改，修好才用上', async () => {
   const r = await say(await engine.openProject(path), '改坏它');

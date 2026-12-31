@@ -70,7 +70,6 @@ export type MessageBody =
   | { kind: 'done'; title: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
 
-export interface Version { id: number; commit: string; name: string; at: number }
 export interface Later { id: number; text: string }
 
 export type Side = 'now' | 'new';
@@ -80,7 +79,6 @@ export interface ProjectView {
   project: Project;
   tasks: Task[];
   later: Later[];
-  versions: Version[];
   /** 目前正在用的改动（提交号） */
   live: string[];
   previews: PreviewState[];
@@ -131,7 +129,6 @@ export interface EngineApi {
   drop(taskId: string): void;
   answer(taskId: string, messageId: string, choice: string): void;
   toggle(taskId: string, messageId: string): void;
-  restore(projectId: string, versionId: number): void;
   diff(taskId: string): DiffFile[];
   /** 打开预览窗口。again 表示重新启动 */
   openPreview(projectId: string, side: Side, again?: boolean): void;

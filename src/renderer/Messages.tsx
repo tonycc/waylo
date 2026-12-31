@@ -39,7 +39,7 @@ function One({ m, live, web, fresh }: { m: Message; live: string[]; web: boolean
     <div className="card"><div className={`dh${on ? '' : ' off'}`}><Icon name="okc" /><h2>{on ? m.title : '这次改动现在没有在用'}</h2></div>
       {m.before && m.after && <div className="ba"><figure><img src={m.before} alt="改之前的页面" /><figcaption>改之前</figcaption></figure><figure><img src={m.after} alt="改之后的页面" /><figcaption>改之后</figcaption></figure></div>}
       <ul className="facts">{m.rows.map((r) => <li key={r}>{r}</li>)}</ul>
-      <div className="acts"><button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await call('toggle', m.taskId, m.id); })}><Icon name="undo" />{on ? '撤销这次改动' : '恢复这次改动'}</button><span className="grow" />{web && <button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'hist' })}>历史版本</button><button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
+      <div className="acts"><button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await call('toggle', m.taskId, m.id); })}><Icon name="undo" />{on ? '撤销这次改动' : '恢复这次改动'}</button><span className="grow" />{web && <button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
   );
 }
 

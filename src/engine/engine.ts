@@ -12,7 +12,7 @@ import { keepFiles, pictures, place } from './files.ts';
 import { Flows } from './flow.ts';
 import { ANSWER, PLAN_AGAIN, chatPrompt, firstPrompt, fixPrompt, nextPrompt, parse, type Answer } from './prompts.ts';
 import { Store } from './store.ts';
-import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, flip, goBack, needsOf } from './workspace.ts';
+import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, flip, needsOf } from './workspace.ts';
 
 export interface Host {
   emit(event: EngineEvent): void;
@@ -183,7 +183,7 @@ export class Engine implements Async<EngineApi> {
     const project = this.project(projectId);
     return {
       project, tasks: this.store.tasks(projectId), later: this.store.later(projectId),
-      versions: this.store.versions(projectId).map(({ live: _live, ...v }) => v), live: this.live(projectId),
+      live: this.live(projectId),
       previews: (['now', 'new'] as const).map((side) => this.shown.get(`${projectId}:${side}`)?.state ?? { side, status: 'off', url: '' }),
       blank: this.blank(projectId), fresh: !!this.newDir(projectId),
     };
@@ -400,7 +400,7 @@ export class Engine implements Async<EngineApi> {
     if (this.installs.has(p.id)) await this.setup(run, p); // 打开预览时已经在安装，等它装完再存
     if (needs.archive) {
       await this.lock(p.id, () => archive(p.path));
-      this.post(task.id, { kind: 'note', text: '已经给项目现在的样子存了一个版本，以后随时能退回来。' });
+      this.post(task.id, { kind: 'note', text: '已经给项目现在的样子存了一个版本，只保存在这台电脑上。' });
     } else if (run.keep) await this.lock(p.id, () => this.keep(p));
     run.keep = false; signal.throwIfAborted();
     if ((await needsOf(p.path, detect(p.path))).install) await this.setup(run, p);
@@ -583,7 +583,7 @@ export class Engine implements Async<EngineApi> {
     });
     this.finish(run, '改好了');
     const before = await run.before;
-    this.post(task.id, { kind: 'done', title: done, commit, rows: [...run.did, '原来的样子保存在历史版本里'], before: before?.shot, after: run.after });
+    this.post(task.id, { kind: 'done', title: done, commit, rows: [...run.did, '不满意可以撤销这次改动'], before: before?.shot, after: run.after });
     this.refresh(p.id);
   }
   private async stageSave(run: Run): Promise<'end' | 'wait'> {
@@ -640,18 +640,13 @@ export class Engine implements Async<EngineApi> {
       this.addVersion(p.id, c, name, undo ? live.filter((x) => x !== m.commit) : [...live, m.commit]);
     });
   }
-  async restore(projectId: string, versionId: number) {
-    const p = this.project(projectId), v = this.store.versions(projectId).find((x) => x.id === versionId);
-    if (!v) throw new Error('没有找到这个版本');
-    await this.write(p, async () => { if ((await needsOf(p.path, detect(p.path))).unsaved.length) await this.keep(p); const name = `退回到：${v.name}`; this.addVersion(p.id, await goBack(p.path, v.commit, name), name, v.live); });
-  }
   /** 合并后等一下再刷新预览：马上刷新时，开发服务器可能还没发现文件变了，会给出旧内容 */
   private refresh(projectId: string) { setTimeout(() => { if (!this.closing) this.host.emit({ type: 'reload', projectId, side: 'now' }); }, 800).unref(); }
 
   private async write(p: Project, fn: () => Promise<void>) {
     try { await this.lock(p.id, fn); } catch (e) {
       if (e instanceof Unsaved) throw new Error('项目里有还没有存档的改动，请先存好再试');
-      if (e instanceof Conflict) throw new Error('后来的改动也动了同样的地方，不能单独撤销。可以在“历史版本”里退回');
+      if (e instanceof Conflict) throw new Error('后来的改动也动了同样的地方，不能直接撤销或恢复。可以先撤销后来的改动，或者在对话里说想改成什么样');
       throw e;
     }
     this.refresh(p.id); await this.pushView(p.id);
