@@ -11,7 +11,7 @@ import { project, sh, temp } from './fixture.ts';
 
 forgetLauncher(process.env); // npm test 会带上 npm 的设置，和真实启动时一样去掉
 const launch = { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: {}, modes: [] };
-const provider: AgentProvider = { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, readOnly) => { opened.push(readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, readOnly }); } };
+const provider: AgentProvider = { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, o) => { opened.push(o?.readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, ...o }); } };
 let opened: string[] = [];
 /** 用页面内容模拟浏览器检查 */
 const checkPage = async (c: PageCheck): Promise<PageResult> => {
@@ -63,11 +63,10 @@ test('没有后来的改动时直接回退，之前的改动还在用', async ()
 });
 test('项目的位置和代码分支跟着实际情况走', async () => {
   const { project: { id } } = await engine.openProject(path);
-  expect(await engine.where(id)).toEqual({ folder: path, state: 'branch', branch: 'main' });
+  expect(await engine.where(id)).toEqual({ state: 'branch', branch: 'main' });
   sh(path, 'switch', '-qc', 'feature/候补'); expect(await engine.where(id)).toMatchObject({ branch: 'feature/候补' });
   sh(path, 'switch', '-q', '--detach'); expect((await engine.where(id)).state).toBe('loose');
   rmSync(join(path, '.git'), { recursive: true }); expect((await engine.where(id)).state).toBe('none');
-  const at = process.env.HOME; process.env.HOME = root; try { expect((await engine.where(id)).folder).toBe('~/booking'); } finally { process.env.HOME = at; }
   rmSync(path, { recursive: true }); expect((await engine.where(id)).state).toBe('none');
 });
 test('检查发现问题后退回修改，修好才用上', async () => {
@@ -122,7 +121,7 @@ test('等用户决定时提问，回答后接着等', async () => {
 test('动到登录时先问用户', async () => {
   const v = await engine.openProject(path), r = await say(v, '改登录'), ask = last(r.msgs, 'ask');
   expect(r.task.status).toBe('waiting'); expect(existsSync(join(path, 'login.html'))).toBe(false);
-  await expect(engine.send({ projectId: v.project.id, text: '改标题', page: '/' })).rejects.toThrow('等你决定');
+  const next = await engine.send({ projectId: v.project.id, text: '改标题', page: '/' }); await until(() => tasks.get(next.taskId)?.status === 'queued'); await engine.stop(next.taskId); expect(tasks.get(next.taskId)?.status).toBe('stopped');
   await engine.answer(r.id, ask.id, 'use'); await until(() => tasks.get(r.id)?.status === 'done'); expect(existsSync(join(path, 'login.html'))).toBe(true);
 });
 test('中途停下不留下半成品', async () => {

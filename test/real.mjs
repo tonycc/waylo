@@ -21,7 +21,7 @@ try {
   const css = () => readFileSync(join(path, 'src/app.css'), 'utf8'), log = async () => (await page.locator('.item').allInnerTexts()).join('\n').slice(-1500);
   const finish = async () => { await page.waitForTimeout(1000); await page.getByRole('button', { name: '先停下' }).waitFor({ state: 'detached' }); };
   const say = async (text) => { const t = Date.now(); await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); await finish(); return secs(t); };
-  const fresh = () => page.getByRole('button', { name: '新会话', exact: true }).click();
+  const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
   await page.locator('.side .foot').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
   console.log('电脑上的 AI：' + (await page.locator('.gr').allInnerTexts()).slice(-2).join('，').replace(/\n+/g, ' '));
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);

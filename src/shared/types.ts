@@ -9,6 +9,9 @@ export interface AgentInfo {
   status: 'checking' | 'ready' | 'login' | 'missing' | 'broken';
 }
 
+/** 不带项目的会话归在这个编号下。它不是真的项目，不会出现在项目列表里 */
+export const FREE = 'free';
+
 export interface Project {
   id: string;
   path: string;
@@ -21,16 +24,15 @@ export interface Project {
   removed?: boolean;
 }
 
-/** 项目在电脑上的位置和现在的代码分支 */
+/** 项目现在的代码分支 */
 export interface Where {
-  /** 个人文件夹写成 ~ */
-  folder: string;
   /** none：还没有用 Git；loose：没有停在任何分支上 */
   state: 'branch' | 'none' | 'loose';
   branch?: string;
 }
 
-export type TaskStatus = 'running' | 'waiting' | 'stopped' | 'done';
+/** queued：在等同一个项目里的另一个改动结束 */
+export type TaskStatus = 'running' | 'waiting' | 'queued' | 'stopped' | 'done';
 /** 开发流程里的一步 */
 export interface Stage { id: string; name: string; who: string }
 /** 方案：做什么、不做什么，分成几个能单独试用的任务 */
@@ -57,6 +59,10 @@ export interface Task {
   flow?: { state: 'active' | 'paused'; at: number; count: number; name: string };
   /** 正在回答流程中说的话 */
   talking?: boolean;
+  /** 用户自己起的名字，之后不再自动改 */
+  named?: boolean;
+  /** 这个会话最近一次对话用掉了多少容量，0 到 100 */
+  room?: number;
   updatedAt: number;
 }
 
@@ -70,11 +76,15 @@ export interface Attached { name: string; path: string }
 
 export type MessageBody =
   /** aside：说的是验收步骤，不能给负责开发的 AI 看 */
-  | { kind: 'me'; text: string; picked?: string; files?: Attached[]; aside?: boolean }
+  | { kind: 'me'; text: string; picked?: string; files?: Attached[]; aside?: boolean; /** 进行中补充的话：wait 还没看到，queue 排队时说的，seen 已经看到 */ seen?: 'wait' | 'queue' | 'seen' }
   | { kind: 'say'; text: string; aside?: boolean }
   | { kind: 'act'; who: AgentName | 'Waylo'; title: string; live: boolean; rows: Row[]; files: string[]; bad?: string }
   | { kind: 'note'; text: string }
+  /** 在排队。name：在等哪个会话；over：已经开始或取消 */
+  | { kind: 'queue'; name: string; over?: boolean }
   | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 准备操作的步骤；self 表示留给用户自己试 */ steps?: { text: string; self?: boolean }[]; /** 请用户确认回退时，要回退的那条消息 */ back?: string }
+  /** 不带项目的会话要动手时，请用户选一个项目。picked：选了哪个，- 表示不用选了 */
+  | { kind: 'place'; agent?: AgentName; picked?: string }
   | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
   | { kind: 'done'; title: string; /** 这次改动的名字 */ name?: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
@@ -97,6 +107,42 @@ export interface ProjectView {
   fresh: boolean;
 }
 
+/** 流程里可以调整的内容，存在项目的 .waylo/flows 里。who 没有写时由 Waylo 安排 */
+export interface FlowDef {
+  name: string;
+  plan: { who?: AgentName; note?: string };
+  /** when：always 总是有，auto 由 AI 按需要决定，never 不要 */
+  proto: { when: When; who?: AgentName; note?: string };
+  split: { when: When; note?: string };
+  build: { who?: AgentName; note?: string };
+  /** max：发现问题后最多自动退回几次；review：另一个 AI 是否也检查一遍；walk：试用前是否先操作一遍 */
+  check: { who?: AgentName; note?: string; max: number; review: boolean; walk: boolean };
+  /** each：每个任务都试；end：全部做完再试一次 */
+  try: 'each' | 'end';
+  /** 全部做完后，把改动交到 GitHub */
+  pr: boolean;
+}
+export type When = 'always' | 'auto' | 'never';
+/** 一套流程。id 是文件名；feature 和 new 是自带的，其他是用户复制出来的 */
+export interface FlowInfo { id: string; own: boolean; def: FlowDef; /** 和默认的不一样 */ changed: boolean; problem?: string }
+
+export type Detail = 'less' | 'mid' | 'more';
+export type Editor = 'system' | 'vscode' | 'cursor';
+export interface Settings {
+  /** 关掉的 AI */
+  off: AgentName[];
+  /** 是否沿用个人的全局设置 */
+  personal: boolean;
+  /** 指定的模型；没有写就用 AI 自己的设置 */
+  models: Partial<Record<AgentName, string>>;
+  detail: Detail; theme: 'auto' | 'light' | 'dark'; notify: boolean; editor: Editor;
+}
+/** open：用编辑器打开；show：在文件夹里显示；copy：复制路径 */
+export type FileAct = 'open' | 'show' | 'copy';
+/** 用户在预览里按的快捷键 */
+export interface KeyPress { key: string; code: string; mod: boolean; shift: boolean; alt: boolean }
+export interface ModelInfo { id: string; name: string }
+
 export interface DiffFile { file: string; lines: string[] }
 
 export type EngineEvent =
@@ -104,6 +150,8 @@ export type EngineEvent =
   | { type: 'view'; view: ProjectView }
   | { type: 'task'; task: Task }
   | { type: 'message'; message: Message }
+  | { type: 'gone'; taskId: string }
+  | { type: 'settings'; settings: Settings }
   | { type: 'preview'; projectId: string; preview: PreviewState }
   | { type: 'reload'; projectId: string; side: Side }
   /** 点了系统通知，打开对应的会话 */
@@ -123,16 +171,24 @@ export interface SendInput {
 /** 界面可以调用的引擎方法 */
 export interface EngineApi {
   /** projects 按最近打开排列；tasks 是这些项目的全部会话；place：新建项目时默认放在哪里 */
-  init(): { projects: Project[]; tasks: Task[]; agents: AgentInfo[]; place: string };
+  init(): { projects: Project[]; tasks: Task[]; agents: AgentInfo[]; place: string; settings: Settings };
   refreshAgents(): void;
   openProject(path: string): ProjectView;
+  /** 不带项目的会话 */
+  openFree(): ProjectView;
+  /** 把不带项目的会话放进一个项目，接着做刚才说的事 */
+  placeTask(taskId: string, messageId: string, projectId: string): void;
   /** 在 place 里新建一个文件夹，存下第一个版本，再打开它 */
   createProject(name: string, place: string): ProjectView;
   /** 只从列表移除，不动电脑上的文件，记录也留着 */
   removeProject(projectId: string): void;
   messages(taskId: string): Message[];
+  renameTask(taskId: string, title: string): void;
+  /** 只删对话记录，不影响代码 */
+  removeTask(taskId: string): void;
   send(input: SendInput): { taskId: string };
   stop(taskId: string): void;
+  /** 暂停的流程接着走 */
   resume(taskId: string): void;
   /** 放弃正在走的流程，会先请用户确认 */
   drop(taskId: string): void;
@@ -146,6 +202,17 @@ export interface EngineApi {
   removeLater(projectId: string, id: number): void;
   /** 每次都重新读，用户可能在别的工具里换了分支 */
   where(projectId: string): Where;
+  saveSettings(change: Partial<Settings>): Settings;
+  /** 这个 AI 有哪些模型可以选 */
+  models(name: AgentName): ModelInfo[];
+  flowDefs(projectId: string): FlowInfo[];
+  saveFlowDef(projectId: string, id: string, def: FlowDef): FlowInfo[];
+  /** 复制一套流程，返回新的 id */
+  copyFlowDef(projectId: string, id: string): string;
+  /** 自带的流程恢复默认；复制出来的流程，keep 为 true 时恢复默认，否则删掉 */
+  resetFlowDef(projectId: string, id: string, keep: boolean): FlowInfo[];
+  /** 项目里一个文件的完整位置；file 为空时是项目文件夹 */
+  fileAt(projectId: string, file: string): string;
 }
 
 /** 引擎请主进程打开一个看不见的页面做检查 */

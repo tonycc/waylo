@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 import { Readable, Writable } from 'node:stream';
-import type { AgentInfo, AgentName } from '../shared/types.ts';
+import type { AgentInfo, AgentName, ModelInfo } from '../shared/types.ts';
 import { version } from '../../package.json' with { type: 'json' };
 import { childEnv } from './env.ts';
 import type { Picture } from './files.ts';
@@ -24,6 +24,8 @@ export interface Launch {
   /** 按顺序使用第一个可用的模式 */
   modes: string[];
   readOnly?: boolean;
+  /** 指定的模型；没有这个模型时用 AI 自己的设置 */
+  model?: string;
   meta?: Record<string, unknown>;
 }
 
@@ -31,14 +33,24 @@ export interface Launch {
 export interface Agent {
   readonly name: AgentName;
   readonly busy: boolean;
+  /** 可以选的模型 */
+  readonly models: ModelInfo[];
+  /** 这次对话用掉了多少容量，0 到 100 */
+  onRoom?: (percent: number) => void;
   prompt(text: string, on: AgentEvents, pictures?: Picture[]): Promise<{ text: string; stopped: boolean }>;
   cancel(): Promise<void>;
   close(): Promise<void>;
 }
 export interface AgentProvider {
   check(name: AgentName): Promise<AgentInfo['status']>;
-  /** readOnly：只看不改，直接在用户的项目里使用 */
-  open(name: AgentName, cwd: string, readOnly?: boolean): Promise<Agent>;
+  open(name: AgentName, cwd: string, o?: OpenAgent): Promise<Agent>;
+}
+export interface OpenAgent {
+  /** 只看不改，直接在用户的项目里使用 */
+  readOnly?: boolean;
+  model?: string;
+  /** 沿用个人的全局设置 */
+  personal?: boolean;
 }
 
 export class NeedLogin extends Error {}
@@ -51,6 +63,8 @@ const within = <T>(p: Promise<T>, ms: number, what: string): Promise<T> => {
 
 export class AcpAgent implements Agent {
   busy = false;
+  models: ModelInfo[] = [];
+  onRoom?: (percent: number) => void;
   private child: ChildProcess;
   private link: acp.ClientConnection;
   private dead: Promise<never>;
@@ -86,7 +100,7 @@ export class AcpAgent implements Agent {
       a.sees = !!hello.agentCapabilities?.promptCapabilities?.image;
       const s = await a.request('session/new', { cwd, mcpServers: [], ...(launch.meta && { _meta: launch.meta }) });
       a.session = s.sessionId;
-      await a.setMode(s);
+      await a.setMode(s); await a.setModel(s);
       return a;
     } catch (e) { await a.close(); throw explain(name, e); }
   }
@@ -100,6 +114,13 @@ export class AcpAgent implements Agent {
     const wanted = this.launch.modes.find((m) => values.includes(m));
     if (option && wanted) await this.request('session/set_config_option', { sessionId: this.session, configId: option.id, value: wanted });
     else if (this.launch.modes.length) throw new Error(`${this.name} 没有可用的工作模式`);
+  }
+
+  private async setModel(s: acp.NewSessionResponse): Promise<void> {
+    const option = s.configOptions?.find((o) => o.category === 'model'); if (!option || !('options' in option)) return;
+    this.models = option.options.flatMap((o) => ('options' in o ? o.options : [o])).map((o) => ({ id: o.value, name: o.name }));
+    const { model } = this.launch; if (!model || model === option.currentValue || !this.models.some((m) => m.id === model)) return;
+    await this.request('session/set_config_option', { sessionId: this.session, configId: option.id, value: model });
   }
 
   private request<M extends acp.AgentRequestMethod>(method: M, params: acp.AgentRequestParamsByMethod[M], ms = OPEN_TIMEOUT): Promise<acp.AgentRequestResponsesByMethod[M]> {
@@ -119,6 +140,7 @@ export class AcpAgent implements Agent {
   }
 
   private update(u: acp.SessionUpdate): void {
+    if (u.sessionUpdate === 'usage_update') { if (u.size > 0) this.onRoom?.(Math.min(100, Math.round((u.used / u.size) * 100))); return; }
     if (!this.on) return;
     if (u.sessionUpdate === 'agent_message_chunk' && u.content.type === 'text') { this.text += u.content.text; this.on.text(u.content.text); }
     else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
@@ -175,17 +197,17 @@ export class LocalAgents implements AgentProvider {
     return r.ok && !/not logged in/i.test(r.out) ? 'ready' : /not logged in/i.test(r.out) ? 'login' : 'broken';
   }
 
-  async open(name: AgentName, cwd: string, readOnly = false): Promise<Agent> {
+  async open(name: AgentName, cwd: string, { readOnly = false, model, personal }: OpenAgent = {}): Promise<Agent> {
     const H = homedir();
     if (name === 'Claude') {
       const n = this.node(join(pkgDir('@agentclientprotocol/claude-agent-acp'), 'dist', 'index.js')), bin = await which('claude');
       return AcpAgent.open(name, cwd, {
-        ...n, env: { ...n.env, ...(bin && { CLAUDE_CODE_EXECUTABLE: bin }) }, modes: readOnly ? ['default'] : ['auto', 'acceptEdits'], readOnly,
-        // 保留项目自己的说明文件，只屏蔽个人全局设置
-        meta: { claudeCode: { options: { ...(readOnly && { disallowedTools: ['Edit', 'Write', 'NotebookEdit'] }), settingSources: ['project', 'local'], settings: { claudeMdExcludes: [join(H, 'CLAUDE.md'), join(H, '.claude/CLAUDE.md')], permissions: { blockWritesOutsideWorkingDirectories: true } } } } },
+        ...n, env: { ...n.env, ...(bin && { CLAUDE_CODE_EXECUTABLE: bin }) }, modes: readOnly ? ['default'] : ['auto', 'acceptEdits'], readOnly, model,
+        // 保留项目自己的说明文件。个人全局设置默认不用，可以在设置里打开
+        meta: { claudeCode: { options: { ...(readOnly && { disallowedTools: ['Edit', 'Write', 'NotebookEdit'] }), settingSources: [...(personal ? ['user'] : []), 'project', 'local'], settings: { ...(!personal && { claudeMdExcludes: [join(H, 'CLAUDE.md'), join(H, '.claude/CLAUDE.md')] }), permissions: { blockWritesOutsideWorkingDirectories: true } } } } },
       });
     }
     const n = this.node(join(pkgDir('@agentclientprotocol/codex-acp'), 'dist', 'index.js'));
-    return AcpAgent.open(name, cwd, { ...n, env: { ...n.env, CODEX_PATH: this.codexBin() }, modes: readOnly ? ['read-only'] : ['workspace-write', 'agent'], readOnly });
+    return AcpAgent.open(name, cwd, { ...n, env: { ...n.env, CODEX_PATH: this.codexBin() }, modes: readOnly ? ['read-only'] : ['workspace-write', 'agent'], readOnly, model });
   }
 }

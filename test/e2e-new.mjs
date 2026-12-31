@@ -25,8 +25,8 @@ try {
   await say('做一个约课网页：忘存的报名'); await page.getByText('方案：约课网页').waitFor(); await page.getByText('名单只存在这台电脑的浏览器里').waitFor(); await shot('plan');
   await page.getByRole('button', { name: '按这个开始' }).click(); await page.getByText('先看看样子对不对').waitFor(); assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
   await page.getByRole('button', { name: '打开预览，看新的样子' }).click(); await shows('原型：约课'); await shot('proto');
-  // 对话变窄时只省略路径前面的部分，文件夹名和分支名要完整
-  assert.deepEqual(await page.locator('.where').evaluate((e) => [...e.querySelectorAll('.wf .cut:last-of-type, .wb .cut')].map((x) => [x.textContent, x.scrollWidth <= x.clientWidth])), [['约课小站', true], ['main', true]]);
+  // 对话变窄时，项目名称和分支名要完整
+  assert.deepEqual(await page.locator('.where').evaluate((e) => [...e.querySelectorAll('.wf .cut, .wb .cut')].map((x) => [x.textContent, x.scrollWidth <= x.clientWidth])), [['约课小站', true], ['main', true]]);
   // 预览打开后对话变窄，进度行里的文字和箭头不能叠在一起
   assert.ok(await page.locator('.fh').evaluate((e) => { const r = [...e.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return e.scrollWidth <= e.clientWidth && r.every((x, i) => !i || x.left >= r[i - 1].right - 1) && [...e.children].every((x) => x.tagName !== 'SMALL' || x.scrollWidth <= x.clientWidth); }), '进度行挤在一起了');
   await say('标题再大一点'); await shows('标题再大一点'); await page.getByRole('button', { name: '就照这个做', disabled: false }).click();
@@ -49,8 +49,8 @@ try {
   // 重新打开时直接回到上次的项目
   await app.close(); app = await launch(); page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => failures.push(e.message));
   await page.getByText('在“约课小站”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 2); await shot('again');
-  await page.locator('.pj', { hasText: '约课小站' }).locator('.lat').hover(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('“约课小站”已从列表移除').waitFor(); await page.getByText('在“第二个”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 1); assert.ok(existsSync(join(path, 'index.html')));
-  await page.locator('.pj .lat').hover(); await page.getByRole('button', { name: '从列表移除：第二个' }).click(); await page.getByText('还没有项目').waitFor(); await page.getByLabel('给项目起个名字').waitFor(); await shot('removed');
+  await page.locator('.pj', { hasText: '约课小站' }).locator('div.lat').hover(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('“约课小站”已从列表移除').waitFor(); await page.getByText('在“第二个”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 1); assert.ok(existsSync(join(path, 'index.html')));
+  await page.locator('.pj div.lat').hover(); await page.getByRole('button', { name: '从列表移除：第二个' }).click(); await page.getByText('还没有项目').waitFor(); await page.getByLabel('给项目起个名字').waitFor(); await shot('removed');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path); await page.getByRole('button', { name: '打开文件夹' }).click(); await page.locator('.pj ul .row').first().waitFor(); assert.equal(await page.locator('.pj ul .row em').count(), 1, '记录应该还在');
   assert.deepEqual(failures, []); console.log('新建项目测试通过');
 } catch (e) { console.error(failures.join('\n')); if (shots) await page?.screenshot({ path: join(shots, 'new-error.png') }).catch(() => {}); throw e; } finally { await app.close(); }

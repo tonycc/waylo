@@ -23,7 +23,7 @@ export async function needsOf(dir: string, recipe: Recipe): Promise<Needs> {
   else {
     // -z 的每一项是“两个状态字符、空格、路径”。没进过版本的 .env 不会存，也就不用提
     const list = names((await tryGit(dir, 'status', '--porcelain', '-z', '--no-renames')).out);
-    needs.unsaved = list.filter((l) => !l.startsWith('??') || !/(^|\/)\.env(\.(?!example$)[^/]*)?$|(^|\/)\.DS_Store$/.test(l.slice(3))).map((l) => l.slice(3));
+    needs.unsaved = list.filter((l) => !l.slice(3).startsWith('.waylo/')).filter((l) => !l.startsWith('??') || !/(^|\/)\.env(\.(?!example$)[^/]*)?$|(^|\/)\.DS_Store$/.test(l.slice(3))).map((l) => l.slice(3));
   }
   return needs;
 }
@@ -195,8 +195,15 @@ export class Workspace {
 export class Conflict extends Error {}
 export class Unsaved extends Error {}
 
+const OWN = '.waylo/flows';
+/** 流程设置由 Waylo 写在项目里。它自己存成一个版本，不和别的改动混在一起，也不用问用户 */
+async function settle(project: string): Promise<void> {
+  if (!(await git(project, 'status', '--porcelain', '--', OWN))) return;
+  await git(project, 'add', '-A', '--', OWN);
+  await git(project, 'commit', '-q', '-m', '调整 Waylo 的工作方式', '--', OWN);
+}
 async function clean(project: string): Promise<string> {
-  exclude(join(project, '.git'), EXCLUDE);
+  exclude(join(project, '.git'), EXCLUDE); await settle(project);
   if (await git(project, 'status', '--porcelain')) throw new Unsaved('项目里有还没有存档的改动');
   if (!(await tryGit(project, 'symbolic-ref', '-q', 'HEAD')).ok) throw new GitError('项目现在没有停在任何分支上');
   return git(project, 'rev-parse', 'HEAD');
@@ -216,12 +223,17 @@ async function advance(project: string, head: string, tree: string, title: strin
 /** 某次改动之后又有哪些改动，新的在前 */
 export async function since(project: string, commit: string): Promise<string[]> {
   if (!(await tryGit(project, 'merge-base', '--is-ancestor', commit, 'HEAD')).ok) throw new GitError('项目现在的代码里没有这次改动，不能从这里回退。');
-  return (await git(project, 'log', '--format=%s', `${commit}..HEAD`)).split('\n').filter(Boolean);
+  return (await git(project, 'log', '--format=%s', `${commit}..HEAD`, '--', '.', `:(exclude)${OWN}`)).split('\n').filter(Boolean);
 }
 /** 回到某次改动之前的样子，存成一个新版本，不改写历史 */
 export async function goBack(project: string, commit: string, title: string): Promise<string> {
-  const head = await clean(project);
-  return advance(project, head, await git(project, 'rev-parse', commit + '^^{tree}'), title);
+  const head = await clean(project), at = join(project, OWN);
+  // 流程设置不跟着回退
+  const own = existsSync(at) ? readdirSync(at, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => [f.name, readFileSync(join(at, f.name))] as const) : [];
+  const now = await advance(project, head, await git(project, 'rev-parse', commit + '^^{tree}'), title);
+  rmSync(at, { recursive: true, force: true });
+  if (own.length) { mkdirSync(at, { recursive: true }); for (const [name, data] of own) writeFileSync(join(at, name), data); }
+  return now;
 }
 
 export async function diffOf(dir: string, from: string, to: string): Promise<DiffFile[]> {

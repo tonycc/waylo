@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DiffFile, Picked, PreviewState, ProjectView, Side, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
 import { KINDS } from './Projects.tsx';
-import { attempt, call, closePanel, openPanel, seen, set, useStore } from './state.ts';
+import { attempt, call, closePanel, fileMenu, openPanel, seen, set, useStore } from './state.ts';
 
 export function Preview({ view, task, width }: { view: ProjectView; task?: Task; width: number }) {
   const s = useStore(), [phone, setPhone] = useState(false), [again, setAgain] = useState(0);
@@ -78,6 +78,6 @@ function Tech({ task, close }: { task?: Task; close: () => void }) {
   useEffect(() => { let on = true; setFiles(undefined); if (task) void attempt(() => call('diff', task.id)).then((f) => { if (on) setFiles(f ?? []); }); else setFiles([]); return () => { on = false; }; }, [task?.id, task?.stage, task?.status]);
   return (
     <aside className="pane low" aria-label="技术详情"><div className="bar"><h1>改动的代码</h1><span className="grow" /><button type="button" className="ib" aria-label="关闭" onClick={close}><Icon name="x" /></button></div>
-      <div className="in">{files?.length === 0 && <p className="mu">这里还没有代码改动。</p>}{files?.map((f) => <div className="diff" key={f.file}><h3>{f.file}</h3>{f.lines.map((l, i) => <p key={i} className={l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'at' : ''}>{l || ' '}</p>)}</div>)}</div></aside>
+      <div className="in">{files?.length === 0 && <p className="mu">这里还没有代码改动。</p>}{files?.map((f) => <div className="diff" key={f.file}><h3><button type="button" className="lk" title="打开、显示位置或复制路径" onClick={(e) => fileMenu(e, f.file)}>{f.file}</button></h3>{f.lines.map((l, i) => <p key={i} className={l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'at' : ''}>{l || ' '}</p>)}</div>)}</div></aside>
   );
 }
