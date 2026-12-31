@@ -59,6 +59,7 @@ test('检查发现问题会退回修好', async () => {
   const id = await begin('留错'); await asked(id, '请你试一试');
   const acts = (await engine.messages(id)).flatMap((m) => (m.kind === 'act' ? [m.title] : []));
   expect(acts).toEqual(['做好了', '自动检查通过', '发现 1 个问题', '修好了', '自动检查通过', '检查通过']);
+  expect((await find(id, '请你试一试'))!.text).toContain('同时开两个页面'); // 少见的情况只告诉用户，不退回
 });
 test('退回两次还没修好，请用户决定；意见不一致也请用户决定', async () => {
   let id = await begin('修不好'); expect((await asked(id, '检查还是没有通过')).text).toContain('点候补按钮没有反应');

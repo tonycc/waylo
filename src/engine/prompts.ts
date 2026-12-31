@@ -12,6 +12,8 @@ export interface Answer {
   how?: string; disagree?: string;
   /** 检查结论 */
   pass?: boolean; issues?: string[];
+  /** 少见的情况：告诉用户，但不退回修改 */
+  rare?: string[];
 }
 
 const RULES = `请先判断这句话属于哪一种，再按对应的方式做：
@@ -108,7 +110,7 @@ export function buildPrompt(o: Doing & { first: boolean; issues: string[]; notes
 要问用户时，正文写问题，JSON 写 {"kind":"unclear"}`;
 }
 
-export function reviewPrompt(o: Doing & { diff: string; changed: string[] }): string {
+export function reviewPrompt(o: Doing & { diff: string; changed: string[]; /** 上次检查提出的问题 */ asked?: string[] }): string {
   return `${conventions(o.dir, o.agent)}${history(o.before)}${planText(o.plan, o.at)}
 ${describe(o.files, true)}当前任务已经做完，请你检查。你只提问题，不要修改任何文件。
 ${o.extra ? `用户对检查的特别要求：${o.extra}\n` : ''}
@@ -118,17 +120,23 @@ ${list(o.changed)}
 改动内容${o.diff.length > 60_000 ? '（太长，只列出前面一部分，其余请看文件）' : ''}：
 ${o.diff.slice(0, 60_000)}
 
-请看相关的代码，逐条对照：
+${o.asked?.length ? `上次检查提出了这些问题，开发的 AI 已经改过：
+${list(o.asked)}
+这次只核对两件事：这些问题有没有修好，这次修改有没有弄坏别的。不要再从头找新问题。
+
+` : ''}请看相关的代码，逐条对照：
 - 当前任务要做到的，每一条是不是真的能用，包括空内容、重复操作、填错内容这些常见情况。
 - 有没有弄坏原来的功能，有没有漏洞会让数据丢失或泄露。
 - 有没有做了方案和用户补充里都没有的功能。有就列为问题，要求去掉。
-只列会影响使用的真问题，说清楚在什么情况下会怎样。不要提写法、命名、风格上的建议，也不要提以后的任务。拿不准的不要列。
-- issues 会给没有开发经验的用户看：只说在界面上怎么操作、会怎样，不写文件名、函数名和技术词。
+issues 只列必须修的：没有做到方案里写的，或者正常使用就会遇到的问题，说清楚在什么情况下会怎样。
+少见的情况（例如浏览器禁止保存数据、同时开两个页面操作）写进 rare，最多 2 条，不算没通过；没有就留空。可能泄露数据、弄丢已有数据的，不管多少见都写进 issues。
+不要提写法、命名、风格上的建议，也不要提以后的任务。拿不准的不要列。
+- issues 和 rare 会给没有开发经验的用户看：只说在界面上怎么操作、会怎样，不写文件名、函数名和技术词。
 
 回复的最后单独一行，只写 JSON。没有问题：
-{"kind":"review","pass":true,"issues":[]}
+{"kind":"review","pass":true,"issues":[],"rare":[]}
 有问题：
-{"kind":"review","pass":false,"issues":["用大白话写：在哪里、怎么操作、会出现什么问题"]}`;
+{"kind":"review","pass":false,"issues":["用大白话写：在哪里、怎么操作、会出现什么问题"],"rare":[]}`;
 }
 
 export function flowChatPrompt(o: First & { plan: Plan; at: number; step: string }): string {
@@ -169,6 +177,6 @@ export function parse(text: string): Answer {
   return {
     kind, title: line(j.title)?.slice(0, 24), did: strings(j.did, 6), text: plain(text.slice(0, hit.from) + text.slice(hit.to)),
     plan: kind === 'plan' ? readPlan(j.plan) : undefined, how: line(j.how), disagree: line(j.disagree),
-    ...(typeof j.pass === 'boolean' && { pass: j.pass, issues: strings(j.issues, 8) }),
+    ...(typeof j.pass === 'boolean' && { pass: j.pass, issues: strings(j.issues, 8), rare: strings(j.rare, 2) }),
   };
 }

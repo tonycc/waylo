@@ -142,8 +142,9 @@ export class AcpAgent implements Agent {
 }
 
 function explain(name: string, e: unknown): Error {
+  console.error(`[${name}]`, e); // 原文留在终端里，界面只说大白话
   const code = (e as { code?: number })?.code, text = e instanceof Error ? e.message : String(e);
-  return code === -32000 || /auth.?required|not logged in|please run \/login|unauthorized|401/i.test(text) ? new NeedLogin(`${name} 还没有登录`) : new Error(text);
+  return code === -32000 || /auth.?required|not logged in|please run \/login|unauthorized|401/i.test(text) ? new NeedLogin(`${name} 还没有登录`) : new Error(/connection closed|意外退出/i.test(text) ? `${name} 意外退出了` : text);
 }
 
 /** 使用用户电脑上的 Claude Code，以及 Codex 适配器自带的 Codex */

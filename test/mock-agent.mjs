@@ -17,7 +17,7 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   // ---- 开发流程 ----
   if (all.includes('你只提问题，不要修改任何文件')) {
     const bug = readFileSync(`${cwd}/index.html`, 'utf8').includes('data-bug'); writeFileSync(`${cwd}/review.txt`, '检查时擅自写的');
-    say('看过了。', { kind: 'review', pass: !bug, issues: bug ? ['点候补按钮没有反应'] : [] }); return done();
+    say('看过了。', { kind: 'review', pass: !bug, issues: bug ? ['点候补按钮没有反应'] : [], rare: all.includes('这次只核对两件事') ? [] : ['同时开两个页面时可能不同步'] }); return done();
   }
   if (all.includes('请开发当前任务：')) {
     const item = all.match(/当前任务：(.*)/)[1], note = all.match(/用户又补充了：\n- (.*)/)?.[1], fix = all.includes('检查后发现这些问题'), add = (html) => edit('index.html', (s) => item.includes('碰到') ? s.replace('</main>', html + '</main>') : s.replace('<body>', '<body>\n' + html));

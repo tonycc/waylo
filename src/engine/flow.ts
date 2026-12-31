@@ -54,6 +54,8 @@ export interface Flow {
   /** 要修的问题；用户的补充；等着做的无关小改；用户想改的方案 */
   issues: string[]; notes: string[]; small: SendInput[]; replan?: string;
   did: string[]; how?: string;
+  /** 上次检查提出的问题，复查时只核对这些；检查时留意到的少见情况，试用时告诉用户 */
+  asked?: string[]; rare?: string[];
   /** 副本里的进度 */
   base?: string; saved?: string;
   ask?: { id: string; kind: AskKind };
@@ -140,7 +142,7 @@ export class Flows {
         // 一步结束后，先处理这期间用户说的话
         if (f.replan) { free(); this.askReplan(f); return; }
         if (f.small.length) { free(); await this.doSmall(f); return; }
-        if (f.notes.length && f.step !== 'build') this.edit(taskId, (x) => { x.step = 'build'; x.tries = 0; });
+        if (f.notes.length && f.step !== 'build') this.edit(taskId, (x) => { x.step = 'build'; x.tries = 0; x.asked = undefined; });
         const now = this.of(taskId)!;
         this.mark(now, 'running');
         const d = await this.ready(run, keep); keep = false;
@@ -224,12 +226,13 @@ export class Flows {
       agent = run.chat = await e.provider.open(name, d.ws.dir, true); signal.throwIfAborted();
       const files = e.files(id), images = pictures(files); place(files, d.ws.dir);
       const ask = async (text: string) => { const r = await agent!.prompt(text, { text: () => {}, tool: () => {} }, images.splice(0)); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
-      const text = reviewPrompt({ files, dir: d.ws.dir, agent: name, plan: f.plan, at: f.at, diff: await d.ws.patch(), changed: await d.ws.changed(), extra: f.def.check.note, before: e.store.messages(id) });
+      const text = reviewPrompt({ files, asked: f.asked, dir: d.ws.dir, agent: name, plan: f.plan, at: f.at, diff: await d.ws.patch(), changed: await d.ws.changed(), extra: f.def.check.note, before: e.store.messages(id) });
       let a = await ask(text);
       if (a.pass === undefined) a = await ask('请给出检查结论。最后一行照旧只写 JSON，要有 pass 和 issues。');
       await d.ws.enforce(false);
       if (a.pass === undefined) throw new Error(`${name} 没有给出检查结论`);
       const issues = a.pass ? [] : a.issues?.length ? a.issues : [a.text || '没有说明原因'];
+      this.edit(id, (y) => { y.asked = issues.length ? issues : undefined; y.rare = [...new Set([...(f.asked ? y.rare ?? [] : []), ...(a.rare ?? [])])].slice(0, 3); });
       end(issues.length ? `发现 ${issues.length} 个问题` : '检查通过', issues.length ? issues.map((x) => ({ text: x, state: 'bad' })) : [{ text: '对照方案看过，没有发现问题', state: 'ok' }]);
       return issues;
     } catch (x) { end(signal.aborted ? '停下了' : '没有做完', []); throw x; } finally { run.chat = undefined; await agent?.close(); }
@@ -240,7 +243,7 @@ export class Flows {
     // 等用户试用可能要很久，过一会儿就关掉 AI，省下内存
     clearTimeout(d.idle); d.idle = setTimeout(() => { const a = d.agent; d.agent = undefined; void a?.close(); }, 5 * 60_000); d.idle.unref();
     const left = f.issues.length ? `\n\n还没解决的问题：\n${f.issues.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : '';
-    this.ask(id, 'try', { title: `“${item.title}”做好了，请你试一试`, text: `${f.how || item.try || '打开应用，看看和你想的是不是一样。'}${left}${risk ? `\n\n请留意：${risk}。` : ''}\n\n哪里不满意，直接在下面说。`, side: web ? 'new' : undefined, choices: [{ id: 'use', name: '可以，用上', sub: f.at + 1 < f.plan.items.length ? `存成一个版本，接着做“${f.plan.items[f.at + 1]!.title}”` : '存成一个版本，随时能撤销' }] });
+    this.ask(id, 'try', { title: `“${item.title}”做好了，请你试一试`, text: `${f.how || item.try || '打开应用，看看和你想的是不是一样。'}${left}${f.rare?.length ? `\n\n检查时还留意到少见的情况，不影响正常使用，要处理就说一声：\n${f.rare.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : ''}${risk ? `\n\n请留意：${risk}。` : ''}\n\n哪里不满意，直接在下面说。`, side: web ? 'new' : undefined, choices: [{ id: 'use', name: '可以，用上', sub: f.at + 1 < f.plan.items.length ? `存成一个版本，接着做“${f.plan.items[f.at + 1]!.title}”` : '存成一个版本，随时能撤销' }] });
     return false;
   }
 
@@ -262,7 +265,7 @@ export class Flows {
       await e.hide(`${p.id}:now`);
     }
     await e.dropDesk(id); run.before = undefined; run.after = undefined;
-    const next = this.edit(id, (x) => { x.at++; x.step = 'build'; x.tries = 0; x.issues = []; x.did = []; x.how = undefined; x.base = x.saved = undefined; if (x.at >= x.plan.items.length) x.status = 'done'; });
+    const next = this.edit(id, (x) => { x.at++; x.step = 'build'; x.tries = 0; x.issues = []; x.did = []; x.how = undefined; x.asked = x.rare = undefined; x.base = x.saved = undefined; if (x.at >= x.plan.items.length) x.status = 'done'; });
     await e.pushView(p.id);
     if (next.status !== 'done') return true;
     const t = e.task(id), later = next.small.splice(0); this.save(next);
@@ -309,7 +312,7 @@ export class Flows {
       if (kind === 'stuck') { if (choice === 'try') x.step = 'try'; else { x.step = 'build'; x.tries = 0; } }
       if (kind === 'disagree') { if (choice === 'keep') { x.issues = []; x.step = 'try'; } else { x.step = 'build'; x.notes.push('用户决定按检查的意见改，请照着改。'); } }
       if (kind === 'replan') x.replan = undefined;
-      if (kind === 'conflict') { x.step = 'build'; x.base = x.saved = undefined; x.did = []; x.issues = []; }
+      if (kind === 'conflict') { x.step = 'build'; x.base = x.saved = undefined; x.did = []; x.issues = []; x.asked = x.rare = undefined; }
       if (choice.startsWith('agent:')) x.who[x.step === 'check' ? 'check' : 'build'] = choice.slice(6) as AgentName;
     });
     if (kind === 'conflict') await e.dropDesk(taskId);
@@ -359,7 +362,7 @@ export class Flows {
     this.closeAsk(id);
     const paused = f.status === 'paused';
     if (paused && kind === 'small') { await this.doSmall(this.of(id)!); return; }
-    this.edit(id, (x) => { x.status = 'active'; if (kind === 'adjust') { x.step = 'build'; x.tries = 0; } });
+    this.edit(id, (x) => { x.status = 'active'; if (kind === 'adjust') { x.step = 'build'; x.tries = 0; x.asked = undefined; } });
     void this.drive(id);
   }
   /** 和流程无关的小改：单独的副本，单独的版本 */
