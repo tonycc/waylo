@@ -319,3 +319,13 @@ height:100vh;min-height:460px;display:flex;flex-direction:column;background:var(
 .wl .acts .lk{padding:0 4px}
 .wl .tip .lk{padding:0 2px;font-size:inherit}
 .wl .lk.go:hover{text-decoration:underline}
+.wl .plan h3{margin:0;padding-top:12px!important;font-size:12.5px;font-weight:500;color:var(--mu)}
+.wl .plan ol{list-style:none;margin:0;padding-top:4px}
+.wl .plan .facts{padding-top:4px!important}
+.wl .plan ol li{display:flex;align-items:flex-start;gap:10px;padding:7px 0}
+.wl .plan ol li>i{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11.5px;background:var(--side);box-shadow:0 0 0 1px var(--hair2)}
+.wl .plan ol strong{font-weight:500;display:block}
+.wl .plan ol small{display:block;color:var(--mu);font-size:12.5px;overflow-wrap:anywhere}
+.wl .plan .mv{display:flex;flex:none}
+.wl .plan .mv .ib:disabled{opacity:.3}
+.wl .flow .fa{display:flex;gap:16px;padding:8px 13px;border-bottom:1px solid var(--hair)}

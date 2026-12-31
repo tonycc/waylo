@@ -1,4 +1,4 @@
-// 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完一次界面小改。需要先构建（npm run e2e 会自动构建）
+// 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完界面小改和一个新功能。需要先构建（npm run e2e 会自动构建）
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -46,8 +46,16 @@ try {
   await page.getByRole('button', { name: '打开预览，看改之后的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
   await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('应用还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
   await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); assert.equal(await page.locator('.item').count(), 2); await shot('question');
+  // 新功能：确认方案后走一次流程，开发时可以继续说话
+  await page.getByRole('button', { name: '关闭预览' }).click(); await page.getByRole('button', { name: '新任务' }).click(); await say('做功能：留错的候补按钮、慢慢做的人数、不要的'); await page.getByText('方案：候补').waitFor(); assert.equal(await page.locator('.flow').count(), 0, '确认前不应该显示流程'); await shot('plan');
+  await page.getByRole('button', { name: '这次不做“不要的”' }).click(); await page.getByRole('button', { name: '按这个开始' }).click(); await page.locator('.flow').waitFor();
+  await page.getByText('“留错的候补按钮”做好了，请你试一试').waitFor(); await page.getByText('发现 1 个问题').waitFor(); assert.doesNotMatch(html(), /候补按钮/); await page.locator('.fh').click(); await shot('try');
+  await page.getByRole('button', { name: '可以，用上' }).click(); await page.getByText('Claude 正在开发：慢慢做的人数').waitFor(); assert.match(html(), /候补按钮/); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); await shot('flow-talk');
+  await page.getByText('“慢慢做的人数”做好了，请你试一试').waitFor(); await page.getByRole('button', { name: '暂停', exact: true }).click(); await page.getByText('已暂停：').waitFor(); await shot('paused'); await page.locator('.flow').getByRole('button', { name: '接着走' }).click();
+  await page.getByRole('button', { name: '可以，用上', disabled: false }).click(); await page.getByText('全部做完了').waitFor(); await page.locator('.flow').waitFor({ state: 'detached' }); await shot('flow-done');
+  await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor();
   // 有没存档的改动：直接进入对话，说了要改什么以后再问
-  writeFileSync(join(path, 'notes.md'), 'x'); await page.getByRole('button', { name: '关闭预览' }).click();
+  writeFileSync(join(path, 'notes.md'), 'x');
   await page.getByRole('button', { name: '新任务' }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');
   await page.getByRole('button', { name: '存好并继续' }).click(); await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /青石巷约课/);
   assert.deepEqual(failures, []); console.log('端到端测试通过');

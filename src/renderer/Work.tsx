@@ -20,7 +20,7 @@ export function Work({ view }: { view: ProjectView }) {
         </div>
         {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>这次想做什么？</h2></div></div>}
         <Composer view={view} task={task} />
-        {!task && <div className="col sugs"><p className="tip">现在可以做界面小改，例如“把报名按钮改成绿色，再大一点”。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</p></div>}
+        {!task && <div className="col sugs"><p className="tip">直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</p></div>}
       </section>
       {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
@@ -45,7 +45,7 @@ function Side({ view, hide }: { view: ProjectView; hide: () => void }) {
       {view.tasks.length ? <ul>{view.tasks.map((t) => (
         <li key={t.id}><button type="button" className="row" aria-current={t.id === s.taskId} onClick={() => void openTask(t.id)}>
           {t.status === 'running' ? <span className="st0"><span className="spin" /></span> : t.status === 'waiting' ? <span className="st0 ask" /> : <Icon name={t.status === 'stopped' ? 'ring' : 'okc'} />}
-          <span className="cut">{t.title}</span><em className={t.status === 'waiting' ? 'ask' : ''}>{t.status === 'running' ? '进行中' : t.status === 'waiting' ? '等你回复' : t.status === 'stopped' ? '已停下' : when(t.updatedAt)}</em>
+          <span className="cut">{t.title}</span><em className={t.status === 'waiting' ? 'ask' : ''}>{t.status === 'running' ? '进行中' : t.status === 'waiting' ? '等你回复' : t.status === 'stopped' ? (t.flow ? '已暂停' : '已停下') : when(t.updatedAt)}</em>
         </button></li>))}</ul> : <p className="none">还没有任务</p>}
       <h2>以后再说</h2>
       {view.later.length ? <ul>{view.later.map((l) => (
@@ -64,22 +64,22 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
   useEffect(() => { const f = (e: Event) => { setText((e as CustomEvent<string>).detail); box.current?.focus(); }; window.addEventListener('fill', f); return () => window.removeEventListener('fill', f); }, []);
   useEffect(() => { box.current?.focus(); }, [task?.id]);
   useEffect(() => { if (!menu) return; const f = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.tools')) setMenu(false); }; window.addEventListener('pointerdown', f); return () => window.removeEventListener('pointerdown', f); }, [menu]);
-  const running = task?.status === 'running', web = view.project.kind === 'web', mode = MODES.find((m) => m[0] === s.agent)!;
+  const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web', mode = MODES.find((m) => m[0] === s.agent)!;
   const usable = s.agents.filter((a) => a.status === 'ready' || a.status === 'checking').map((a) => a.name), shown = s.agent ? [s.agent] : usable;
   const go = async () => { if (!text.trim() || busy || running) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
   return (
     <div className="col cw">
-      {task && task.stage >= 0 && task.status !== 'done' && <Flow task={task} open={steps} toggle={() => setSteps(!steps)} />}
+      {task?.flow && <Flow task={task} open={steps} toggle={() => setSteps(!steps)} />}
       <div className="comp">
         {s.picked && <div><button type="button" className="chip" aria-label="取消选中" onClick={() => set({ picked: undefined })}><Icon name="pick" />{s.picked.label}<Icon name="x" /></button></div>}
-        <textarea ref={box} value={text} disabled={running} aria-label="想做什么、改什么" placeholder={running ? '正在做，想停下就点右边的方块' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
+        <textarea ref={box} value={text} disabled={running} aria-label="想做什么、改什么" placeholder={running ? '正在做，想停下就点右边的方块' : flow ? '有问题或想法随时说，不会打断进度' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }} />
         <div className="tools">
           <button type="button" className="tb" aria-expanded={menu} onClick={() => setMenu(!menu)}><span className="duo">{shown.map((a) => <Mark key={a} name={a} />)}</span>{mode[1]}<Icon name="down" /></button>
           {web && <button type="button" className="tb" aria-pressed={s.picking} onClick={() => { if (!s.panel) openPanel(); set({ picking: !s.picking }); }}><Icon name="pick" />指给它看</button>}
           {menu && <div className="menu">{MODES.map(([id, name, sub]) => <button type="button" key={name} aria-pressed={id === s.agent} disabled={!!id && !usable.includes(id)} onClick={() => { set({ agent: id }); setMenu(false); }}><span>{name}<small>{id && !usable.includes(id) ? '这台电脑上现在用不了' : sub}</small></span>{id === s.agent && <Icon name="check" />}</button>)}</div>}
-          {running ? <button type="button" className="send" aria-label="先停下" title="先停下" onClick={() => void attempt(() => call('stop', task.id))}><Icon name="stop" /></button>
-            : <>{task?.status === 'stopped' && !text && <button type="button" className="btn go end" onClick={() => void attempt(() => call('resume', task.id))}>重新做</button>}
+          {task && !text && (running || (flow?.state === 'active' && task.status === 'running')) ? <button type="button" className="send" aria-label={flow ? '暂停' : '先停下'} title={flow ? '暂停' : '先停下'} onClick={() => void attempt(() => call('stop', task.id))}><Icon name="stop" /></button>
+            : <>{task?.status === 'stopped' && !text && <button type="button" className="btn go end" onClick={() => void attempt(() => call('resume', task.id))}>{flow ? '接着走' : '重新做'}</button>}
               {(task?.status !== 'stopped' || text) && <button type="button" className={`send${text.trim() ? '' : ' idle'}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}</>}
         </div>
       </div>
@@ -87,15 +87,17 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
   );
 }
 
-/** 流程进度：平时一行，点开看全部步骤，任务完成后消失 */
+/** 流程进度：平时一行，点开看全部步骤，也可以暂停或放弃。全部做完后消失 */
 function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () => void }) {
-  const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '', now = task.stages[task.stage];
-  const text = task.status === 'waiting' ? '等你决定' : task.status === 'stopped' ? '已经停下，应用没有受影响' : now?.id === 'do' ? `${now.who} 正在改` : now?.id === 'auto' ? '正在自动检查' : '正在保存新版本';
+  const f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
+  const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '';
+  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : '等你决定') : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
   const cls = (i: number) => (i < task.stage ? 'done' : i === task.stage ? 'now' : 'next');
   return (
     <div className={`flow ${state}`}>
-      {open && <ol>{task.stages.map((p, i) => <li key={p.id} className={cls(i)}><i>{i < task.stage && <Icon name="check" />}</i><strong>{p.name}</strong><span>{p.who}</span></li>)}</ol>}
-      <button type="button" className="fh" aria-expanded={open} onClick={toggle}><i className="dot" /><strong className="cut">{text}</strong><span className="grow" /><span className="sg" aria-hidden="true">{task.stages.map((p, i) => <i key={p.id} className={cls(i)} />)}</span><small>第 {task.stage + 1} 步，共 {task.stages.length} 步</small><Icon name="up" /></button>
+      {open && <><ol>{task.stages.map((p, i) => <li key={p.id} className={cls(i)}><i>{i < task.stage && <Icon name="check" />}</i><strong>{p.name}</strong><span>{p.who}</span></li>)}</ol>
+        <div className="fa">{paused ? <button type="button" className="lk go" onClick={() => void attempt(() => call('resume', task.id))}>接着走</button> : <button type="button" className="lk go" onClick={() => void attempt(() => call('stop', task.id))}>暂停</button>}<button type="button" className="lk" onClick={() => void attempt(() => call('drop', task.id))}>放弃</button></div></>}
+      <button type="button" className="fh" aria-expanded={open} onClick={toggle}><i className="dot" /><strong className="cut">{text}{f.name && `：${f.name}`}</strong><span className="grow" /><span className="sg" aria-hidden="true">{task.stages.map((p, i) => <i key={p.id} className={cls(i)} />)}</span><small>第 {f.at + 1} 个任务，共 {f.count} 个</small><Icon name="up" /></button>
     </div>
   );
 }

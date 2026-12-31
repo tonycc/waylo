@@ -6,7 +6,7 @@ Waylo 是面向新手开发者的多 agent 协作平台，用来开发各类应�
 
 > *Waylo helps new developers build with AI agents, one clear step at a time.*
 
-**当前状态：正在开发第一版。** 目前可以从代码运行，在已有的网页项目里提问、做小改动和修小问题；还没有安装包。其他内容仍是计划。
+**当前状态：正在开发第一版。** 目前可以从代码运行，在已有的网页项目里提问、做小改动、修小问题，以及走完整的流程加新功能；还没有安装包。其他内容仍是计划。
 
 可以操作的产品原型在 [prototype/index.html](prototype/index.html)：下载后双击就能打开，不需要安装。里面的内容都是示例，没有接真实的 AI。
 
@@ -48,6 +48,17 @@ npm run e2e        # 启动真实窗口，用模拟的 agent 走一遍
 | `prototype` | 产品原型 |
 
 agent 只在任务的独立副本里工作，检查通过后才合并到你的项目。任务副本、聊天记录和进度保存在 Waylo 自己的数据文件夹里。
+
+“加新功能”的流程可以按项目调整。在项目里新建 `.waylo/flows/feature.json`，没写的部分用默认值；流程开始后再改，不影响正在做的：
+
+```json
+{
+  "build": { "who": "Claude", "note": "开发时的特别要求" },
+  "check": { "who": "Codex", "note": "检查时的特别要求", "max": 2, "review": true }
+}
+```
+
+`max` 是发现问题后自动退回修改的次数（1 到 3），`review` 设为 `false` 时只做自动检查。
 
 ## 说明
 

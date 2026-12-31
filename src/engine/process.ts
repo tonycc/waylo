@@ -7,7 +7,7 @@ import { endAll } from './proc.ts';
 
 /** 引擎进程的入口。界面卡住或关闭都不影响这里。 */
 const port = process.parentPort, post = (m: FromEngine) => port.postMessage(m);
-const METHODS = ['init', 'refreshAgents', 'openProject', 'messages', 'send', 'stop', 'resume', 'answer', 'toggle', 'restore', 'diff', 'openPreview', 'closePreview', 'removeLater'] as const;
+const METHODS = ['init', 'refreshAgents', 'openProject', 'messages', 'send', 'stop', 'resume', 'drop', 'answer', 'toggle', 'restore', 'diff', 'openPreview', 'closePreview', 'removeLater'] as const;
 const pages = new Map<number, { done(r: PageResult): void; fail(e: Error): void }>();
 let engine: Engine | undefined, nextPage = 0;
 
@@ -22,7 +22,7 @@ async function handle(m: ToEngine) {
     // 端到端测试用假 agent 代替真实的 agent；打包后的程序会忽略这个变量
     const fake = process.env.WAYLO_TEST_AGENT;
     const provider: AgentProvider = fake
-      ? { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd) => AcpAgent.open(n, cwd, { command: 'node', args: [fake], env: {}, modes: [] }) }
+      ? { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, readOnly) => AcpAgent.open(n, cwd, { command: 'node', args: [fake], env: {}, modes: [], readOnly }) }
       : new LocalAgents(m.bootFile);
     engine = new Engine(m.dataDir, provider, {
       emit: (event) => post({ type: 'event', event }),
