@@ -30,7 +30,7 @@ try {
   let walked = 0, used = 0;
   const go = async () => { for (let i = 0; i < 14 && await page.locator('.flow').count(); i++) {
     if (await card('先操作一遍').count()) { if (!walked++) { note('确认步骤之前没有操作', await page.getByText(/按步骤操作一遍|操作过一遍/).count() === 0); await shot('steps'); console.log(await card('先操作一遍').innerText()); } await press('开始操作'); }
-    else if (await card('请你试一试').count()) { if (!used++) { await shot('try'); console.log(await card('请你试一试').innerText()); await say('把主要按钮改成绿色'); used++; continue; } await press('可以，用上'); }
+    else if (await card('请你试一试').count()) { if (!used++) { await shot('try'); console.log(await card('请你试一试').innerText()); await say('把主要按钮改成橙色'); used++; continue; } await press('可以，用上'); }
     else { console.log((await page.locator('.item').allInnerTexts()).join('\n').slice(-1200)); break; }
   } };
   await go(); console.log('    ' + await titles()); await shot('done');

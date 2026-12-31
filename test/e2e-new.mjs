@@ -24,6 +24,8 @@ try {
   await say('做一个约课网页：忘存的报名'); await page.getByText('方案：约课网页').waitFor(); await page.getByText('名单只存在这台电脑的浏览器里').waitFor(); await shot('plan');
   await page.getByRole('button', { name: '按这个开始' }).click(); await page.getByText('先看看样子对不对').waitFor(); assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
   await page.getByRole('button', { name: '打开预览，看新的样子' }).click(); await shows('原型：约课'); await shot('proto');
+  // 预览打开后对话变窄，进度行里的文字和箭头不能叠在一起
+  assert.ok(await page.locator('.fh').evaluate((e) => { const r = [...e.children].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return e.scrollWidth <= e.clientWidth && r.every((x, i) => !i || x.left >= r[i - 1].right - 1) && [...e.children].every((x) => x.tagName !== 'SMALL' || x.scrollWidth <= x.clientWidth); }), '进度行挤在一起了');
   await say('标题再大一点'); await shows('标题再大一点'); await page.getByRole('button', { name: '就照这个做', disabled: false }).click();
 
   await page.getByText('试用前，我先操作一遍').waitFor(); await shot('steps'); assert.equal(await page.getByText('正在按步骤操作').count(), 0, '确认之前不能操作'); assert.equal(await page.getByText('留给你自己试').count(), 1);

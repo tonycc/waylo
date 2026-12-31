@@ -270,7 +270,8 @@ height:100vh;min-height:460px;display:flex;flex-direction:column;background:var(
 .wl .addr .wh{padding:0 6px;color:var(--mu);font-size:13px}
 .wl .ver.flat{grid-template-columns:minmax(0,1fr)}
 .wl .wel .gr{padding:8px 15px}
-@container (max-width:350px){.wl .fh small{display:none}}
+.wl .fh small,.wl .fh>.i{flex:none}
+@container (max-width:420px){.wl .fh small{display:none}}
 /* 桌面程序需要的部分 */
 .wl{background:var(--bg);min-height:0}
 .wl .drag{height:48px;flex:none}
