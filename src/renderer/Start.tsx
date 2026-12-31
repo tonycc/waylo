@@ -23,7 +23,7 @@ export function Start() {
         <span className="mark"><Mark name="Waylo" /></span>
         <h1>想把应用做成什么样，说出来就行</h1>
         <p>Waylo 安排电脑上的 AI 来改，自动检查过才会用上，不满意随时能撤销。</p>
-        <h2>你的应用</h2>
+        <h2>你的项目</h2>
         <div className="group">
           {s.projects.map((p) => (
             <button type="button" className="gr" key={p.id} disabled={!!s.opening} onClick={() => void openProject(p.path)}>
@@ -31,7 +31,7 @@ export function Start() {
               <span className="ty">{KINDS[p.kind]}</span>{s.opening === p.path ? <span className="spin" /> : <Icon name="right" />}
             </button>
           ))}
-          <button type="button" className="gr" disabled={!!s.opening} onClick={() => void pickFolder()}><span className="av n"><Icon name="folder" /></span><span><strong>选择{s.projects.length ? '其他' : ''}文件夹</strong><small>电脑上已有的应用项目</small></span>{s.opening && !s.projects.some((p) => p.path === s.opening) ? <span className="spin" /> : <Icon name="right" />}</button>
+          <button type="button" className="gr" disabled={!!s.opening} onClick={() => void pickFolder()}><span className="av n"><Icon name="folder" /></span><span><strong>选择{s.projects.length ? '其他' : ''}文件夹</strong><small>电脑上已有的项目</small></span>{s.opening && !s.projects.some((p) => p.path === s.opening) ? <span className="spin" /> : <Icon name="right" />}</button>
         </div>
         <h2>这台电脑上的 AI</h2>
         <div className="group">

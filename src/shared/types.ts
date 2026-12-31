@@ -18,8 +18,11 @@ export interface Project {
 }
 
 export type TaskStatus = 'running' | 'waiting' | 'stopped' | 'done';
-export interface Stage { id: StageId; name: string; who: string }
-export type StageId = 'do' | 'auto' | 'save';
+/** 开发流程里的一步 */
+export interface Stage { id: string; name: string; who: string }
+/** 方案：做什么、不做什么，分成几个能单独试用的任务 */
+export interface PlanItem { title: string; do: string[]; try: string }
+export interface Plan { title: string; do: string[]; not: string[]; items: PlanItem[] }
 
 export interface Task {
   id: string;
@@ -30,6 +33,10 @@ export interface Task {
   stage: number;
   stages: Stage[];
   agent: AgentName;
+  /** 正在走的开发流程；没有时不显示进度 */
+  flow?: { state: 'active' | 'paused'; at: number; count: number; name: string };
+  /** 正在回答流程中说的话 */
+  talking?: boolean;
   updatedAt: number;
 }
 
@@ -37,12 +44,17 @@ export interface Row { text: string; state: 'run' | 'ok' | 'bad' }
 export interface Picked { label: string; selector: string; html: string }
 export interface Choice { id: string; name: string; sub: string }
 
+/** 用户粘贴或拖进来的文件；存好之后的位置 */
+export interface Upload { name: string; data: Uint8Array }
+export interface Attached { name: string; path: string }
+
 export type MessageBody =
-  | { kind: 'me'; text: string; picked?: string }
+  | { kind: 'me'; text: string; picked?: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'act'; who: AgentName | 'Waylo'; title: string; live: boolean; rows: Row[]; files: string[]; bad?: string }
   | { kind: 'note'; text: string }
   | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 存好后要撤销或恢复的那条消息 */ flip?: string }
+  | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
   | { kind: 'done'; title: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
 
@@ -70,7 +82,9 @@ export type EngineEvent =
   | { type: 'task'; task: Task }
   | { type: 'message'; message: Message }
   | { type: 'preview'; projectId: string; preview: PreviewState }
-  | { type: 'reload'; projectId: string; side: Side };
+  | { type: 'reload'; projectId: string; side: Side }
+  /** 点了系统通知，打开对应的任务 */
+  | { type: 'open'; projectId: string; taskId: string };
 
 export interface SendInput {
   projectId: string;
@@ -78,6 +92,7 @@ export interface SendInput {
   text: string;
   picked?: Picked;
   agent?: AgentName;
+  files?: Upload[];
   /** 用户正在看的页面，例如 /about */
   page: string;
 }
@@ -91,6 +106,8 @@ export interface EngineApi {
   send(input: SendInput): { taskId: string };
   stop(taskId: string): void;
   resume(taskId: string): void;
+  /** 放弃正在走的流程，会先请用户确认 */
+  drop(taskId: string): void;
   answer(taskId: string, messageId: string, choice: string): void;
   toggle(taskId: string, messageId: string): void;
   restore(projectId: string, versionId: number): void;

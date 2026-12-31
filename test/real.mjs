@@ -6,20 +6,10 @@ import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
 import { sh } from './fixture.ts';
+import { files } from './sample.ts';
 
 const [agent = 'Claude', base = tmpdir()] = process.argv.slice(2);
 const root = realpathSync(mkdtempSync(join(base, `waylo-real-${agent}-`))), path = join(root, 'booking');
-const files = {
-  '.gitignore': 'node_modules\ndist\n', 'CLAUDE.md': '# 项目约定\n\n- 颜色一律写成十六进制。\n',
-  'package.json': JSON.stringify({ name: 'booking', private: true, type: 'module', scripts: { dev: 'vite', test: 'vitest run' }, dependencies: { react: '19.3.1', 'react-dom': '19.3.1' }, devDependencies: { '@vitejs/plugin-react': '^6.0.0', vite: '8.4.6', vitest: '5.1.2' } }, null, 2),
-  'vite.config.js': "import react from '@vitejs/plugin-react';\nexport default { plugins: [react()] };\n",
-  'index.html': '<!doctype html>\n<html lang="zh">\n<head><meta name="viewport" content="width=device-width"><title>约课</title></head>\n<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>\n</html>\n',
-  'src/main.jsx': "import { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './app.css';\ncreateRoot(document.getElementById('root')).render(<App />);\n",
-  'src/App.jsx': "import { courses } from './courses.js';\n\nexport default function App() {\n  return (\n    <main>\n      <h1>约课</h1>\n      <p>选好课，填个名字就能报名</p>\n      <ul>\n        {courses.map((c) => (\n          <li key={c.name}><span>{c.name}</span><button className=\"signup\">报名</button></li>\n        ))}\n      </ul>\n    </main>\n  );\n}\n",
-  'src/app.css': 'body {\n  margin: 0;\n  padding: 32px;\n  font: 16px sans-serif;\n}\n\nul {\n  padding: 0;\n}\n\nli {\n  display: flex;\n  justify-content: space-between;\n  padding: 16px 0;\n}\n\n.signup {\n  padding: 8px 18px;\n  border: 0;\n  border-radius: 8px;\n  background: #1f3c93;\n  color: #ffffff;\n}\n',
-  'src/courses.js': "export const courses = [{ name: '拉坯入门' }, { name: '手捏杯子' }, { name: '釉下彩盘' }];\n",
-  'src/courses.test.js': "import { expect, test } from 'vitest';\nimport { courses } from './courses.js';\ntest('有三门课', () => expect(courses).toHaveLength(3));\n",
-};
 for (const [f, s] of Object.entries(files)) { mkdirSync(join(path, f, '..'), { recursive: true }); writeFileSync(join(path, f), s); }
 
 const note = (name, ok, more = '') => { console.log(`${ok ? '通过' : '未通过'} | ${name} | ${more}`); if (!ok) process.exitCode = 1; };
@@ -52,9 +42,9 @@ try {
   await fresh(); used = await say('现在有几门课？'); note('提问', sh(path, 'rev-parse', 'HEAD') === head && /3|三/.test(await log()), used + '；' + (await log()).slice(-200));
   await fresh(); used = await say('标题有点小，不太显眼'); note('说得含糊的小改', await page.getByText('改好了，已经用上').count() === 1, used + '；' + (await log()).slice(-300));
   const head2 = sh(path, 'rev-parse', 'HEAD');
-  await fresh(); used = await say('课程报满后，让客人可以排候补'); note('新功能只记下来，不动代码', sh(path, 'rev-parse', 'HEAD') === head2 && await page.locator('.lat').count() === 1, used + '；' + (await log()).slice(-300));
+  await fresh(); used = await say('课程报满后，让客人可以排候补'); note('新功能先给方案或先问清楚，不动代码', sh(path, 'rev-parse', 'HEAD') === head2 && await page.locator('.flow').count() === 0, used + '；' + (await log()).slice(-300));
 
   await fresh(); await page.getByLabel('想做什么、改什么').fill('把标题改成“青石巷约课”'); await page.keyboard.press('Enter');
-  await page.locator('.log .spin').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，应用没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
+  await page.locator('.log .spin').first().waitFor(); await page.waitForTimeout(3000); t = Date.now(); await page.getByRole('button', { name: '先停下' }).click(); await page.getByText('已经停下，项目没有受影响').waitFor(); note('中途停下', sh(path, 'rev-parse', 'HEAD') === head2 && sh(path, 'status', '--porcelain') === '', secs(t));
   assert.equal(sh(path, 'branch', '--format=%(refname:short)'), 'main');
 } catch (e) { note('运行', false, e.message.slice(0, 500)); } finally { await app.close(); console.log('测试目录：' + root); }

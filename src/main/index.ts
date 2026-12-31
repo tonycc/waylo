@@ -1,6 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { CallResult, FromEngine, ToEngine } from '../shared/rpc.ts';
+import type { EngineEvent, Task } from '../shared/types.ts';
 import { checkPage } from './page-check.ts';
 
 const HERE = import.meta.dirname, mac = process.platform === 'darwin';
@@ -11,23 +12,43 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let win: BrowserWindow | undefined, engine: UtilityProcess, ready: Promise<void>, quitting = false, closed: (() => void) | undefined, nextCall = 0, crashes = 0;
 const calls = new Map<number, (r: CallResult) => void>();
 const send = (m: ToEngine) => engine.postMessage(m);
+const tell = (event: EngineEvent) => { if (win && !win.isDestroyed()) win.webContents.send('event', event); };
+
+/** 做过事、还没有提醒的任务 */
+const busy = new Set<string>(), waits = new Map<string, NodeJS.Timeout>(), notes = new Set<Notification>();
+/** 需要用户决定或做完时，如果 Waylo 不在最前面，就用系统通知提醒 */
+function remind(t: Task) {
+  clearTimeout(waits.get(t.id));
+  if (t.status === 'running') { busy.add(t.id); return; }
+  if (t.status === 'stopped') busy.delete(t.id);
+  if (!busy.has(t.id)) return;
+  // 流程在两步之间会短暂停一下，等状态稳定了再提醒
+  waits.set(t.id, setTimeout(() => {
+    busy.delete(t.id); if (!win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
+    const n = new Notification(t.status === 'waiting' ? { title: `“${t.title}”在等你`, body: '有一件事需要你看一下，再接着做。' } : { title: `“${t.title}”做完了`, body: '打开 Waylo 看看结果。' });
+    n.on('click', () => { notes.delete(n); if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); tell({ type: 'open', projectId: t.projectId, taskId: t.id }); });
+    // 系统不让发通知时（例如没有签名的开发版），改为让图标提醒
+    n.on('failed', (_e, error) => { notes.delete(n); console.error('[通知] 没有发出去：', error); if (mac) app.dock?.bounce('informational'); else win?.flashFrame(true); });
+    n.on('close', () => notes.delete(n)); notes.add(n); n.show();
+  }, 1500));
+}
 
 function startEngine() {
   engine = utilityProcess.fork(join(HERE, 'engine.js'), [], { serviceName: 'Waylo Engine', stdio: 'inherit' });
   ready = new Promise((done) => {
     engine.on('message', (m: FromEngine) => {
       if (m.type === 'ready') done();
-      else if (m.type === 'event') { if (win && !win.isDestroyed()) win.webContents.send('event', m.event); }
+      else if (m.type === 'event') { tell(m.event); if (m.event.type === 'task') remind(m.event.task); }
       else if (m.type === 'reply') { calls.get(m.id)?.(m.error === undefined ? { ok: true, value: m.result } : { ok: false, error: m.error }); calls.delete(m.id); }
       else if (m.type === 'page') checkPage(m.check).then((result) => send({ type: 'page', id: m.id, result }), (e: Error) => send({ type: 'page', id: m.id, error: e.message }));
       else closed?.();
     });
   });
   engine.once('exit', () => {
-    for (const done of calls.values()) done({ ok: false, error: '后台意外停止，已经重新启动。你的应用没有受影响。' });
+    for (const done of calls.values()) done({ ok: false, error: '后台意外停止，已经重新启动。你的项目没有受影响。' });
     calls.clear(); closed?.();
     if (quitting) return;
-    if (++crashes > 3) { dialog.showErrorBox('Waylo 的后台启动不了', '请重新打开 Waylo。如果还是这样，请到 GitHub 反馈。你的应用没有受影响。'); quitting = true; app.quit(); }
+    if (++crashes > 3) { dialog.showErrorBox('Waylo 的后台启动不了', '请重新打开 Waylo。如果还是这样，请到 GitHub 反馈。你的项目没有受影响。'); quitting = true; app.quit(); }
     else { setTimeout(() => { crashes = 0; }, 60_000).unref(); startEngine(); void ready.then(() => win?.webContents.reload()); }
   });
   send({ type: 'start', dataDir: join(app.getPath('userData'), 'data'), bootFile: join(HERE, 'agent-boot.js').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked') });
@@ -63,7 +84,7 @@ ipcMain.handle('call', async (e, method: string, args: unknown[]): Promise<CallR
   return new Promise((done) => { const id = ++nextCall; calls.set(id, done); send({ type: 'call', id, method, args }); });
 });
 ipcMain.handle('pick-folder', async () => {
-  const r = await dialog.showOpenDialog(win!, { title: '选择你的应用所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
+  const r = await dialog.showOpenDialog(win!, { title: '选择你的项目所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
   return r.filePaths[0];
 });
 
@@ -77,6 +98,8 @@ app.on('before-quit', (e) => {
   void Promise.race([done, new Promise((r) => setTimeout(r, 6000))]).then(() => { engine.kill(); app.quit(); });
 });
 app.on('session-created', (s) => s.setSpellCheckerEnabled(false));
+// Windows 需要它才会显示通知
+if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'io.github.tonycc.waylo' : process.execPath);
 void app.whenReady().then(() => {
   session.defaultSession.setSpellCheckerEnabled(false);
   Menu.setApplicationMenu(Menu.buildFromTemplate([...(mac ? [{ role: 'appMenu' as const }] : []), { role: 'editMenu', label: '编辑' }, { label: '显示', submenu: [{ role: 'zoomIn', label: '放大' }, { role: 'zoomOut', label: '缩小' }, { role: 'resetZoom', label: '实际大小' }, { type: 'separator' }, { role: 'togglefullscreen', label: '全屏' }, { role: 'toggleDevTools', label: '开发者工具' }] }, { role: 'windowMenu', label: '窗口' }]));

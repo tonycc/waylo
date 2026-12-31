@@ -52,12 +52,20 @@ test('检查发现问题后退回修改，修好才用上', async () => {
   const acts = r.msgs.filter((m) => m.kind === 'act'); expect(acts).toHaveLength(1); expect(acts[0]).toMatchObject({ title: '改好了', live: false }); expect(JSON.stringify(acts[0])).toContain('检查发现 2 个问题');
   expect(r.task.status).toBe('done'); expect(page()).not.toContain('throw');
 });
-test('提问不改代码，新功能记到以后再说，说不清时追问', async () => {
+test('截图和文件一起交给 AI，要用时放进副本，不留在项目里', async () => {
+  const v = await engine.openProject(path), files = [{ name: '图标.png', data: new Uint8Array([137, 80, 78, 71, 0]) }, { name: '../说明.txt', data: new TextEncoder().encode('周六上课') }];
+  const { taskId: id } = await engine.send({ projectId: v.project.id, text: '', page: '/', files }); await until(() => tasks.get(id)?.status === 'done');
+  const msgs = await engine.messages(id); expect(last(msgs, 'say').text).toBe('图片 1 张；看到了文字'); expect(msgs[0]).toMatchObject({ text: '看一下我附上的文件', files: [{ name: '图标.png' }, { name: '__说明.txt' }] });
+  // 之前给过的文件，后面动手时还能用
+  await say(v, '用刚才的图换图标', id); expect(readFileSync(join(path, 'logo.png'), 'utf8')).toBe('__说明.txt,图标.png'); expect(sh(path, 'ls-files')).not.toContain('.waylo'); expect(existsSync(join(path, '.waylo'))).toBe(false);
+  await expect(engine.send({ projectId: v.project.id, text: '看', page: '/', files: [{ name: 'a', data: new Uint8Array(21 * 1024 * 1024) }] })).rejects.toThrow('太大了');
+});
+test('提问不改代码，新功能先给方案，说不清时追问', async () => {
   const v = await engine.openProject(path), q = await say(v, '现在有多少门课');
   expect(last(q.msgs, 'say').text).toBe('现在有 3 门课。'); expect(q.msgs.map((m) => m.kind)).toEqual(['me', 'say']); expect(opened).toEqual(['看']);
-  await say(v, '让客人排候补'); const u = await say(v, '改一下'); expect(u.task.status).toBe('waiting');
+  const f = await say(v, '让客人排候补'); expect(f.task).toMatchObject({ status: 'waiting', title: '候补' }); expect(last(f.msgs, 'plan').plan.items).toHaveLength(2); expect(page()).not.toContain('候补'); const u = await say(v, '改一下'); expect(u.task.status).toBe('waiting');
   const l = await say(v, '以后想加老师介绍'); expect(l.task.status).toBe('done');
-  expect((await engine.openProject(path)).later.map((x) => x.text)).toEqual(['让客人排候补', '加老师介绍']);
+  expect((await engine.openProject(path)).later.map((x) => x.text)).toEqual(['加老师介绍']);
   expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
   await say(v, '改成绿色', u.id); expect(page()).toContain('#1f7a4d');
 });

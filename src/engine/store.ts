@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import type { Flow } from './flow.ts';
 import type { Later, Message, Project, Task, Version } from '../shared/types.ts';
 
 /** 本地数据：项目、任务、聊天记录、历史版本和“以后再说”。 */
@@ -14,6 +15,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS messages_task ON messages(task_id, seq);
       CREATE TABLE IF NOT EXISTS versions (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, commit_id TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, live TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS later (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, text TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS flows (task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, project_id TEXT NOT NULL, data TEXT NOT NULL);
     `);
   }
   close(): void { this.db.close(); }
@@ -39,6 +41,10 @@ export class Store {
   saveMessage(m: Message): void {
     this.db.prepare('INSERT INTO messages VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages), ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(m.id, m.taskId, JSON.stringify(m));
   }
+
+  flow(taskId: string): Flow | undefined { return this.data<Flow>('SELECT data FROM flows WHERE task_id = ?', taskId)[0]; }
+  flows(projectId?: string): Flow[] { return projectId ? this.data('SELECT data FROM flows WHERE project_id = ?', projectId) : this.data('SELECT data FROM flows'); }
+  saveFlow(f: Flow): void { this.db.prepare('INSERT INTO flows VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET data = excluded.data').run(f.taskId, f.projectId, JSON.stringify(f)); }
 
   versions(projectId: string): (Version & { live: string[] })[] {
     return this.rows<{ id: number; commit_id: string; name: string; at: number; live: string }>('SELECT * FROM versions WHERE project_id = ? ORDER BY id DESC', projectId)

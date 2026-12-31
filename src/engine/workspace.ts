@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'nod
 import { cp } from 'node:fs/promises';
 import { dirname, join, matchesGlob } from 'node:path';
 import type { DiffFile } from '../shared/types.ts';
+import { PLACE } from './files.ts';
 import { GitError, git, names, tryGit } from './git.ts';
 import { run } from './proc.ts';
 import type { Recipe } from './detect.ts';
@@ -47,6 +48,8 @@ function exclude(gitDir: string, lines: string[]): void {
 
 /** 界面小改时不采用的文件：这些改动会影响配置、密钥或其他工具，和界面无关 */
 const NEVER = ['.env*', '**/.env*', '.git*', '.github/**', '.claude/**', '.codex/**', '.waylo/**', 'CLAUDE.md', 'AGENTS.md', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'];
+/** 开发新功能时可以加组件，所以锁定文件不算 */
+export const FLOW_NEVER = NEVER.filter((f) => !/lock|bun\./.test(f));
 /** 动到这些地方时，不能当作小改动直接用上 */
 const CAREFUL = /(^|[/._-])(auth|login|signin|signup|session|password|permission|payment|pay|checkout|billing|order|migrations?|schema|database|db|prisma|supabase|security|middleware)([/._-]|$)|(^|\/)(package\.json|Dockerfile|[^/]+\.config\.[cm]?[jt]s)$/i;
 
@@ -64,7 +67,7 @@ export class Workspace {
   /** 最近一次确认过范围的版本 */
   saved = '';
 
-  constructor(readonly root: string, readonly project: string) { this.dir = join(root, 'ws'); this.store = join(root, 'engine.git'); }
+  constructor(readonly root: string, readonly project: string, private never = NEVER) { this.dir = join(root, 'ws'); this.store = join(root, 'engine.git'); }
 
   private eng(...args: string[]): Promise<string> { return git(this.dir, '--git-dir=' + this.store, '--work-tree=' + this.dir, ...args); }
 
@@ -78,10 +81,28 @@ export class Workspace {
     ]);
     await git(this.dir, 'remote', 'remove', 'origin');
     const own = join(this.project, '.git', 'info', 'exclude');
-    const lines = [...EXCLUDE, 'node_modules/', ...(existsSync(own) ? readFileSync(own, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')) : [])];
+    const lines = [...EXCLUDE, PLACE + '/', 'node_modules/', ...(existsSync(own) ? readFileSync(own, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')) : [])];
     exclude(this.store, lines); exclude(join(this.dir, '.git'), lines);
     await this.eng('read-tree', this.base);
   }
+
+  /** 重新打开 Waylo 后，接上原来的副本。副本不在了就返回 false。 */
+  attach(base: string, saved: string): boolean {
+    if (!existsSync(join(this.dir, '.git')) || !existsSync(this.store)) return false;
+    this.base = base; this.saved = saved; return true;
+  }
+
+  /** 项目在别处有了新版本时，把它合进副本。合不进去时抛出 Conflict，副本不变。 */
+  async sync(): Promise<boolean> {
+    const head = await git(this.project, 'rev-parse', 'HEAD'); if (head === this.base) return false;
+    await git(this.store, 'fetch', '-q', '--no-tags', this.project, 'HEAD');
+    const tree = await mergeTree(this.store, this.base, head, this.saved), same = tree === await this.eng('rev-parse', head + '^{tree}');
+    const saved = same ? head : await this.eng('commit-tree', tree, '-p', head, '-m', '同步项目的新版本');
+    await this.eng('add', '-A'); await this.eng('read-tree', '-u', '--reset', saved); await this.eng('update-ref', '--no-deref', 'HEAD', saved);
+    this.base = head; this.saved = saved; return true;
+  }
+  /** 到现在为止的全部改动，给检查的 AI 看 */
+  async patch(): Promise<string> { return this.eng('diff', '--no-ext-diff', '--no-renames', this.base, this.saved, '--', '.', ':(exclude)*lock*'); }
 
   /** 带上没有进版本、但运行需要的内容：依赖和 .env 文件 */
   async carry(signal?: AbortSignal): Promise<void> {
@@ -101,11 +122,19 @@ export class Workspace {
     }
   }
 
+  /** 正在做的这一步已经动了哪些文件，只看不记 */
+  async touched(): Promise<string[]> {
+    // 不加锁，避免和后面的检查抢着写索引
+    const look = (...a: string[]) => tryGit(this.dir, '--no-optional-locks', '--git-dir=' + this.store, '--work-tree=' + this.dir, ...a);
+    const r = await Promise.all([look('diff', '--name-only', '--no-renames', '-z', this.saved), look('ls-files', '-z', '--others', '--exclude-standard')]);
+    return r.flatMap((x) => (x.ok ? names(x.out) : []));
+  }
+
   /** 找出这一步的改动，还原不允许的部分。allow 为 false 时全部还原。 */
   async enforce(allow: boolean): Promise<{ kept: string[]; reverted: string[] }> {
     await this.eng('add', '-A');
     const all = names(await this.eng('diff', '--cached', '--name-only', '--no-renames', '-z', this.saved));
-    const bad = all.filter((f) => !allow || NEVER.some((g) => matchesGlob(f, g)));
+    const bad = all.filter((f) => !allow || this.never.some((g) => matchesGlob(f, g)));
     for (const f of bad) {
       const old = (await tryGit(this.dir, '--git-dir=' + this.store, 'cat-file', '-e', `${this.saved}:${f}`)).ok;
       if (old) await this.eng('checkout', this.saved, '--', f);
@@ -122,14 +151,14 @@ export class Workspace {
   async changed(): Promise<string[]> { return names(await this.eng('diff', '--name-only', '--no-renames', '-z', this.base, this.saved)); }
 
   /** 改动比“小改”大时，说明原因，由用户决定 */
-  async risk(): Promise<string | undefined> {
+  async risk(anySize = false): Promise<string | undefined> {
     const stat = (await this.eng('diff', '--numstat', '--no-renames', this.base, this.saved)).split('\n').filter(Boolean).map((l) => l.split('\t'));
     const careful = stat.filter((s) => CAREFUL.test(s[2]!)).map((s) => s[2]!);
     const lines = stat.reduce((n, s) => n + (Number(s[0]) || 0) + (Number(s[1]) || 0), 0);
     if (careful.length) return `动到了比较重要的文件：${careful.slice(0, 3).join('、')}`;
     const added = (await this.eng('diff', '-U0', '--no-ext-diff', '--no-renames', this.base, this.saved)).split('\n').filter((l) => /^\+(?!\+\+ )/.test(l));
     if (added.some((l) => DELETES.test(l))) return '新代码里有删除数据的操作，数据删掉后不能靠撤销找回';
-    if (stat.length > 8 || lines > 300) return `一共动了 ${stat.length} 个文件、${lines} 行代码`;
+    if (!anySize && (stat.length > 8 || lines > 300)) return `一共动了 ${stat.length} 个文件、${lines} 行代码`;
     return undefined;
   }
 

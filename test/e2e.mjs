@@ -1,4 +1,4 @@
-// 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完一次界面小改。需要先构建（npm run e2e 会自动构建）
+// 端到端测试：启动真实的 Waylo 窗口，用假 agent 走完界面小改和一个新功能。需要先构建（npm run e2e 会自动构建）
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -44,10 +44,27 @@ try {
   await page.getByText('改好了，已经用上').waitFor(); await page.locator('.acth').click(); await page.getByText('检查发现 2 个问题').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
   await page.getByRole('button', { name: '新任务' }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
   await page.getByRole('button', { name: '打开预览，看改之后的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
-  await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('应用还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
+  await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('项目还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
   await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); assert.equal(await page.locator('.item').count(), 2); await shot('question');
+  // 新功能：确认方案后走一次流程，开发时可以继续说话
+  await page.getByRole('button', { name: '关闭预览' }).click(); await page.getByRole('button', { name: '新任务' }).click(); await say('做功能：留错的候补按钮、慢慢做的人数、不要的'); await page.getByText('方案：候补').waitFor(); assert.equal(await page.locator('.flow').count(), 0, '确认前不应该显示流程'); await shot('plan');
+  await page.getByRole('button', { name: '这次不做“不要的”' }).click(); await page.getByRole('button', { name: '按这个开始' }).click(); await page.locator('.flow').waitFor();
+  await page.getByText('“留错的候补按钮”做好了，请你试一试').waitFor(); await page.getByText('发现 1 个问题').waitFor(); assert.doesNotMatch(html(), /候补按钮/); await page.locator('.fh').click(); await shot('try');
+  await page.getByRole('button', { name: '可以，用上' }).click(); await page.getByText('Claude 正在开发：慢慢做的人数').waitFor(); assert.match(html(), /候补按钮/); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); await shot('flow-talk');
+  await page.getByText('“慢慢做的人数”做好了，请你试一试').waitFor(); await page.getByRole('button', { name: '暂停', exact: true }).click(); await page.getByText('已暂停：').waitFor(); await shot('paused'); await page.locator('.flow').getByRole('button', { name: '接着走' }).click();
+  await page.getByRole('button', { name: '可以，用上', disabled: false }).click(); await page.getByText('全部做完了').waitFor(); await page.locator('.flow').waitFor({ state: 'detached' }); await shot('flow-done');
+  await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor();
+  // 粘贴截图、选文件，一起发给 AI；不在最前面时用系统通知提醒，点通知回到任务
+  await app.evaluate(({ Notification, BrowserWindow }) => { globalThis.told = []; Notification.isSupported = () => true; Notification.prototype.show = function () { globalThis.told.push(this); }; BrowserWindow.prototype.isFocused = () => false; });
+  await page.getByRole('button', { name: '新任务' }).click();
+  await page.getByLabel('想做什么、改什么').evaluate((el) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array([137, 80, 78, 71])], '截图.png', { type: 'image/png' })); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await page.getByLabel('选择要加的文件').setInputFiles({ name: '说明.txt', mimeType: 'text/plain', buffer: Buffer.from('周六上课') });
+  await page.getByRole('button', { name: '去掉：说明.txt' }).waitFor(); await shot('files');
+  await page.getByRole('button', { name: '发送' }).click(); await page.getByText('图片 1 张；看到了文字').waitFor(); assert.equal(await page.getByRole('button', { name: /^去掉：/ }).count(), 0); await shot('files-sent');
+  await page.getByRole('button', { name: '新任务' }).click(); await page.waitForTimeout(2000);
+  assert.equal(await app.evaluate(() => globalThis.told.at(-1).title), '“看一下我附上的文件”做完了'); await app.evaluate(() => globalThis.told.at(-1).emit('click')); await page.getByText('图片 1 张；看到了文字').waitFor();
   // 有没存档的改动：直接进入对话，说了要改什么以后再问
-  writeFileSync(join(path, 'notes.md'), 'x'); await page.getByRole('button', { name: '关闭预览' }).click();
+  writeFileSync(join(path, 'notes.md'), 'x');
   await page.getByRole('button', { name: '新任务' }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');
   await page.getByRole('button', { name: '存好并继续' }).click(); await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /青石巷约课/);
   assert.deepEqual(failures, []); console.log('端到端测试通过');

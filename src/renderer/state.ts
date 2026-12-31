@@ -20,9 +20,11 @@ export interface State {
   agent?: AgentName;
   picked?: Picked;
   picking: boolean;
+  /** 粘贴或拖进来、还没发出去的文件 */
+  files: File[];
   toast?: string;
 }
-let state: State = { loaded: false, projects: [], agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false };
+let state: State = { loaded: false, projects: [], agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [] };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -60,7 +62,8 @@ window.waylo.onEvent((e) => {
   } else if (e.type === 'preview') {
     if (v?.project.id !== e.projectId) return;
     set({ view: { ...v, previews: v.previews.map((p) => (p.side === e.preview.side ? e.preview : p)) } });
-  } else if (e.projectId === v?.project.id) set({ reload: { ...state.reload, [e.side]: state.reload[e.side] + 1 } });
+  } else if (e.type === 'open') { if (e.projectId === v?.project.id && e.taskId !== state.taskId) void openTask(e.taskId); }
+  else if (e.projectId === v?.project.id) set({ reload: { ...state.reload, [e.side]: state.reload[e.side] + 1 } });
 });
 
 export async function start() {
@@ -71,7 +74,7 @@ export async function openProject(path: string) {
   if (state.opening) return;
   set({ opening: path }); seen.page = '/';
   const view = await attempt(() => call('openProject', path));
-  set({ opening: undefined, ...(view && { view, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false }) });
+  set({ opening: undefined, ...(view && { view, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false, files: [] }) });
 }
 export async function pickFolder() { const path = await window.waylo.pickFolder(); if (path) await openProject(path); }
 export async function goStart() { if (state.panel) closePanel(); set({ view: undefined, taskId: undefined, messages: [] }); const r = await attempt(() => call('init')); if (r) set(r); }
@@ -83,12 +86,20 @@ export async function openTask(id?: string) {
 }
 export function openPanel(o: { side?: Side; pane?: 'hist' | 'tech' } = {}) { set({ panel: { pane: o.pane }, ...(o.side && { side: o.side }) }); }
 export function closePanel() { set({ panel: undefined, picking: false }); void attempt(() => call('closePreview', state.view!.project.id)); }
+export function addFiles(list: File[]) {
+  const files = [...state.files, ...list], big = list.find((f) => f.size > 20 * 1024 * 1024);
+  if (big) { toast(`“${big.name}”太大了，单个文件最多 20 MB`); return; }
+  if (files.length > 10) { toast('一次最多加 10 个文件'); return; }
+  set({ files });
+}
 /** 发出去返回 true，输入框才清空 */
 export async function send(text: string): Promise<boolean> {
-  const view = state.view!, input: SendInput = { projectId: view.project.id, taskId: state.taskId, text, picked: state.picked, agent: state.agent, page: seen.page };
+  const sent = state.files, files = await attempt(() => Promise.all(sent.map(async (f) => ({ name: f.name || '截图.png', data: new Uint8Array(await f.arrayBuffer()) }))));
+  if (!files) return false;
+  const view = state.view!, input: SendInput = { projectId: view.project.id, taskId: state.taskId, text, picked: state.picked, agent: state.agent, page: seen.page, ...(files.length && { files }) };
   const r = await attempt(() => call('send', input));
   if (!r) return false;
-  set({ picked: undefined, picking: false, side: 'new' });
+  set({ picked: undefined, picking: false, side: 'new', files: state.files.filter((f) => !sent.includes(f)) });
   if (state.taskId !== r.taskId) await openTask(r.taskId);
   return true;
 }
