@@ -2,7 +2,7 @@ import type { WebviewTag } from 'electron';
 import { useEffect, useRef, useState } from 'react';
 import type { DiffFile, Picked, PreviewState, ProjectView, Side, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
-import { KINDS, when } from './Start.tsx';
+import { KINDS, when } from './Projects.tsx';
 import { attempt, call, closePanel, openPanel, seen, set, useStore } from './state.ts';
 
 export function Preview({ view, task, width }: { view: ProjectView; task?: Task; width: number }) {

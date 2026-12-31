@@ -1,12 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import type { Bridge } from '../preload/index.ts';
-import type { AgentInfo, AgentName, EngineApi, Message, Picked, Project, ProjectView, SendInput, Side } from '../shared/types.ts';
+import type { AgentInfo, AgentName, EngineApi, Message, Picked, Project, ProjectView, SendInput, Side, Task } from '../shared/types.ts';
 
 declare global { interface Window { waylo: Bridge } }
 
 export interface State {
   loaded: boolean;
   projects: Project[];
+  /** 全部项目的会话，最近有动静的在前 */
+  tasks: Task[];
+  /** 左侧展开了哪些项目 */
+  unfold: string[];
+  /** 正在填新项目的名字和位置 */
+  creating?: boolean;
   /** 新建项目时默认放在哪里 */
   place: string;
   agents: AgentInfo[];
@@ -14,7 +20,7 @@ export interface State {
   view?: ProjectView;
   /** 预览窗口默认关闭，点对话里的链接才打开 */
   panel?: { pane?: 'hist' | 'tech' };
-  /** 选中的任务；没有时显示“这次想做什么” */
+  /** 选中的会话；没有时显示“这次想做什么” */
   taskId?: string;
   messages: Message[];
   side: Side;
@@ -26,7 +32,7 @@ export interface State {
   files: File[];
   toast?: string;
 }
-let state: State = { loaded: false, projects: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [] };
+let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [] };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -53,10 +59,9 @@ window.waylo.onEvent((e) => {
   if (e.type === 'agents') set({ agents: e.agents });
   else if (e.type === 'view') { if (e.view.project.id === v?.project.id) set({ view: e.view }); }
   else if (e.type === 'task') {
-    if (v?.project.id !== e.task.projectId) return;
-    const old = v.tasks.find((t) => t.id === e.task.id);
+    const old = state.tasks.find((t) => t.id === e.task.id);
     if (e.task.id === state.taskId && old?.status === 'running' && e.task.status !== 'running' && e.task.status !== 'waiting') set({ side: 'now' });
-    set({ view: { ...v, tasks: [e.task, ...v.tasks.filter((t) => t.id !== e.task.id)] } });
+    set({ tasks: [e.task, ...state.tasks.filter((t) => t.id !== e.task.id)] });
   } else if (e.type === 'message') {
     if (e.message.taskId !== state.taskId) return;
     const i = state.messages.findIndex((m) => m.id === e.message.id);
@@ -64,33 +69,51 @@ window.waylo.onEvent((e) => {
   } else if (e.type === 'preview') {
     if (v?.project.id !== e.projectId) return;
     set({ view: { ...v, previews: v.previews.map((p) => (p.side === e.preview.side ? e.preview : p)) } });
-  } else if (e.type === 'open') { if (e.projectId === v?.project.id && e.taskId !== state.taskId) void openTask(e.taskId); }
+  } else if (e.type === 'open') { if (e.taskId !== state.taskId) void goTo(e.projectId, e.taskId); }
   else if (e.projectId === v?.project.id) set({ reload: { ...state.reload, [e.side]: state.reload[e.side] + 1 } });
 });
 
 export async function start() {
   const r = await attempt(() => call('init'));
-  if (r) set({ ...r, loaded: true });
+  if (r) set(r);
+  // 接着上次用的项目
+  if (r?.projects[0]) await openProject(r.projects[0].path);
+  set({ loaded: true });
 }
 /** 只从列表移除，文件和记录都还在 */
 export async function removeProject(p: Project) {
-  const r = await attempt(async () => { await call('removeProject', p.id); return call('init'); });
-  if (r) { set(r); toast(`“${p.name}”已从列表移除，电脑上的文件还在。重新打开这个文件夹，记录也会回来`); }
+  const ok = await attempt(async () => { await call('removeProject', p.id); return true; });
+  if (!ok) return;
+  const projects = state.projects.filter((x) => x.id !== p.id), here = state.view?.project.id === p.id;
+  set({ projects, tasks: state.tasks.filter((t) => t.projectId !== p.id), ...(here && { view: undefined, panel: undefined, taskId: undefined, messages: [] }) });
+  if (here && projects[0]) await openProject(projects[0].path);
+  toast(`“${p.name}”已从列表移除，电脑上的文件还在。重新打开这个文件夹，记录也会回来`);
 }
 /** 新建成功返回 true */
-export async function createProject(name: string, place: string): Promise<boolean> { return enter(`${place}/${name}`, () => call('createProject', name, place)); }
-export async function openProject(path: string) { await enter(path, () => call('openProject', path)); }
+export async function createProject(name: string, place: string): Promise<boolean> { const ok = await enter(`${place}/${name}`, () => call('createProject', name, place)); if (ok) set({ place }); return ok; }
+export async function openProject(path: string): Promise<boolean> { return enter(path, () => call('openProject', path)); }
+/** 打开某个项目里的一个会话；没有给会话时开始新的 */
+export async function goTo(projectId: string, taskId?: string) {
+  const p = state.projects.find((x) => x.id === projectId); if (!p) return;
+  if (state.view?.project.id !== projectId && !await openProject(p.path)) return;
+  await openTask(taskId);
+}
+export function fold(id: string) { set({ unfold: state.unfold.includes(id) ? state.unfold.filter((x) => x !== id) : [...state.unfold, id] }); }
 async function enter(path: string, open: () => Promise<ProjectView>): Promise<boolean> {
   if (state.opening) return false;
   set({ opening: path }); seen.page = '/';
   const view = await attempt(open);
-  set({ opening: undefined, ...(view && { view, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false, files: [] }) });
+  if (view) {
+    // 已经在列表里的留在原来的位置，点一下不会跳到最上面
+    const p = view.project, i = state.projects.findIndex((x) => x.id === p.id);
+    set({ projects: i < 0 ? [p, ...state.projects] : state.projects.with(i, p), tasks: [...view.tasks, ...state.tasks.filter((t) => t.projectId !== p.id)], unfold: [...new Set([...state.unfold, p.id])] });
+  }
+  set({ opening: undefined, ...(view && { view, creating: false, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false, files: [] }) });
   return !!view;
 }
 export async function pickFolder() { const path = await window.waylo.pickFolder(); if (path) await openProject(path); }
-export async function goStart() { if (state.panel) closePanel(); set({ view: undefined, taskId: undefined, messages: [] }); const r = await attempt(() => call('init')); if (r) set(r); }
 export async function openTask(id?: string) {
-  set({ taskId: id, messages: [], side: state.view?.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now', picked: undefined, picking: false });
+  set({ taskId: id, messages: [], creating: false, side: state.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now', picked: undefined, picking: false });
   if (!id) return;
   const messages = await attempt(() => call('messages', id));
   if (messages && state.taskId === id) set({ messages });

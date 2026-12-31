@@ -27,9 +27,9 @@ try {
   let rounds = 0;
   const say = async (text, wait = true) => { rounds++; const t = Date.now(); await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); if (wait) await settle(); console.log(`    “${text}” ${wait ? secs(t) : ''}`); };
   const tryCard = () => page.locator('.card:not(.used)').filter({ hasText: '请你试一试' }).count(), titles = async () => (await page.locator('.acth').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join('；');
-  await page.getByText('这台电脑上的 AI').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
+  await page.locator('.side .foot').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
-  await page.getByText('选择文件夹').click(); await page.getByLabel('想做什么、改什么').waitFor();
+  await page.getByRole('button', { name: '打开文件夹' }).click(); await page.getByLabel('想做什么、改什么').waitFor();
 
   await say('我想让客人能收藏课程');
   for (let i = 0; i < 3 && !await page.getByRole('button', { name: '按这个开始' }).count(); i++) await say('你来定就行，尽量简单');

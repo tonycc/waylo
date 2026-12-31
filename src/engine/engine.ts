@@ -105,7 +105,8 @@ export class Engine implements Async<EngineApi> {
   // ---------- 项目 ----------
   async init() {
     void this.refreshAgents(); const all = this.store.projects(), made = all.find((p) => p.made);
-    return { projects: all.filter((p) => !p.removed && existsSync(p.path)), agents: this.agents, place: made && existsSync(dirname(made.path)) ? dirname(made.path) : join(homedir(), 'Waylo') };
+    const projects = all.filter((p) => !p.removed && existsSync(p.path));
+    return { projects, tasks: projects.flatMap((p) => this.store.tasks(p.id)), agents: this.agents, place: made && existsSync(dirname(made.path)) ? dirname(made.path) : join(homedir(), 'Waylo') };
   }
 
   async refreshAgents() {
@@ -252,7 +253,7 @@ export class Engine implements Async<EngineApi> {
   post<K extends MessageBody['kind']>(taskId: string, body: Extract<MessageBody, { kind: K }>): Extract<Message, { kind: K }> { const m = { ...body, id: randomUUID(), taskId } as Message; this.put(m); return m as Extract<Message, { kind: K }>; }
   put(m: Message) { this.store.saveMessage(m); this.host.emit({ type: 'message', message: m }); }
   set(t: Task, change: Partial<Task>) { Object.assign(t, this.store.task(t.id), change, { updatedAt: Date.now() }); this.store.saveTask(t); this.host.emit({ type: 'task', task: { ...t } }); }
-  task(id: string): Task { const t = this.store.task(id); if (!t) throw new Error('没有找到这个任务'); return t; }
+  task(id: string): Task { const t = this.store.task(id); if (!t) throw new Error('没有找到这个会话'); return t; }
 
   /** 这个任务里用户给过的文件。last 为 true 时只要最近一句话带的 */
   files(taskId: string, last = false): Attached[] { const all = this.store.messages(taskId).flatMap((m) => (m.kind === 'me' ? [m.files ?? []] : [])); return last ? all.at(-1) ?? [] : all.flat().slice(-10); }

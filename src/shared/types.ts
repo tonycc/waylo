@@ -34,6 +34,7 @@ export interface Plan {
   look?: boolean;
 }
 
+/** 左侧的一个会话。界面上叫“会话”；“任务”只指方案里分出来的一项 */
 export interface Task {
   id: string;
   projectId: string;
@@ -98,7 +99,7 @@ export type EngineEvent =
   | { type: 'message'; message: Message }
   | { type: 'preview'; projectId: string; preview: PreviewState }
   | { type: 'reload'; projectId: string; side: Side }
-  /** 点了系统通知，打开对应的任务 */
+  /** 点了系统通知，打开对应的会话 */
   | { type: 'open'; projectId: string; taskId: string };
 
 export interface SendInput {
@@ -114,8 +115,8 @@ export interface SendInput {
 
 /** 界面可以调用的引擎方法 */
 export interface EngineApi {
-  /** place：新建项目时默认放在哪里 */
-  init(): { projects: Project[]; agents: AgentInfo[]; place: string };
+  /** projects 按最近打开排列；tasks 是这些项目的全部会话；place：新建项目时默认放在哪里 */
+  init(): { projects: Project[]; tasks: Task[]; agents: AgentInfo[]; place: string };
   refreshAgents(): void;
   openProject(path: string): ProjectView;
   /** 在 place 里新建一个文件夹，存下第一个版本，再打开它 */

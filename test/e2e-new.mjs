@@ -7,8 +7,8 @@ import { _electron } from 'playwright-core';
 import { sh, temp } from './fixture.ts';
 
 const root = temp(), place = join(root, '我的项目'), path = join(place, '约课小站'), shots = process.env.SHOTS; mkdirSync(place);
-const app = await _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') } });
-const failures = []; let n = 0, page;
+const launch = () => _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(shots ? ['--force-device-scale-factor=2'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') } });
+let app = await launch(); const failures = []; let n = 0, page;
 try {
   page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `new-${++n}-${name}.png`) }); } };
@@ -16,7 +16,8 @@ try {
   /** 预览里正在显示的页面 */
   const inside = (code) => app.evaluate(async ({ webContents }, c) => { for (const w of webContents.getAllWebContents()) if (w.getType() === 'webview') { const r = await w.executeJavaScript(c).catch(() => ''); if (r) return r; } return ''; }, code);
   const shows = async (text) => { for (let i = 0; i < 100; i++) { if ((await inside('document.body.innerText')).includes(text)) return; await page.waitForTimeout(100); } throw new Error(`预览里没有“${text}”`); };
-  await page.getByText('已经登录').waitFor(); await page.getByText('新建项目').click(); await page.getByLabel('给项目起个名字').fill('约课小站');
+  await page.locator('.side .foot').getByText('可以用').waitFor(); await page.getByText('还没有项目').waitFor(); await shot('first'); // 第一次打开就是主界面
+  await page.getByLabel('给项目起个名字').fill('约课小站');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, place);
   await page.getByRole('button', { name: '换个位置' }).click(); await page.getByText(`放在 ${place}`).waitFor(); await shot('create');
   await page.getByRole('button', { name: '新建', exact: true }).click(); await page.getByText('想做一个什么？').waitFor(); await shot('blank'); assert.equal(sh(path, 'log', '--format=%s'), '新建项目');
@@ -37,7 +38,17 @@ try {
   assert.match(readFileSync(join(path, 'app.js'), 'utf8'), /localStorage\.setItem/); assert.deepEqual(readdirSync(path).sort(), ['.git', '.gitignore', 'app.js', 'index.html']); assert.equal(sh(path, 'status', '--porcelain'), '');
   for (const [text, want] of [['把标题改一下', '青石巷约课']]) { await say(text); await page.getByText('改好了，已经用上').waitFor(); await shows(want); }
 
-  await page.locator('.proj').click(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('已从列表移除').waitFor(); assert.equal(await page.getByRole('button', { name: /^从列表移除/ }).count(), 0); await shot('removed'); assert.ok(existsSync(join(path, 'index.html')));
-  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path); await page.getByText('选择文件夹').click(); await page.locator('.side li').first().waitFor(); assert.equal(await page.locator('.side ul .row em').count(), 1, '记录应该还在');
+  // 左侧列出全部项目和各自的会话，点会话直接切换
+  const side = page.locator('.side'), proj = (name) => page.locator('.pj', { has: page.getByRole('button', { name: `收起：${name}` }).or(page.getByRole('button', { name: `展开：${name}` })) });
+  await page.getByRole('button', { name: '新建项目', exact: true }).click(); await page.getByLabel('给项目起个名字').fill('第二个'); await page.getByRole('button', { name: '新建', exact: true }).click(); await page.getByText('在“第二个”里开始新会话').waitFor();
+  assert.equal(await page.locator('.view').count(), 0); assert.equal(await page.locator('.pj').count(), 2); await proj('第二个').getByText('还没有会话').waitFor(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); await proj('第二个').locator('[aria-current=true]').waitFor(); await shot('two');
+  await proj('约课小站').locator('ul .row').first().click(); await page.getByText('方案：约课网页').waitFor(); assert.equal(await page.getByText('现在有 3 门课。').count(), 0); assert.deepEqual(await side.locator('.pn').allInnerTexts().then((x) => x.map((t) => t.trim().split('\n').at(-1))), ['第二个', '约课小站'], '切换后顺序不变');
+  await page.getByRole('button', { name: '收起：约课小站' }).click(); assert.equal(await proj('约课小站').locator('ul').count(), 0); await page.getByRole('button', { name: '展开：约课小站' }).click();
+  // 重新打开时直接回到上次的项目
+  await app.close(); app = await launch(); page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => failures.push(e.message));
+  await page.getByText('在“约课小站”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 2); await shot('again');
+  await page.locator('.pj', { hasText: '约课小站' }).locator('.lat').hover(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('“约课小站”已从列表移除').waitFor(); await page.getByText('在“第二个”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 1); assert.ok(existsSync(join(path, 'index.html')));
+  await page.locator('.pj .lat').hover(); await page.getByRole('button', { name: '从列表移除：第二个' }).click(); await page.getByText('还没有项目').waitFor(); await page.getByLabel('给项目起个名字').waitFor(); await shot('removed');
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path); await page.getByRole('button', { name: '打开文件夹' }).click(); await page.locator('.pj ul .row').first().waitFor(); assert.equal(await page.locator('.pj ul .row em').count(), 1, '记录应该还在');
   assert.deepEqual(failures, []); console.log('新建项目测试通过');
 } catch (e) { console.error(failures.join('\n')); if (shots) await page?.screenshot({ path: join(shots, 'new-error.png') }).catch(() => {}); throw e; } finally { await app.close(); }

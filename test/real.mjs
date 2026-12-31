@@ -21,11 +21,11 @@ try {
   const css = () => readFileSync(join(path, 'src/app.css'), 'utf8'), log = async () => (await page.locator('.item').allInnerTexts()).join('\n').slice(-1500);
   const finish = async () => { await page.waitForTimeout(1000); await page.getByRole('button', { name: '先停下' }).waitFor({ state: 'detached' }); };
   const say = async (text) => { const t = Date.now(); await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); await finish(); return secs(t); };
-  const fresh = () => page.getByRole('button', { name: '新任务' }).click();
-  await page.getByText('这台电脑上的 AI').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
+  const fresh = () => page.getByRole('button', { name: '新会话', exact: true }).click();
+  await page.locator('.side .foot').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
   console.log('电脑上的 AI：' + (await page.locator('.gr').allInnerTexts()).slice(-2).join('，').replace(/\n+/g, ' '));
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
-  await page.getByText('选择文件夹').click();
+  await page.getByRole('button', { name: '打开文件夹' }).click();
   let t = Date.now(); await page.getByLabel('想做什么、改什么').waitFor(); note('直接进入对话，预览默认关闭', await page.locator('.view').count() === 0, secs(t));
   await page.locator('.tools .tb').first().click(); await page.getByRole('button', { name: `只用 ${agent}` }).click();
   // 只聊天时：不存档、不装组件，也不动项目

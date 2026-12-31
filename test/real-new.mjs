@@ -19,7 +19,7 @@ try {
   const press = async (name) => { const t = Date.now(); await page.getByRole('button', { name, disabled: false }).click(); await page.waitForTimeout(1500); await settle(); console.log(`    点“${name}” ${secs(t)}`); };
   await page.getByText('正在查看').first().waitFor({ state: 'detached' });
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, root);
-  await page.getByText('新建项目').click(); await page.getByLabel('给项目起个名字').fill('读书清单'); await page.getByRole('button', { name: '换个位置' }).click(); await page.getByText(`放在 ${root}`).waitFor(); await page.getByRole('button', { name: '新建', exact: true }).click(); await page.getByText('想做一个什么？').waitFor();
+  await page.getByLabel('给项目起个名字').fill('读书清单'); await page.getByRole('button', { name: '换个位置' }).click(); await page.getByText(`放在 ${root}`).waitFor(); await page.getByRole('button', { name: '新建', exact: true }).click(); await page.getByText('想做一个什么？').waitFor();
 
   await say('我想做一个记录读过哪些书的网页，尽量简单，只分一个任务');
   for (let i = 0; i < 3 && !await page.getByRole('button', { name: '按这个开始' }).count(); i++) await say('你来定就行，尽量简单，只分一个任务');
