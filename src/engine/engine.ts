@@ -393,9 +393,9 @@ export class Engine implements Async<EngineApi> {
     const given = fix && !first ? [] : this.files(task.id, !first); place(given, d.ws.dir);
     const start = () => firstPrompt({ ...input, files: given, placed: true, dir: d.ws.dir, agent: name, before: this.before(task.id) });
     const text = fix ? (first ? start() + '\n\n' : '') + fixPrompt(issues) : first ? start() : nextPrompt({ ...input, files: given, placed: true });
-    const rows = new Map<string, Row>();
     // 真的开始改了才显示“正在改”，只是看代码时不显示
-    const r = await agent.prompt(text, { text: () => {}, tool: (c) => { if (track(rows, c, d.ws.dir) && (run.act || [...rows.keys()].some((x) => x.startsWith('改')))) this.progress(run, [...rows.values()]); } }, pictures(given));
+    const seen = watcher(d.ws, (rows) => { if (run.act || rows.some((x) => x.text.startsWith('改'))) this.progress(run, rows); }), { rows } = seen;
+    const r = await agent.prompt(text, { text: () => {}, tool: seen.tool }, pictures(given)).finally(seen.stop);
     signal.throwIfAborted();
     if (r.stopped) throw new Stopped();
     lap('AI 修改'); const answer = parse(r.text), small = answer.kind === 'small' || !answer.kind;
@@ -451,8 +451,11 @@ export class Engine implements Async<EngineApi> {
     const found: Row[] = [], row = (text: string) => (state: Row['state'], done = text) => { found.push({ text: done, state }); };
     if (recipe.dev) {
       this.host.emit({ type: 'reload', projectId: task.projectId, side: 'new' });
-      const open = row('打开应用看一遍'), [was, now] = await Promise.all([run.before, this.look(task.projectId, 'new', input.page)]);
+      const open = row('打开应用看一遍'), [was, first] = await Promise.all([run.before, this.look(task.projectId, 'new', input.page)]);
       signal.throwIfAborted();
+      // 电脑慢时可能没来得及启动，重新启动再看一次，避免误报
+      const again = !first?.opened && (!was || was.opened); if (again) await this.hide(`${task.projectId}:new`);
+      const now = again ? await this.look(task.projectId, 'new', input.page) : first; signal.throwIfAborted();
       const opened = !!now?.opened, fresh = now?.errors.filter((e) => !was?.errors.includes(e)) ?? [];
       run.after = now?.shot;
       if (!opened && was && !was.opened) open('ok', '应用打不开，改之前就是这样');
@@ -622,12 +625,22 @@ const timer = () => { let t = Date.now(); return (what: string) => { if (process
 export const listed = (files: string[]) => files.slice(0, 8).map((f) => `· ${f}`).join('\n') + (files.length > 8 ? `\n· 还有 ${files.length - 8} 处` : '');
 const run_ = (r: Recipe, dir: string, signal: AbortSignal) => run(r.manager, scriptArgs(r.manager, 'test', []), dir, { timeout: 180_000, signal, env: { CI: '1' } });
 
+/** 记下 AI 的动作。它常用命令直接写文件，所以命令运行完再看一眼改了哪些文件。 */
+export function watcher(ws: Workspace, show: (rows: Row[]) => void): { rows: Map<string, Row>; tool(c: ToolCall): void; stop(): void } {
+  const rows = new Map<string, Row>(); let looking = false, over = false;
+  return { rows, stop: () => { over = true; }, tool: (c) => {
+    if (track(rows, c, ws.dir)) show([...rows.values()]);
+    if (looking || c.kind !== 'execute' || c.status !== 'completed') return;
+    looking = true;
+    void ws.touched().then((files) => { let fresh = false; for (const f of files.slice(0, 30)) { const text = `改 ${f}`; if (!rows.has(text)) { rows.set(text, { text, state: 'ok' }); fresh = true; } } if (fresh && !over) show([...rows.values()]); }).catch(() => {}).finally(() => { looking = false; });
+  } };
+}
 /** 把 agent 的动作换成看得懂的一行。返回是否有变化。 */
-export function track(rows: Map<string, Row>, c: ToolCall, dir: string): boolean {
+function track(rows: Map<string, Row>, c: ToolCall, dir: string): boolean {
   const verb = c.kind === 'edit' || c.kind === 'delete' || c.kind === 'move' ? '改' : c.kind === 'read' || c.kind === 'search' ? '看' : c.kind === 'execute' ? '运行' : '';
   if (!verb) return false;
   const file = c.paths[0] && relative(dir, c.paths[0]);
-  const text = verb === '运行' ? '运行命令查看或检查' : file && !file.startsWith('..') ? `${verb} ${file}` : `${verb}代码`;
+  const text = verb === '运行' ? '运行命令' : file && !file.startsWith('..') ? `${verb} ${file}` : `${verb}代码`;
   const state = c.status === 'failed' ? 'bad' : c.status === 'completed' ? 'ok' : 'run', old = rows.get(text);
   if (old?.state === state || (old?.state === 'ok' && state === 'run')) return false;
   if (state === 'bad' && verb !== '改') return false;

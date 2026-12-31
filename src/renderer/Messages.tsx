@@ -4,7 +4,7 @@ import { Icon, Mark } from './Icon.tsx';
 import { attempt, call, openPanel, useStore } from './state.ts';
 
 /** 只处理回复里常见的加粗和代码标记，其余按原文显示 */
-const rich = (text: string): ReactNode => text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((p, i) => (p.startsWith('**') && p.length > 4 ? <strong key={i}>{p.slice(2, -2)}</strong> : p.startsWith('`') && p.length > 2 ? <code key={i}>{p.slice(1, -1)}</code> : <Fragment key={i}>{p}</Fragment>));
+const rich = (text: string): ReactNode => text.replace(/^(\s*)[-*] /gm, '$1· ').split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((p, i) => (p.startsWith('**') && p.length > 4 ? <strong key={i}>{p.slice(2, -2)}</strong> : p.startsWith('`') && p.length > 2 ? <code key={i}>{p.slice(1, -1)}</code> : <Fragment key={i}>{p}</Fragment>));
 
 export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   const s = useStore(), log = useRef<HTMLDivElement>(null), stick = useRef(true), top = useRef(0);

@@ -122,6 +122,12 @@ export class Workspace {
     }
   }
 
+  /** 正在做的这一步已经动了哪些文件，只看不记 */
+  async touched(): Promise<string[]> {
+    const r = await Promise.all([tryGit(this.dir, '--git-dir=' + this.store, '--work-tree=' + this.dir, 'diff-index', '--name-only', '-z', this.saved, '--'), tryGit(this.dir, '--git-dir=' + this.store, '--work-tree=' + this.dir, 'ls-files', '-z', '--others', '--exclude-standard')]);
+    return r.flatMap((x) => (x.ok ? names(x.out) : []));
+  }
+
   /** 找出这一步的改动，还原不允许的部分。allow 为 false 时全部还原。 */
   async enforce(allow: boolean): Promise<{ kept: string[]; reverted: string[] }> {
     await this.eng('add', '-A');

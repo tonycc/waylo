@@ -4,7 +4,7 @@ import type { AgentName, Attached, Message, Plan, Row, SendInput, Task } from '.
 import { NeedLogin, type Agent } from './agent.ts';
 import { detect, installArgs } from './detect.ts';
 import { pictures, place } from './files.ts';
-import { SetupError, Stopped, listed, track, type Ask, type Desk, type Engine, type Run } from './engine.ts';
+import { SetupError, Stopped, listed, watcher, type Ask, type Desk, type Engine, type Run } from './engine.ts';
 import { run as exec } from './proc.ts';
 import { buildPrompt, flowChatPrompt, parse, reviewPrompt } from './prompts.ts';
 import { Conflict, FLOW_NEVER, Unsaved } from './workspace.ts';
@@ -161,10 +161,10 @@ export class Flows {
     try {
       if (d.agent?.name !== name) { await d.agent?.close(); d.agent = undefined; }
       const first = !d.agent; d.agent ??= await e.provider.open(name, d.ws.dir); signal.throwIfAborted();
-      const notes = [...f.notes], was = d.ws.saved, rows = new Map<string, Row>();
+      const notes = [...f.notes], was = d.ws.saved, seen = watcher(d.ws, (rows) => { act.rows = rows; e.put({ ...act }); });
       // 新的会话要给全部文件；接着说时只在用户有补充时再给
       const files = first || notes.length ? e.files(id) : []; place(files, d.ws.dir);
-      const r = await d.agent.prompt(buildPrompt({ files, dir: d.ws.dir, agent: name, first, plan: f.plan, at: f.at, issues: f.issues, notes, extra: f.def.build.note, before: e.store.messages(id), started: d.ws.saved !== d.ws.base }), { text: () => {}, tool: (c) => { if (track(rows, c, d.ws.dir)) { act.rows = [...rows.values()]; e.put({ ...act }); } } }, pictures(files));
+      const r = await d.agent.prompt(buildPrompt({ files, dir: d.ws.dir, agent: name, first, plan: f.plan, at: f.at, issues: f.issues, notes, extra: f.def.build.note, before: e.store.messages(id), started: d.ws.saved !== d.ws.base }), { text: () => {}, tool: seen.tool }, pictures(files)).finally(seen.stop);
       signal.throwIfAborted(); if (r.stopped) throw new Stopped();
       const a = parse(r.text), { kept, reverted } = await d.ws.enforce(true);
       if (kept.length) await d.ws.save(item.title);
