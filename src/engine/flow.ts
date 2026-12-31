@@ -415,7 +415,7 @@ export class Flows {
     const e = this.e, id = run.task.id; if (e.closing) return;
     e.finish(run, run.stop.signal.aborted ? '停下了' : '没有做完');
     let f = this.of(id); if (!f) return;
-    if (run.stop.signal.aborted || x instanceof Stopped) {
+    if (run.stop.signal.aborted) {
       if (f.status !== 'paused') f = this.edit(id, (y) => { y.status = 'paused'; });
       e.post(id, { kind: 'say', text: '已经暂停，做好的部分都留着。想继续时，点“接着走”。' }); this.mark(f, 'stopped'); await this.sleep(f); return;
     }

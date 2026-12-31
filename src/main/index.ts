@@ -27,6 +27,8 @@ function remind(t: Task) {
     busy.delete(t.id); if (!win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
     const n = new Notification(t.status === 'waiting' ? { title: `“${t.title}”在等你`, body: '有一件事需要你看一下，再接着做。' } : { title: `“${t.title}”做完了`, body: '打开 Waylo 看看结果。' });
     n.on('click', () => { notes.delete(n); if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); tell({ type: 'open', projectId: t.projectId, taskId: t.id }); });
+    // 系统不让发通知时（例如没有签名的开发版），改为让图标提醒
+    n.on('failed', (_e, error) => { notes.delete(n); console.error('[通知] 没有发出去：', error); if (mac) app.dock?.bounce('informational'); else win?.flashFrame(true); });
     n.on('close', () => notes.delete(n)); notes.add(n); n.show();
   }, 1500));
 }

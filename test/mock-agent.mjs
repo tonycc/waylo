@@ -25,6 +25,8 @@ createInterface({ input: process.stdin }).on('line', (l) => {
     if (item.includes('额度') && process.env.MOCK_NAME === 'Claude') { add('<i>半成品</i>'); out({ id: m.id, error: { code: -32603, message: '额度用完了' } }); return; }
     if (fix && item.includes('不同意')) return built({ disagree: '这是方案里要求的' });
     if (fix && !item.includes('修不好')) { edit('index.html', (s) => s.replace(' data-bug', '')); return built(); }
+    if (item.includes('自己停') && process.env.MOCK_NAME === 'Claude') { ok({ stopReason: 'cancelled' }); return; }
+    if (item.includes('命令')) { writeFileSync(`${cwd}/new.txt`, 'x'); update({ sessionUpdate: 'tool_call', toolCallId: 'c', title: 'cat', kind: 'execute', status: 'completed' }); setTimeout(() => { add('<b>好</b>'); built(); }, 300); return; }
     if (item.includes('慢') && !all.includes('已经做了一部分')) { add('<i>做了一半</i>'); setTimeout(() => { if (slow) { slow = 0; built(); } }, 1500); slow = m.id; return; }
     if (note) add(`<em>${note}</em>`); else add(`<p${/留错|不同意|修不好/.test(item) ? ' data-bug' : ''}>${item}</p>`);
     return built();

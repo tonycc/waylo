@@ -124,7 +124,9 @@ export class Workspace {
 
   /** 正在做的这一步已经动了哪些文件，只看不记 */
   async touched(): Promise<string[]> {
-    const r = await Promise.all([tryGit(this.dir, '--git-dir=' + this.store, '--work-tree=' + this.dir, 'diff-index', '--name-only', '-z', this.saved, '--'), tryGit(this.dir, '--git-dir=' + this.store, '--work-tree=' + this.dir, 'ls-files', '-z', '--others', '--exclude-standard')]);
+    // 不加锁，避免和后面的检查抢着写索引
+    const look = (...a: string[]) => tryGit(this.dir, '--no-optional-locks', '--git-dir=' + this.store, '--work-tree=' + this.dir, ...a);
+    const r = await Promise.all([look('diff', '--name-only', '--no-renames', '-z', this.saved), look('ls-files', '-z', '--others', '--exclude-standard')]);
     return r.flatMap((x) => (x.ok ? names(x.out) : []));
   }
 

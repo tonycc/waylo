@@ -72,6 +72,14 @@ test('一个 AI 用完额度时，换另一个从做了一半的地方接着做'
   await engine.answer(id, a.id, 'agent:Codex'); await pick(id, '请你试一试', 'use'); await idle(id, 'done');
   expect(page()).toContain('半成品'); expect(page()).toContain('<p>额度</p>');
 });
+test('AI 自己停下时不当成用户暂停，可以换另一个', async () => {
+  const id = await begin('自己停'), a = await asked(id, '没有做完'); await engine.answer(id, a.id, 'agent:Codex'); await asked(id, '请你试一试');
+});
+test('AI 用命令写文件时，只列出真的改了的文件', async () => {
+  const id = await begin('命令'); await asked(id, '请你试一试');
+  const rows = events.flatMap((e) => (e.type === 'message' && e.message.kind === 'act' && e.message.live && e.message.title === '正在开发' ? [e.message.rows.map((r) => r.text)] : [])).at(-1);
+  expect(rows).toEqual(['运行命令', '改 new.txt', '改 index.html']);
+});
 test('只有一个 AI 时，检查用全新的会话', async () => {
   await engine.close(); ready = ['Claude']; await make(); const id = await begin('一'); await asked(id, '请你试一试'); expect(opened).toEqual(['Claude看', 'Claude改', 'Claude看']);
 });

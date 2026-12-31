@@ -59,7 +59,7 @@ export interface Run {
 export interface Desk { projectId: string; ws: Workspace; ready: boolean; agent?: Agent; idle?: NodeJS.Timeout }
 interface Shown { dir: string; state: PreviewState; preview?: Preview; starting?: Promise<Preview | undefined>; stop: AbortController }
 
-export class Stopped extends Error {}
+export class Stopped extends Error { override message = '做到一半自己停下了'; }
 export class SetupError extends Error {}
 
 export class Engine implements Async<EngineApi> {
@@ -546,7 +546,7 @@ export class Engine implements Async<EngineApi> {
   }
 
   private async failed(run: Run, e: unknown) {
-    const { task } = run, stopped = run.stop.signal.aborted || e instanceof Stopped;
+    const { task } = run, stopped = run.stop.signal.aborted; // AI 自己停下不算用户停的
     this.current = undefined;
     if (this.closing) return;
     this.finish(run, stopped ? '停下了' : '没有做完');
