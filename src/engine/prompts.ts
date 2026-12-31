@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentName, Message, Picked, Plan, PlanItem } from '../shared/types.ts';
+import { describe } from './files.ts';
+import type { AgentName, Attached, Message, Picked, Plan, PlanItem } from '../shared/types.ts';
 
 const KINDS = ['small', 'question', 'feature', 'unclear', 'plan', 'adjust', 'replan', 'built', 'review'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -58,11 +59,11 @@ function conventions(dir: string, agent: AgentName): string {
 }
 
 function history(messages: Message[]): string {
-  const lines = messages.flatMap((m) => m.kind === 'me' ? [`用户：${m.text}`] : m.kind === 'say' ? [`回复：${m.text}`] : m.kind === 'plan' ? [`给出的方案：${JSON.stringify(m.plan)}`] : m.kind === 'ask' ? [`问用户：${m.title}`] : m.kind === 'done' ? [`已完成：${m.title}`] : []).slice(-12);
+  const lines = messages.flatMap((m) => m.kind === 'me' ? [`用户：${m.text}${m.files?.length ? `（附了 ${m.files.map((f) => f.name).join('、')}）` : ''}`] : m.kind === 'say' ? [`回复：${m.text}`] : m.kind === 'plan' ? [`给出的方案：${JSON.stringify(m.plan)}`] : m.kind === 'ask' ? [`问用户：${m.title}`] : m.kind === 'done' ? [`已完成：${m.title}`] : []).slice(-12);
   return lines.length ? `这个任务之前的对话：\n${lines.join('\n').slice(-6000)}\n\n` : '';
 }
 
-interface Said { text: string; picked?: Picked; page: string }
+interface Said { text: string; picked?: Picked; page: string; files?: Attached[]; /** 文件已经放进副本 */ placed?: boolean }
 interface First extends Said { dir: string; agent: AgentName; before: Message[] }
 export const firstPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before) + nextPrompt(o);
 export const chatPrompt = (o: First & { big?: boolean; busy?: string }): string => conventions(o.dir, o.agent) + history(o.before) + said(o) + CHAT(o.busy ? FEATURE(o.busy) : PLAN) + (o.big ? '\n\n已经确认这不是小改动，请按 plan 或 unclear 来回答，不要用 small。' : '');
@@ -70,7 +71,7 @@ export const nextPrompt = (o: Said): string => said(o) + RULES;
 function said(o: Said): string {
   const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';
   const pick = o.picked ? `用户在页面上点选了这个位置：${o.picked.selector}\n${o.picked.html}\n` : '';
-  return `用户说：\n“${o.text}”\n\n${seen}${pick}${seen || pick ? '\n' : ''}`;
+  return `用户说：\n“${o.text}”\n\n${seen}${pick}${seen || pick ? '\n' : ''}${describe(o.files ?? [], !!o.placed)}`;
 }
 export const fixPrompt = (issues: string[]): string =>
   `Waylo 打开应用检查后发现：\n- ${issues.join('\n- ')}\n\n请修好这些问题，仍然只改和用户要求有关的地方。最后一行照旧写 JSON。`;
@@ -89,12 +90,12 @@ ${list(item.do)}
 `;
 }
 
-interface Doing { dir: string; agent: AgentName; plan: Plan; at: number; before: Message[]; extra?: string }
+interface Doing { dir: string; agent: AgentName; plan: Plan; at: number; before: Message[]; extra?: string; files: Attached[] }
 export function buildPrompt(o: Doing & { first: boolean; issues: string[]; notes: string[]; started: boolean }): string {
   const head = (o.first ? conventions(o.dir, o.agent) + history(o.before) : '') + planText(o.plan, o.at) + (o.first && o.started ? '\n这个任务已经做了一部分，请先看现在的代码，在它的基础上接着做。\n' : '');
   const fix = o.issues.length ? `\n检查后发现这些问题，请修好：\n${list(o.issues)}\n如果你确定某个问题不成立，就不要为它改代码，在 disagree 里用大白话写明理由。\n` : '';
   const more = o.notes.length ? `\n用户又补充了：\n${list(o.notes)}\n` : '';
-  return `${head}${fix}${more}${o.extra ? `\n用户对开发的特别要求：${o.extra}\n` : ''}
+  return `${head}${describe(o.files, true)}${fix}${more}${o.extra ? `\n用户对开发的特别要求：${o.extra}\n` : ''}
 请开发当前任务：
 - 只做当前任务，不要做方案里没有的，也不要提前做后面的任务。
 - 沿用项目现有的写法和样子。确实需要新组件时才加，写进 package.json 就行，Waylo 会安装。
@@ -107,12 +108,12 @@ export function buildPrompt(o: Doing & { first: boolean; issues: string[]; notes
 要问用户时，正文写问题，JSON 写 {"kind":"unclear"}`;
 }
 
-export function reviewPrompt(o: Doing & { diff: string; files: string[] }): string {
+export function reviewPrompt(o: Doing & { diff: string; changed: string[] }): string {
   return `${conventions(o.dir, o.agent)}${history(o.before)}${planText(o.plan, o.at)}
-当前任务已经做完，请你检查。你只提问题，不要修改任何文件。
+${describe(o.files, true)}当前任务已经做完，请你检查。你只提问题，不要修改任何文件。
 ${o.extra ? `用户对检查的特别要求：${o.extra}\n` : ''}
 改动的文件：
-${list(o.files)}
+${list(o.changed)}
 
 改动内容${o.diff.length > 60_000 ? '（太长，只列出前面一部分，其余请看文件）' : ''}：
 ${o.diff.slice(0, 60_000)}

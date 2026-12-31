@@ -44,8 +44,12 @@ export interface Row { text: string; state: 'run' | 'ok' | 'bad' }
 export interface Picked { label: string; selector: string; html: string }
 export interface Choice { id: string; name: string; sub: string }
 
+/** 用户粘贴或拖进来的文件；存好之后的位置 */
+export interface Upload { name: string; data: Uint8Array }
+export interface Attached { name: string; path: string }
+
 export type MessageBody =
-  | { kind: 'me'; text: string; picked?: string }
+  | { kind: 'me'; text: string; picked?: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'act'; who: AgentName | 'Waylo'; title: string; live: boolean; rows: Row[]; files: string[]; bad?: string }
   | { kind: 'note'; text: string }
@@ -78,7 +82,9 @@ export type EngineEvent =
   | { type: 'task'; task: Task }
   | { type: 'message'; message: Message }
   | { type: 'preview'; projectId: string; preview: PreviewState }
-  | { type: 'reload'; projectId: string; side: Side };
+  | { type: 'reload'; projectId: string; side: Side }
+  /** 点了系统通知，打开对应的任务 */
+  | { type: 'open'; projectId: string; taskId: string };
 
 export interface SendInput {
   projectId: string;
@@ -86,6 +92,7 @@ export interface SendInput {
   text: string;
   picked?: Picked;
   agent?: AgentName;
+  files?: Upload[];
   /** 用户正在看的页面，例如 /about */
   page: string;
 }

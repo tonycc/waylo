@@ -8,6 +8,7 @@ import { Readable, Writable } from 'node:stream';
 import type { AgentInfo, AgentName } from '../shared/types.ts';
 import { version } from '../../package.json' with { type: 'json' };
 import { childEnv } from './env.ts';
+import type { Picture } from './files.ts';
 import { end, run, start, which } from './proc.ts';
 
 const resolver = createRequire(import.meta.url);
@@ -30,7 +31,7 @@ export interface Launch {
 export interface Agent {
   readonly name: AgentName;
   readonly busy: boolean;
-  prompt(text: string, on: AgentEvents): Promise<{ text: string; stopped: boolean }>;
+  prompt(text: string, on: AgentEvents, pictures?: Picture[]): Promise<{ text: string; stopped: boolean }>;
   cancel(): Promise<void>;
   close(): Promise<void>;
 }
@@ -55,6 +56,8 @@ export class AcpAgent implements Agent {
   private dead: Promise<never>;
   private err = '';
   private session = '';
+  /** 能不能看图片 */
+  private sees = false;
   private text = '';
   /** 最后一次动作之后的文字才是回复，之前的是过程中的说明 */
   private cut = 0;
@@ -79,7 +82,8 @@ export class AcpAgent implements Agent {
   static async open(name: AgentName, cwd: string, launch: Launch): Promise<AcpAgent> {
     const a = new AcpAgent(name, cwd, launch);
     try {
-      await a.request('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'waylo', title: 'Waylo', version } });
+      const hello = await a.request('initialize', { protocolVersion: 1, clientCapabilities: {}, clientInfo: { name: 'waylo', title: 'Waylo', version } });
+      a.sees = !!hello.agentCapabilities?.promptCapabilities?.image;
       const s = await a.request('session/new', { cwd, mcpServers: [], ...(launch.meta && { _meta: launch.meta }) });
       a.session = s.sessionId;
       await a.setMode(s);
@@ -125,10 +129,10 @@ export class AcpAgent implements Agent {
     }
   }
 
-  async prompt(text: string, on: AgentEvents): Promise<{ text: string; stopped: boolean }> {
+  async prompt(text: string, on: AgentEvents, pictures: Picture[] = []): Promise<{ text: string; stopped: boolean }> {
     this.busy = true; this.on = on; this.text = ''; this.cut = 0;
     try {
-      const r = await this.request('session/prompt', { sessionId: this.session, prompt: [{ type: 'text', text }] }, TIMEOUT);
+      const r = await this.request('session/prompt', { sessionId: this.session, prompt: [{ type: 'text', text }, ...(this.sees ? pictures : []).map((p) => ({ type: 'image' as const, ...p }))] }, TIMEOUT);
       const reply = this.text.slice(this.cut);
       return { text: reply.trim() ? reply : this.text, stopped: r.stopReason === 'cancelled' };
     } catch (e) { throw explain(this.name, e); } finally { this.busy = false; this.on = undefined; this.tools.clear(); }

@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'nod
 import { cp } from 'node:fs/promises';
 import { dirname, join, matchesGlob } from 'node:path';
 import type { DiffFile } from '../shared/types.ts';
+import { PLACE } from './files.ts';
 import { GitError, git, names, tryGit } from './git.ts';
 import { run } from './proc.ts';
 import type { Recipe } from './detect.ts';
@@ -80,7 +81,7 @@ export class Workspace {
     ]);
     await git(this.dir, 'remote', 'remove', 'origin');
     const own = join(this.project, '.git', 'info', 'exclude');
-    const lines = [...EXCLUDE, 'node_modules/', ...(existsSync(own) ? readFileSync(own, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')) : [])];
+    const lines = [...EXCLUDE, PLACE + '/', 'node_modules/', ...(existsSync(own) ? readFileSync(own, 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')) : [])];
     exclude(this.store, lines); exclude(join(this.dir, '.git'), lines);
     await this.eng('read-tree', this.base);
   }

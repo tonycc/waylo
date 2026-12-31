@@ -54,6 +54,15 @@ try {
   await page.getByText('“慢慢做的人数”做好了，请你试一试').waitFor(); await page.getByRole('button', { name: '暂停', exact: true }).click(); await page.getByText('已暂停：').waitFor(); await shot('paused'); await page.locator('.flow').getByRole('button', { name: '接着走' }).click();
   await page.getByRole('button', { name: '可以，用上', disabled: false }).click(); await page.getByText('全部做完了').waitFor(); await page.locator('.flow').waitFor({ state: 'detached' }); await shot('flow-done');
   await page.getByRole('button', { name: '新任务' }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor();
+  // 粘贴截图、选文件，一起发给 AI；不在最前面时用系统通知提醒，点通知回到任务
+  await app.evaluate(({ Notification, BrowserWindow }) => { globalThis.told = []; Notification.isSupported = () => true; Notification.prototype.show = function () { globalThis.told.push(this); }; BrowserWindow.prototype.isFocused = () => false; });
+  await page.getByRole('button', { name: '新任务' }).click();
+  await page.getByLabel('想做什么、改什么').evaluate((el) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array([137, 80, 78, 71])], '截图.png', { type: 'image/png' })); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await page.getByLabel('选择要加的文件').setInputFiles({ name: '说明.txt', mimeType: 'text/plain', buffer: Buffer.from('周六上课') });
+  await page.getByRole('button', { name: '去掉：说明.txt' }).waitFor(); await shot('files');
+  await page.getByRole('button', { name: '发送' }).click(); await page.getByText('图片 1 张；看到了文字').waitFor(); assert.equal(await page.getByRole('button', { name: /^去掉：/ }).count(), 0); await shot('files-sent');
+  await page.getByRole('button', { name: '新任务' }).click(); await page.waitForTimeout(2000);
+  assert.equal(await app.evaluate(() => globalThis.told.at(-1).title), '“看一下我附上的文件”做完了'); await app.evaluate(() => globalThis.told.at(-1).emit('click')); await page.getByText('图片 1 张；看到了文字').waitFor();
   // 有没存档的改动：直接进入对话，说了要改什么以后再问
   writeFileSync(join(path, 'notes.md'), 'x');
   await page.getByRole('button', { name: '新任务' }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');

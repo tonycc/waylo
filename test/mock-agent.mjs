@@ -1,5 +1,5 @@
 // 测试用的假 agent：按用户的话做固定的改动，通过 ACP 通信
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 let cwd, slow; const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
 const update = (u) => out({ method: 'session/update', params: { sessionId: 's', update: u } });
@@ -7,11 +7,13 @@ const edit = (file, fn) => { const p = `${cwd}/${file}`; update({ sessionUpdate:
 const say = (text, json) => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${text}\n${json ? JSON.stringify(json) : ''}` } });
 createInterface({ input: process.stdin }).on('line', (l) => {
   const m = JSON.parse(l), ok = (result) => out({ id: m.id, result });
-  if (m.method === 'initialize') return ok({ protocolVersion: 1, agentCapabilities: {}, authMethods: [] });
+  if (m.method === 'initialize') return ok({ protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: true } }, authMethods: [] });
   if (m.method === 'session/new') { cwd = m.params.cwd; return ok({ sessionId: 's' }); }
   if (m.method === 'session/cancel') { if (slow) { out({ id: slow, result: { stopReason: 'cancelled' } }); slow = 0; } return; }
   if (m.method !== 'session/prompt') return;
   const all = m.params.prompt[0].text, t = all.match(/用户说：\n“([\s\S]*?)”/)?.[1] ?? '', done = () => ok({ stopReason: 'end_turn' }), small = (title, ...did) => { say('好了。', { kind: 'small', title, did }); done(); };
+  if (t.includes('附上的文件')) { say(`图片 ${m.params.prompt.filter((p) => p.type === 'image').length} 张；${/周六上课/.test(all) ? '看到了文字' : '没看到文字'}`, { kind: 'question' }); return done(); }
+  if (t.includes('换图标')) { if (all.includes('这一步只看不改')) { say('', { kind: 'small' }); return done(); } edit('logo.png', () => readdirSync(`${cwd}/.waylo/files`).join()); return small('换图标', '换了图标'); }
   // ---- 开发流程 ----
   if (all.includes('你只提问题，不要修改任何文件')) {
     const bug = readFileSync(`${cwd}/index.html`, 'utf8').includes('data-bug'); writeFileSync(`${cwd}/review.txt`, '检查时擅自写的');

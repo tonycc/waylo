@@ -23,7 +23,7 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
 function One({ m, live, web }: { m: Message; live: string[]; web: boolean }) {
   const [busy, setBusy] = useState(false);
   const act = (fn: () => Promise<unknown>) => { setBusy(true); void attempt(fn).finally(() => setBusy(false)); };
-  if (m.kind === 'me') return <div className="me">{m.picked && <><span className="chip"><Icon name="pick" />{m.picked}</span><br /></>}{m.text}</div>;
+  if (m.kind === 'me') return <div className="me">{m.picked && <><span className="chip"><Icon name="pick" />{m.picked}</span><br /></>}{m.files && <><span className="atts">{m.files.map((f) => <span className="chip" key={f.path}><Icon name="clip" />{f.name}</span>)}</span><br /></>}{m.text}</div>;
   if (m.kind === 'say') return <p className="say">{rich(m.text)}</p>;
   if (m.kind === 'note') return <div className="note"><Icon name="shield" /><p>{m.text}</p></div>;
   if (m.kind === 'act') return <Act m={m} />;

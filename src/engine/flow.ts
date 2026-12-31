@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AgentName, Message, Plan, Row, SendInput, Task } from '../shared/types.ts';
+import type { AgentName, Attached, Message, Plan, Row, SendInput, Task } from '../shared/types.ts';
 import { NeedLogin, type Agent } from './agent.ts';
 import { detect, installArgs } from './detect.ts';
+import { pictures, place } from './files.ts';
 import { SetupError, Stopped, listed, track, type Ask, type Desk, type Engine, type Run } from './engine.ts';
 import { run as exec } from './proc.ts';
 import { buildPrompt, flowChatPrompt, parse, reviewPrompt } from './prompts.ts';
@@ -161,7 +162,9 @@ export class Flows {
       if (d.agent?.name !== name) { await d.agent?.close(); d.agent = undefined; }
       const first = !d.agent; d.agent ??= await e.provider.open(name, d.ws.dir); signal.throwIfAborted();
       const notes = [...f.notes], was = d.ws.saved, rows = new Map<string, Row>();
-      const r = await d.agent.prompt(buildPrompt({ dir: d.ws.dir, agent: name, first, plan: f.plan, at: f.at, issues: f.issues, notes, extra: f.def.build.note, before: e.store.messages(id), started: d.ws.saved !== d.ws.base }), { text: () => {}, tool: (c) => { if (track(rows, c, d.ws.dir)) { act.rows = [...rows.values()]; e.put({ ...act }); } } });
+      // 新的会话要给全部文件；接着说时只在用户有补充时再给
+      const files = first || notes.length ? e.files(id) : []; place(files, d.ws.dir);
+      const r = await d.agent.prompt(buildPrompt({ files, dir: d.ws.dir, agent: name, first, plan: f.plan, at: f.at, issues: f.issues, notes, extra: f.def.build.note, before: e.store.messages(id), started: d.ws.saved !== d.ws.base }), { text: () => {}, tool: (c) => { if (track(rows, c, d.ws.dir)) { act.rows = [...rows.values()]; e.put({ ...act }); } } }, pictures(files));
       signal.throwIfAborted(); if (r.stopped) throw new Stopped();
       const a = parse(r.text), { kept, reverted } = await d.ws.enforce(true);
       if (kept.length) await d.ws.save(item.title);
@@ -219,8 +222,9 @@ export class Flows {
     let agent: Agent | undefined;
     try {
       agent = run.chat = await e.provider.open(name, d.ws.dir, true); signal.throwIfAborted();
-      const ask = async (text: string) => { const r = await agent!.prompt(text, { text: () => {}, tool: () => {} }); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
-      const text = reviewPrompt({ dir: d.ws.dir, agent: name, plan: f.plan, at: f.at, diff: await d.ws.patch(), files: await d.ws.changed(), extra: f.def.check.note, before: e.store.messages(id) });
+      const files = e.files(id), images = pictures(files); place(files, d.ws.dir);
+      const ask = async (text: string) => { const r = await agent!.prompt(text, { text: () => {}, tool: () => {} }, images.splice(0)); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
+      const text = reviewPrompt({ files, dir: d.ws.dir, agent: name, plan: f.plan, at: f.at, diff: await d.ws.patch(), changed: await d.ws.changed(), extra: f.def.check.note, before: e.store.messages(id) });
       let a = await ask(text);
       if (a.pass === undefined) a = await ask('请给出检查结论。最后一行照旧只写 JSON，要有 pass 和 issues。');
       await d.ws.enforce(false);
@@ -314,14 +318,14 @@ export class Flows {
 
   // ---------- 流程中说的话 ----------
   /** 先弄清楚这句话是什么，再决定怎么办。正在开发时也可以说，不用等。 */
-  say(f: Flow, input: SendInput): void {
+  say(f: Flow, input: SendInput, files?: Attached[]): void {
     const e = this.e, id = f.taskId;
-    e.post(id, { kind: 'me', text: input.text, picked: input.picked?.label });
+    e.post(id, { kind: 'me', text: input.text, picked: input.picked?.label, files });
     this.edit(id, (x) => { x.page = input.page; });
-    const go = (this.talks.get(id) ?? Promise.resolve()).then(() => this.talk(id, input)).catch((x: Error) => { if (!e.closing) { e.post(id, { kind: 'say', text: x instanceof NeedLogin ? `${x.message}，请登录后再说一次。` : `刚才这句话没有处理好，请再说一次。${x.message.slice(0, 200)}` }); this.again(id); } });
+    const go = (this.talks.get(id) ?? Promise.resolve()).then(() => this.talk(id, input, files)).catch((x: Error) => { if (!e.closing) { e.post(id, { kind: 'say', text: x instanceof NeedLogin ? `${x.message}，请登录后再说一次。` : `刚才这句话没有处理好，请再说一次。${x.message.slice(0, 200)}` }); this.again(id); } });
     this.talks.set(id, go);
   }
-  private async talk(id: string, input: SendInput) {
+  private async talk(id: string, input: SendInput, files: Attached[] = []) {
     const e = this.e; let f = this.of(id); if (!f || e.closing) return;
     const busy = (on: boolean) => { const t = e.task(id); e.set(t, { talking: on || undefined }); };
     busy(true);
@@ -333,7 +337,7 @@ export class Flows {
         let agent: Agent | undefined;
         try {
           agent = await e.provider.open(name, dir, true); this.chats.add(agent);
-          a = parse((await agent.prompt(flowChatPrompt({ ...input, dir, agent: name, plan: f.plan, at: f.at, step: NAMES[f.step], before: e.before(id) }), { text: () => {}, tool: () => {} })).text); break;
+          a = parse((await agent.prompt(flowChatPrompt({ ...input, files, dir, agent: name, plan: f.plan, at: f.at, step: NAMES[f.step], before: e.before(id) }), { text: () => {}, tool: () => {} }, pictures(files))).text); break;
         } catch (x) { if (i === names.length - 1 || e.closing) throw x; } finally { if (agent) this.chats.delete(agent); await agent?.close(); }
       }
     } finally { if (!e.closing) busy(false); }
@@ -342,7 +346,7 @@ export class Flows {
     const kind = a.kind === 'plan' ? 'replan' : f.ask?.kind === 'question' && a.kind === 'unclear' ? 'adjust' : a.kind;
     if (kind === 'feature') { e.store.addLater(f.projectId, input.text); say(a.text || '这是另一件事，先记到“以后再说”，不影响现在的进度。'); await e.pushView(f.projectId); this.again(id); return; }
     if (kind === 'adjust') {
-      this.edit(id, (x) => { x.notes.push(input.text + picked); });
+      this.edit(id, (x) => { x.notes.push(input.text + picked + (files.length ? `（附了 ${files.map((y) => y.name).join('、')}）` : '')); });
       say(live ? '好，这一点会加进现在的任务，当前这一步结束后就改。' : '好，这就改。改完会重新检查，再请你试。');
     } else if (kind === 'small') {
       this.edit(id, (x) => { x.small.push({ ...input, taskId: id }); });
