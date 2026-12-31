@@ -49,8 +49,8 @@ try {
   // 重新打开时直接回到上次的项目
   await app.close(); app = await launch(); page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => failures.push(e.message));
   await page.getByText('在“约课小站”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 2); await shot('again');
-  await page.locator('.pj', { hasText: '约课小站' }).locator('.lat').hover(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('“约课小站”已从列表移除').waitFor(); await page.getByText('在“第二个”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 1); assert.ok(existsSync(join(path, 'index.html')));
-  await page.locator('.pj .lat').hover(); await page.getByRole('button', { name: '从列表移除：第二个' }).click(); await page.getByText('还没有项目').waitFor(); await page.getByLabel('给项目起个名字').waitFor(); await shot('removed');
+  await page.locator('.pj', { hasText: '约课小站' }).locator('div.lat').hover(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('“约课小站”已从列表移除').waitFor(); await page.getByText('在“第二个”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 1); assert.ok(existsSync(join(path, 'index.html')));
+  await page.locator('.pj div.lat').hover(); await page.getByRole('button', { name: '从列表移除：第二个' }).click(); await page.getByText('还没有项目').waitFor(); await page.getByLabel('给项目起个名字').waitFor(); await shot('removed');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path); await page.getByRole('button', { name: '打开文件夹' }).click(); await page.locator('.pj ul .row').first().waitFor(); assert.equal(await page.locator('.pj ul .row em').count(), 1, '记录应该还在');
   assert.deepEqual(failures, []); console.log('新建项目测试通过');
 } catch (e) { console.error(failures.join('\n')); if (shots) await page?.screenshot({ path: join(shots, 'new-error.png') }).catch(() => {}); throw e; } finally { await app.close(); }

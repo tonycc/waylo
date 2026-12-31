@@ -41,7 +41,7 @@ async function go(text: string, wrap: (a: Agent, cwd: string) => Agent, onAsk: (
     }
   } finally { await engine.close(); }
 }
-const proxy = (a: Agent, prompt: Agent['prompt']): Agent => ({ name: a.name, get busy() { return a.busy; }, prompt, cancel: () => a.cancel(), close: () => a.close() });
+const proxy = (a: Agent, prompt: Agent['prompt']): Agent => ({ name: a.name, models: a.models, get busy() { return a.busy; }, prompt, cancel: () => a.cancel(), close: () => a.close() });
 
 describe.skipIf(!process.env.REAL).concurrent('真实的 AI', () => {
   test('检查能找出被改坏的保存功能，并退回修好', { timeout: 15 * 60_000 }, async () => {

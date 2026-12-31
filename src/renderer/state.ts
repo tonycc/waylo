@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Bridge } from '../preload/index.ts';
-import type { AgentInfo, AgentName, EngineApi, Message, Picked, Project, ProjectView, SendInput, Side, Task } from '../shared/types.ts';
+import type { AgentInfo, AgentName, EngineApi, Message, Picked, Project, ProjectView, SendInput, Settings, Side, Task } from '../shared/types.ts';
 
 declare global { interface Window { waylo: Bridge } }
 
@@ -31,8 +31,16 @@ export interface State {
   /** 粘贴或拖进来、还没发出去的文件 */
   files: File[];
   toast?: string;
+  settings: Settings;
+  /** 左侧栏是不是显示 */
+  nav: boolean;
+  /** 打开的设置页 */
+  tab?: Tab;
+  /** 盖在上面的小窗口 */
+  over?: { kind: 'keys' } | { kind: 'delete'; task: Task } | { kind: 'file'; projectId: string; file: string; x: number; y: number };
 }
-let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [] };
+export type Tab = 'way' | 'ai' | 'look';
+let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [], nav: true, settings: { off: [], personal: false, models: {}, detail: 'mid', theme: 'auto', notify: true, editor: 'system' } };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -43,6 +51,12 @@ export const seen = { page: '/' };
 
 let timer: number | undefined;
 export function toast(text: string) { set({ toast: text }); clearTimeout(timer); timer = window.setTimeout(() => set({ toast: undefined }), 4500); }
+/** 改一项设置；马上生效 */
+export function change(c: Partial<Settings>) { void attempt(() => call('saveSettings', c)); }
+/** AI 能不能选：能用，并且没有在设置里关掉 */
+export const usable = (s: State) => s.agents.filter((a) => (a.status === 'ready' || a.status === 'checking') && !s.settings.off.includes(a.name)).map((a) => a.name);
+/** 在鼠标的位置打开文件菜单；file 为空时是项目文件夹 */
+export function fileMenu(e: { clientX: number; clientY: number; currentTarget: Element }, file: string, projectId = state.view!.project.id) { const r = e.currentTarget.getBoundingClientRect(); set({ over: { kind: 'file', projectId, file, x: e.clientX || r.left, y: e.clientY || r.bottom } }); }
 
 export async function call<K extends keyof EngineApi>(method: K, ...args: Parameters<EngineApi[K]>): Promise<ReturnType<EngineApi[K]>> {
   const r = await window.waylo.call(method, args);
@@ -57,6 +71,8 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
 window.waylo.onEvent((e) => {
   const v = state.view;
   if (e.type === 'agents') set({ agents: e.agents });
+  else if (e.type === 'settings') set({ settings: e.settings });
+  else if (e.type === 'gone') set({ tasks: state.tasks.filter((t) => t.id !== e.taskId), ...(state.taskId === e.taskId && { taskId: undefined, messages: [], side: 'now' as const }) });
   else if (e.type === 'view') { if (e.view.project.id === v?.project.id) set({ view: e.view }); }
   else if (e.type === 'task') {
     const old = state.tasks.find((t) => t.id === e.task.id);
@@ -69,7 +85,7 @@ window.waylo.onEvent((e) => {
   } else if (e.type === 'preview') {
     if (v?.project.id !== e.projectId) return;
     set({ view: { ...v, previews: v.previews.map((p) => (p.side === e.preview.side ? e.preview : p)) } });
-  } else if (e.type === 'open') { if (e.taskId !== state.taskId) void goTo(e.projectId, e.taskId); }
+  } else if (e.type === 'open') { if (e.taskId !== state.taskId || state.tab) void goTo(e.projectId, e.taskId); }
   else if (e.projectId === v?.project.id) set({ reload: { ...state.reload, [e.side]: state.reload[e.side] + 1 } });
 });
 
@@ -113,7 +129,7 @@ async function enter(path: string, open: () => Promise<ProjectView>): Promise<bo
 }
 export async function pickFolder() { const path = await window.waylo.pickFolder(); if (path) await openProject(path); }
 export async function openTask(id?: string) {
-  set({ taskId: id, messages: [], creating: false, side: state.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now', picked: undefined, picking: false });
+  set({ taskId: id, messages: [], creating: false, tab: undefined, side: state.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now', picked: undefined, picking: false });
   if (!id) return;
   const messages = await attempt(() => call('messages', id));
   if (messages && state.taskId === id) set({ messages });

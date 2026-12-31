@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
-import { readDef } from '../src/engine/flow.ts';
+import { readDef } from '../src/engine/defs.ts';
 import { parse } from '../src/engine/prompts.ts';
 import type { AgentName, EngineEvent, Message, PageCheck, ProjectView, Task, WalkCheck, WalkResult } from '../src/shared/types.ts';
 import { project, sh, temp } from './fixture.ts';
@@ -13,7 +13,7 @@ forgetLauncher(process.env); vi.setConfig({ testTimeout: 20_000 });
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: string[], ready: AgentName[], view: ProjectView, asks: string[], walks: WalkCheck[], walk: (c: WalkCheck) => Promise<WalkResult>;
 const provider: AgentProvider = {
   check: async (n) => (ready.includes(n) ? 'ready' : 'missing'),
-  open: async (n, cwd, readOnly) => { opened.push(`${n}${readOnly ? '看' : '改'}`); const a = await AcpAgent.open(n, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: n }, modes: [], readOnly }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { if (!readOnly) asks.push(t); return say(t, ...x); }; return a; },
+  open: async (n, cwd, o) => { const readOnly = o?.readOnly; opened.push(`${n}${readOnly ? '看' : '改'}`); const a = await AcpAgent.open(n, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: n }, modes: [], ...o }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { if (!readOnly) asks.push(t); return say(t, ...x); }; return a; },
 };
 const checkPage = async (c: PageCheck) => { const html = await (await fetch(c.url)).text(); return { opened: true, errors: html.includes('throw new Error') ? ['坏了'] : [], overflow: false }; };
 const make = async () => {
@@ -110,8 +110,9 @@ test('改方案前先说清楚影响；另外的新功能记下来', async () =>
   await idle(id, 'waiting'); expect(tasks.get(id)!.flow).toBeUndefined(); expect(count()).toBe(1);
 });
 test('同一个项目一次只走一个流程', async () => {
-  const id = await begin('一'); await asked(id, '请你试一试'); const other = await send('让客人排候补'); await idle(other, 'done');
-  expect((await engine.openProject(path)).later).toHaveLength(1); expect((await engine.messages(other)).some((m) => m.kind === 'plan')).toBe(false); expect(tasks.get(id)!.flow).toBeDefined();
+  const id = await begin('一'); await asked(id, '请你试一试'); // 第二个功能照常给方案；开始后排队，前一个做完就自动开始
+  const other = await begin('二'); await idle(other, 'queued'); expect((await engine.messages(other)).at(-1)).toMatchObject({ kind: 'queue', name: '候补' }); expect(tasks.get(other)!.flow).toBeUndefined();
+  await pick(id, '请你试一试', 'use'); await asked(other, '请你试一试'); expect(page()).toContain('<p>一</p>'); await pick(other, '请你试一试', 'use'); await idle(other, 'done'); expect(page()).toContain('<p>一</p>'); expect(page()).toContain('<p>二</p>');
 });
 test('暂停后接着走；关掉再打开也能接着走', async () => {
   const id = await begin('慢'); await until('开发', () => events.some((e) => e.type === 'message' && e.message.kind === 'act' && e.message.rows.length > 0));
@@ -130,8 +131,9 @@ test('项目里有没存档的改动时，先问再开始', async () => {
 });
 test('流程写在文件里，写错时用默认流程', () => {
   const dir = join(root, 'def'); mkdirSync(join(dir, '.waylo/flows'), { recursive: true }); const file = join(dir, '.waylo/flows/feature.json');
-  expect(readDef(dir)).toMatchObject({ def: { build: { who: 'Claude' }, check: { who: 'Codex', max: 2 } } });
+  expect(readDef(dir)).toMatchObject({ def: { build: {}, check: { max: 2, review: true, walk: true }, proto: { when: 'auto' }, try: 'each', pr: false } });
   writeFileSync(file, '{"build":{"who":"Codex"},"check":{"who":"Claude","max":1}}'); expect(readDef(dir)).toMatchObject({ def: { build: { who: 'Codex' }, check: { who: 'Claude', max: 1, review: true } } });
+  writeFileSync(file, '{"prototype":false}'); expect(readDef(dir).def.proto.when).toBe('never');
   writeFileSync(file, '{"check":{"max":9}}'); expect(readDef(dir)).toMatchObject({ def: { check: { max: 2 } }, problem: '退回次数只能是 1 到 3' });
   writeFileSync(file, '{'); expect(readDef(dir).problem).toBe('文件格式不对');
 });

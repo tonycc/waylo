@@ -4,14 +4,15 @@ import { Icon, Mark } from './Icon.tsx';
 import { Messages } from './Messages.tsx';
 import { Preview } from './Preview.tsx';
 import { Begin, NoAgent, ProjectItem, STATUS } from './Projects.tsx';
-import { addFiles, attempt, call, closePanel, openPanel, openTask, pickFolder, send, set, toast, useStore } from './state.ts';
+import { stopNow } from './Over.tsx';
+import { addFiles, attempt, call, closePanel, openPanel, openTask, pickFolder, send, set, toast, usable, useStore } from './state.ts';
 
 /** 主界面：左边是全部项目和会话，右边是选中的会话 */
 export function Work() {
-  const s = useStore(), [nav, setNav] = useState(true), show = nav ? undefined : () => setNav(true);
+  const s = useStore(), show = s.nav ? undefined : () => set({ nav: true });
   return (
     <div className="work">
-      {nav && <Side hide={() => setNav(false)} />}
+      {s.nav && <Side hide={() => set({ nav: false })} />}
       {s.view && !s.creating ? <Session key={s.view.project.id} view={s.view} show={show} /> : <section className="chat home" aria-label="项目"><Bar title={s.creating || !s.projects.length ? '新建项目' : ''} show={show} /><Begin /></section>}
     </div>
   );
@@ -47,7 +48,7 @@ function Session({ view, show }: { view: ProjectView; show?: () => void }) {
 }
 
 function Side({ hide }: { hide: () => void }) {
-  const s = useStore(), view = s.view, ready = s.agents.filter((a) => a.status === 'ready');
+  const s = useStore(), view = s.view, off = s.settings.off, ready = s.agents.filter((a) => a.status === 'ready' && !off.includes(a.name));
   return (
     <nav className="side" aria-label="项目和会话">
       <div className="top"><span className="brand"><Mark name="Waylo" />Waylo</span><span className="grow" /><button type="button" className="ib" aria-label="收起侧栏" title="收起侧栏" onClick={hide}><Icon name="panelL" /></button></div>
@@ -62,7 +63,8 @@ function Side({ hide }: { hide: () => void }) {
           <li key={l.id} className="lat"><button type="button" className="row" title={l.text} onClick={() => { void openTask(); setTimeout(() => window.dispatchEvent(new CustomEvent('fill', { detail: l.text })), 50); }}><Icon name="clock" /><span className="cut">{l.text}</span></button>
             <button type="button" className="ib" aria-label={`删除：${l.text}`} title="删除" onClick={() => void attempt(() => call('removeLater', view.project.id, l.id))}><Icon name="x" /></button></li>))}</ul> : <p className="none">随口提到的想法会记在这里</p>}
       </>}
-      <div className="foot"><button type="button" className="row" title={`${s.agents.map((a) => `${a.name}：${STATUS[a.status]}`).join('\n')}\n点一下重新查看`} onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用${s.agents.filter((a) => a.status !== 'ready' && a.status !== 'checking').map((a) => `，${a.name} ${STATUS[a.status]}`).join('')}` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button></div>
+      <div className="foot"><button type="button" className="row" title={`${s.agents.map((a) => `${a.name}：${off.includes(a.name) ? '已经关掉' : STATUS[a.status]}`).join('\n')}\n点一下重新查看`} onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用${s.agents.filter((a) => !off.includes(a.name) && a.status !== 'ready' && a.status !== 'checking').map((a) => `，${a.name} ${STATUS[a.status]}`).join('')}` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button>
+        <div className="f2"><button type="button" className="row" onClick={() => set({ tab: 'way' })}><Icon name="tune" />设置</button><button type="button" className="ib" aria-label="快捷键" title="快捷键" onClick={() => set({ over: { kind: 'keys' } })}><Icon name="keyb" /></button></div></div>
     </nav>
   );
 }
@@ -70,35 +72,41 @@ function Side({ hide }: { hide: () => void }) {
 const MODES: [AgentName | undefined, string, string][] = [[undefined, '自动安排', '由 Waylo 选一个能用的'], ['Claude', '只用 Claude', '这次由 Claude 来改'], ['Codex', '只用 Codex', '这次由 Codex 来改']];
 
 function Composer({ view, task }: { view: ProjectView; task?: Task }) {
-  const s = useStore(), [text, setText] = useState(''), [menu, setMenu] = useState(false), [steps, setSteps] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLTextAreaElement>(null), pick = useRef<HTMLInputElement>(null);
+  const s = useStore(), [text, setText] = useState(''), [menu, setMenu] = useState<'who' | 'room'>(), [steps, setSteps] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLTextAreaElement>(null), pick = useRef<HTMLInputElement>(null);
   useEffect(() => { const f = (e: Event) => { setText((e as CustomEvent<string>).detail); box.current?.focus(); }; window.addEventListener('fill', f); return () => window.removeEventListener('fill', f); }, []);
   useEffect(() => { box.current?.focus(); }, [task?.id]);
-  useEffect(() => { if (!menu) return; const f = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.tools')) setMenu(false); }; window.addEventListener('pointerdown', f); return () => window.removeEventListener('pointerdown', f); }, [menu]);
+  useEffect(() => { if (!menu) return; const f = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.tools')) setMenu(undefined); }, k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMenu(undefined); } }; window.addEventListener('pointerdown', f); window.addEventListener('keydown', k, true); return () => { window.removeEventListener('pointerdown', f); window.removeEventListener('keydown', k, true); }; }, [menu]);
+  useEffect(() => { setMenu(undefined); }, [task?.id]);
   const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web' || view.fresh, mode = MODES.find((m) => m[0] === s.agent)!;
-  const usable = s.agents.filter((a) => a.status === 'ready' || a.status === 'checking').map((a) => a.name), shown = s.agent ? [s.agent] : usable;
-  const go = async () => { if (!(text.trim() || s.files.length) || busy || running) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
+  const can = usable(s), shown = s.agent ? [s.agent] : can, queued = task?.status === 'queued', empty = !text.trim() && !s.files.length;
+  const go = async () => { if (empty || busy) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
   return (
     <div className="col cw">
       {task?.flow && <Flow task={task} open={steps} toggle={() => setSteps(!steps)} />}
       <div className="comp">
         {s.picked && <div><button type="button" className="chip" aria-label="取消选中" onClick={() => set({ picked: undefined })}><Icon name="pick" />{s.picked.label}<Icon name="x" /></button></div>}
         {s.files.length > 0 && <div className="atts">{s.files.map((f, i) => <button type="button" className="chip" key={i} aria-label={`去掉：${f.name}`} onClick={() => set({ files: s.files.filter((x) => x !== f) })}><Icon name="clip" />{f.name}<Icon name="x" /></button>)}</div>}
-        <textarea ref={box} value={text} disabled={running} aria-label="想做什么、改什么" placeholder={running ? '正在做，想停下就点右边的方块' : flow ? '有问题或想法随时说，不会打断进度' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
+        <textarea ref={box} value={text} aria-label="想做什么、改什么" placeholder={queued ? '还想加什么，先写在这里' : running ? '想补充或纠正，直接说，不用停下' : flow ? '有问题或想法随时说，不会打断进度' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
           onPaste={(e) => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); addFiles(list); } }} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }} />
         <div className="tools">
-          <button type="button" className="tb" aria-expanded={menu} onClick={() => setMenu(!menu)}><span className="duo">{shown.map((a) => <Mark key={a} name={a} />)}</span>{mode[1]}<Icon name="down" /></button>
-          {web && <button type="button" className="tb" aria-pressed={s.picking} onClick={() => { if (!s.panel) openPanel(); set({ picking: !s.picking }); }}><Icon name="pick" />指给它看</button>}
-          <button type="button" className="tb" disabled={running} onClick={() => pick.current?.click()}><Icon name="clip" />加文件</button><input ref={pick} type="file" multiple hidden aria-label="选择要加的文件" onChange={(e) => { addFiles([...e.target.files ?? []]); e.target.value = ''; }} />
-          {menu && <div className="menu">{MODES.map(([id, name, sub]) => <button type="button" key={name} aria-pressed={id === s.agent} disabled={!!id && !usable.includes(id)} onClick={() => { set({ agent: id }); setMenu(false); }}><span>{name}<small>{id && !usable.includes(id) ? '这台电脑上现在用不了' : sub}</small></span>{id === s.agent && <Icon name="check" />}</button>)}</div>}
-          {task && !text && !s.files.length && (running || (flow?.state === 'active' && task.status === 'running')) ? <button type="button" className="send" aria-label={flow ? '暂停' : '先停下'} title={flow ? '暂停' : '先停下'} onClick={() => void attempt(() => call('stop', task.id))}><Icon name="stop" /></button>
-            : <>{task?.status === 'stopped' && !text && !s.files.length && <button type="button" className="btn go end" onClick={() => void attempt(() => call('resume', task.id))}>{flow ? '接着走' : '重新做'}</button>}
-              {(task?.status !== 'stopped' || text || s.files.length > 0) && <button type="button" className={`send${text.trim() || s.files.length ? '' : ' idle'}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}</>}
+          <button type="button" className="tb" aria-expanded={menu === 'who'} aria-label={mode[1]} title={mode[1]} onClick={() => setMenu(menu === 'who' ? undefined : 'who')}><span className="duo">{shown.map((a) => <Mark key={a} name={a} />)}</span><span className="tx">{mode[1]}</span><Icon name="down" /></button>
+          {web && <button type="button" className="tb" aria-label="指给它看" title="指给它看" aria-pressed={s.picking} onClick={() => { if (!s.panel) openPanel(); set({ picking: !s.picking }); }}><Icon name="pick" /><span className="tx">指给它看</span></button>}
+          <button type="button" className="tb" aria-label="加文件" title="加文件" onClick={() => pick.current?.click()}><Icon name="clip" /><span className="tx">加文件</span></button><input ref={pick} type="file" multiple hidden aria-label="选择要加的文件" onChange={(e) => { addFiles([...e.target.files ?? []]); e.target.value = ''; }} />
+          {menu === 'who' && <div className="menu">{MODES.map(([id, name, sub]) => <button type="button" key={name} aria-pressed={id === s.agent} disabled={!!id && !can.includes(id)} onClick={() => { set({ agent: id }); setMenu(undefined); }}><span>{name}<small>{id && !can.includes(id) ? (s.settings.off.includes(id) ? '已经在设置里关掉' : '这台电脑上现在用不了') : sub}</small></span>{id === s.agent && <Icon name="check" />}</button>)}</div>}
+          <span className="grow" />
+          {task?.room !== undefined && <button type="button" className={`tb mtb${task.room >= 80 ? ' hot' : ''}`} aria-label={`会话容量：已用 ${task.room}%`} title={`会话容量：已用 ${task.room}%`} aria-expanded={menu === 'room'} onClick={() => setMenu(menu === 'room' ? undefined : 'room')}><span className="tx">容量</span><Gauge at={task.room} /></button>}
+          {menu === 'room' && task?.room !== undefined && <div className="use uc" role="group" aria-label="会话容量"><div className="um"><p><strong>会话容量</strong><span className="grow" />已用 {task.room}%</p><Gauge at={task.room} /><small>快装满时，会自动整理前面的内容，不用另开会话。</small></div></div>}
+          {task && empty && (running || queued || (flow?.state === 'active' && task.status === 'running')) ? <button type="button" className="send" aria-label={queued ? '不再排队' : flow ? '暂停' : '先停下'} title={`${queued ? '不再排队' : flow ? '暂停' : '先停下'}（Esc）`} onClick={stopNow}><Icon name="stop" /></button>
+            : <>{task?.status === 'stopped' && empty && <button type="button" className="btn go end" onClick={() => void attempt(() => call('resume', task.id))}>{flow ? '接着走' : '重新做'}</button>}
+              {(task?.status !== 'stopped' || !empty) && <button type="button" className={`send${empty ? ' idle' : ''}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}</>}
         </div>
       </div>
       <Where view={view} />
     </div>
   );
 }
+
+const Gauge = ({ at }: { at: number }) => <span className={`gau${at >= 80 ? ' hot' : ''}`} aria-hidden="true"><i style={{ width: `${at}%` }} /></span>;
 
 /** 输入框下面：这个项目在哪个文件夹、哪个代码分支。只显示，不能在这里换 */
 function Where({ view }: { view: ProjectView }) {
@@ -125,7 +133,7 @@ function Where({ view }: { view: ProjectView }) {
 function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () => void }) {
   const preparing = useStore().messages.some((m) => m.kind === 'act' && m.live && m.title === '正在准备'), f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
   const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '';
-  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : now?.id === 'proto' ? '等你看原型' : '等你决定') : preparing ? '正在准备' : now?.id === 'proto' ? `${who} 正在做原型` : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
+  const text = task.status === 'queued' ? '排队中' : paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : now?.id === 'proto' ? '等你看原型' : '等你决定') : preparing ? '正在准备' : now?.id === 'proto' ? `${who} 正在做原型` : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : now?.id === 'pr' ? '正在提交 PR' : '准备请你试用';
   const cls = (i: number) => (i < task.stage ? 'done' : i === task.stage ? 'now' : 'next');
   return (
     <div className={`flow ${state}`}>

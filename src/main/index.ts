@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { join } from 'node:path';
 import type { CallResult, FromEngine, ToEngine } from '../shared/rpc.ts';
-import type { EngineEvent, Task } from '../shared/types.ts';
+import type { Editor, EngineEvent, FileAct, KeyPress, Task } from '../shared/types.ts';
+import { openFile } from './open.ts';
 import { checkPage } from './page-check.ts';
 import { walkPage } from './walk.ts';
 
@@ -18,14 +19,15 @@ const tell = (event: EngineEvent) => { if (win && !win.isDestroyed()) win.webCon
 /** 做过事、还没有提醒的任务 */
 const busy = new Set<string>(), waits = new Map<string, NodeJS.Timeout>(), notes = new Set<Notification>();
 /** 需要用户决定或做完时，如果 Waylo 不在最前面，就用系统通知提醒 */
+let notify = true;
 function remind(t: Task) {
   clearTimeout(waits.get(t.id));
-  if (t.status === 'running') { busy.add(t.id); return; }
+  if (t.status === 'running' || t.status === 'queued') { busy.add(t.id); return; }
   if (t.status === 'stopped') busy.delete(t.id);
   if (!busy.has(t.id)) return;
   // 流程在两步之间会短暂停一下，等状态稳定了再提醒
   waits.set(t.id, setTimeout(() => {
-    busy.delete(t.id); if (!win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
+    busy.delete(t.id); if (!notify || !win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
     const n = new Notification(t.status === 'waiting' ? { title: `“${t.title}”在等你`, body: '有一件事需要你看一下，再接着做。' } : { title: `“${t.title}”做完了`, body: '打开 Waylo 看看结果。' });
     n.on('click', () => { notes.delete(n); if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); tell({ type: 'open', projectId: t.projectId, taskId: t.id }); });
     // 系统不让发通知时（例如没有签名的开发版），改为让图标提醒
@@ -39,7 +41,7 @@ function startEngine() {
   ready = new Promise((done) => {
     engine.on('message', (m: FromEngine) => {
       if (m.type === 'ready') done();
-      else if (m.type === 'event') { tell(m.event); if (m.event.type === 'task') remind(m.event.task); }
+      else if (m.type === 'event') { tell(m.event); if (m.event.type === 'task') remind(m.event.task); else if (m.event.type === 'settings') notify = m.event.settings.notify; else if (m.event.type === 'gone') { clearTimeout(waits.get(m.event.taskId)); busy.delete(m.event.taskId); } }
       else if (m.type === 'reply') { calls.get(m.id)?.(m.error === undefined ? { ok: true, value: m.result } : { ok: false, error: m.error }); calls.delete(m.id); }
       else if (m.type === 'page') ('steps' in m.check ? walkPage(m.check) : checkPage(m.check)).then((result) => send({ type: 'page', id: m.id, result }), (e: Error) => send({ type: 'page', id: m.id, error: e.message }));
       else closed?.();
@@ -74,6 +76,12 @@ function createWindow() {
   });
   win.webContents.on('did-attach-webview', (_e, page) => {
     page.setWindowOpenHandler(({ url }) => { if (local(url)) void page.loadURL(url); else outside(url); return { action: 'deny' }; });
+    // 光标在预览里时，Waylo 的快捷键也能用
+    page.on('before-input-event', (e, k) => {
+      const mod = mac ? k.meta && !k.control : k.control && !k.meta; if (k.type !== 'keyDown' || !mod || k.alt) return;
+      if (k.shift ? !['BracketLeft', 'BracketRight', 'KeyB'].includes(k.code) : !['KeyN', 'KeyB', 'Slash'].includes(k.code)) return;
+      e.preventDefault(); win?.webContents.send('key', { key: k.key, code: k.code, mod, shift: k.shift, alt: k.alt } satisfies KeyPress);
+    });
     page.on('will-navigate', (e) => { if (!local(e.url)) { e.preventDefault(); outside(e.url); } });
   });
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL); else void win.loadFile(join(HERE, '../renderer/index.html'));
@@ -88,6 +96,9 @@ ipcMain.handle('pick-folder', async (_e, place?: boolean) => {
   const r = await dialog.showOpenDialog(win!, place ? { title: '新项目放在哪里', buttonLabel: '放在这里', properties: ['openDirectory', 'createDirectory'] } : { title: '选择你的项目所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
   return r.filePaths[0];
 });
+
+ipcMain.handle('file', (e, act: FileAct, path: string, editor: Editor) => (e.sender === win?.webContents ? openFile(act, path, editor) : undefined));
+ipcMain.handle('copy', (e, text: string) => { if (e.sender === win?.webContents) clipboard.writeText(String(text)); });
 
 app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
 app.on('window-all-closed', () => app.quit());

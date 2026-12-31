@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLACE, describe } from './files.ts';
-import type { Act, AgentName, Attached, Message, Picked, Plan, PlanItem, WalkStep } from '../shared/types.ts';
+import type { Act, AgentName, Attached, FlowDef, Message, Picked, Plan, PlanItem, WalkStep } from '../shared/types.ts';
 
 const KINDS = ['small', 'question', 'feature', 'unclear', 'plan', 'adjust', 'replan', 'built', 'review', 'look', 'steps', 'broken'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -54,7 +54,6 @@ const PLAN = `- plan（新功能，或其他更大的改动，例如增加页面
   要增加页面，或者大改现有页面的布局时，look 写 true，Waylo 会先请你做一个能点开看的原型给用户确认；其他情况写 false。
   正文最多写一句话，然后写这个 JSON：
   {"kind":"plan","plan":{"title":"不超过 12 个字的功能名","do":["做什么，用户能看懂"],"not":["这次不做什么"],"rules":[],"look":false,"items":[{"title":"任务名","do":["这个任务具体要做到什么"],"try":"做好后怎么试：打开哪里、点什么、应该看到什么"}]}}`;
-const FEATURE = (doing: string) => `- feature（新功能，或其他更大的改动，例如增加页面、保存新数据、改变操作方式、改登录或付款）：用一两句话说明要做什么、为什么不是小改动。现在正在做“${doing}”，这件事会先记下来。`;
 const BLANK = `- plan（用户说出了想做什么）：这是一个刚新建的空项目，要从零开始做。
   还有会影响做法的关键问题时，先按 unclear 只问一个；已经清楚，或者用户让你来定时，给出方案。已经有方案、用户又提了意见时，给出改好的完整方案。
   用户没有指明时，做成网页应用，用最简单可靠的做法，数据保存在用户自己的浏览器里，并在方案里说清楚这意味着什么（例如换一台电脑看不到）。用户要手机应用、桌面应用或命令行工具时照做，但在 not 里说明：现在还不能在 Waylo 里试用，要用平时的方式打开。
@@ -84,7 +83,8 @@ function history(messages: Message[], all = true): string {
 interface Said { text: string; picked?: Picked; page: string; files?: Attached[]; /** 文件已经放进副本 */ placed?: boolean }
 interface First extends Said { dir: string; agent: AgentName; before: Message[] }
 export const firstPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before, false) + nextPrompt(o);
-export const chatPrompt = (o: First & { big?: boolean; busy?: string; /** 刚新建的空项目 */ blank?: boolean }): string => conventions(o.dir, o.agent) + history(o.before) + said(o) + CHAT(o.busy ? FEATURE(o.busy) : o.blank ? BLANK : PLAN) + (o.blank ? '\n\n项目还是空的，没有可以小改的地方，不要用 small。' : o.big ? '\n\n已经确认这不是小改动，请按 plan 或 unclear 来回答，不要用 small。' : '');
+const SPLIT = { always: '至少分成 2 个任务，每个都能单独试用。', never: '不拆任务：items 里只写一个，把要做的都放进去。', auto: '' };
+export const chatPrompt = (o: First & { big?: boolean; /** 用户在流程设置里写的 */ note?: string; split?: FlowDef['split']; /** 刚新建的空项目 */ blank?: boolean }): string => conventions(o.dir, o.agent) + history(o.before) + said(o) + CHAT(o.blank ? BLANK : PLAN) + (o.note ? `\n\n给出方案时，用户的特别要求：${o.note}` : '') + (o.split && (o.split.when !== 'auto' || o.split.note) ? `\n\n分任务时：${SPLIT[o.split.when]}${o.split.note ?? ''}` : '') + (o.blank ? '\n\n项目还是空的，没有可以小改的地方，不要用 small。' : o.big ? '\n\n已经确认这不是小改动，请按 plan 或 unclear 来回答，不要用 small。' : '');
 export const nextPrompt = (o: Said): string => said(o) + RULES;
 function said(o: Said): string {
   const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';
@@ -93,6 +93,8 @@ function said(o: Said): string {
 }
 export const fixPrompt = (issues: string[]): string =>
   `Waylo 打开应用检查后发现：\n- ${issues.join('\n- ')}\n\n请修好这些问题，仍然只改和用户要求有关的地方。最后一行照旧写 JSON。`;
+
+export const morePrompt = (text: string): string => `\n\n用户在这期间又补充了：\n“${text}”\n请一起处理。`;
 
 // ---------- 开发流程 ----------
 const list = (a: string[]) => a.map((x) => `- ${x}`).join('\n');
@@ -129,7 +131,7 @@ ${describe(o.files, true)}${o.issues.length ? `打开原型后发现这些问题
 - 方案里的每个界面都要能看到，主要的按钮能点，点了能看到会变成什么样。内容用像真的一样的例子，不保存数据。
 - 只画方案里有的，不要加方案里没有的功能。
 - ${o.blank ? '样子简洁、好看、统一，' : '沿用项目现在的颜色、字体和写法，看起来是同一个应用，'}电脑和手机上都要能正常显示。
-
+${o.extra ? `\n用户对原型的特别要求：${o.extra}\n` : ''}
 用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
 回复的最后单独一行，只写 JSON：
 {"kind":"look","did":["有哪些界面，每条一句"],"how":"请用户看哪里、点什么"}
