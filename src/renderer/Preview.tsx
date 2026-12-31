@@ -3,33 +3,28 @@ import { useEffect, useRef, useState } from 'react';
 import type { DiffFile, PreviewState, ProjectView, Side, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
 import { KINDS } from './Projects.tsx';
-import { attempt, call, closePanel, fileMenu, openPanel, seen, set, useStore } from './state.ts';
+import { attempt, call, drawing, fileMenu, openPanel, seen, set, useStore } from './state.ts';
 
-export function Preview({ view, task, width }: { view: ProjectView; task?: Task; width: number }) {
-  const s = useStore(), [phone, setPhone] = useState(false), [again, setAgain] = useState(0);
-  const pane = s.panel?.pane, close = () => openPanel();
-  const both = view.fresh && (task?.status === 'running' || task?.status === 'waiting' || !!task?.flow), side: Side = both ? s.side : 'now', now = view.previews.find((p) => p.side === side)!;
-  const web = side === 'new' || view.project.kind === 'web';
-  // 打开窗口后才启动应用，平时不占内存
+/** 应用预览能看哪个版本。等用户看原型时，新版本就是原型，在“原型”里看 */
+export function useSides(view: ProjectView, task?: Task) {
+  const s = useStore(), proto = s.tasks.some((t) => t.projectId === view.project.id && drawing(t));
+  const both = view.fresh && !proto && (task?.status === 'running' || task?.status === 'waiting' || !!task?.flow), side: Side = both ? s.side : 'now';
+  return { both, side, web: side === 'new' || view.project.kind === 'web' };
+}
+
+export function App({ view, task, phone, on }: { view: ProjectView; task?: Task; phone: boolean; on: boolean }) {
+  const s = useStore(), [again, setAgain] = useState(0), { both, side, web } = useSides(view, task), now = view.previews.find((p) => p.side === side)!;
+  // 打开以后才启动应用，平时不占内存
   useEffect(() => { if (web && now.status === 'off') void attempt(() => call('openPreview', view.project.id, side)); }, [web, side, now.status, view.project.id]);
   useEffect(() => { void attempt(() => call('openPreview', view.project.id, side)); }, []);
-  return (
-    <section className="view" aria-label="应用预览" style={{ flexBasis: `${width}%` }}>
-      <div className="bar">
-        {both ? <div className="seg"><button type="button" aria-pressed={side === 'now'} onClick={() => set({ side: 'now' })}>现在的版本</button><button type="button" aria-pressed={side === 'new'} onClick={() => set({ side: 'new' })}>改之后</button></div> : <h1 className="cut">应用预览</h1>}
-        <span className="grow" />
-        {web && <><button type="button" className="ib opt1" aria-label="电脑宽度" title="电脑宽度" aria-pressed={!phone} onClick={() => setPhone(false)}><Icon name="desk" /></button><button type="button" className="ib opt1" aria-label="手机宽度" title="手机宽度" aria-pressed={phone} onClick={() => setPhone(true)}><Icon name="phone" /></button><span className="sep opt1" /></>}
-        <button type="button" className="tb" aria-label="技术详情" title="技术详情" aria-pressed={pane === 'tech'} onClick={() => openPanel({ pane: pane === 'tech' ? undefined : 'tech' })}><Icon name="code" /><span>技术详情</span></button>
-        <span className="sep" /><button type="button" className="ib" aria-label="关闭预览" title="关闭预览" onClick={closePanel}><Icon name="x" /></button>
-      </div>
-      {web && <div className="addr"><button type="button" className="ib" aria-label="刷新" title="刷新" disabled={now.status !== 'up'} onClick={() => setAgain(again + 1)}><Icon name="reload" /></button><span className="wh cut">{view.project.name}</span><span className={`pv0${side === 'new' ? ' draft' : now.status === 'up' ? '' : ' past'}`}>{side === 'new' ? '新版本，还没用上' : now.status === 'up' ? '正在使用' : '没有启动'}</span></div>}
-      <div className={`stage${phone ? ' ph' : ''}`}>
-        {view.previews.map((p) => p.status === 'up' && <Site key={p.url} view={view} preview={p} on={p.side === side} reload={s.reload[p.side] + again} />)}
-        {now.status !== 'up' && <Empty view={view} preview={now} web={web} />}
-      </div>
-      {pane === 'tech' && <Tech task={task} close={close} />}
-    </section>
-  );
+  return <>
+    {(web || both) && <div className="addr"><button type="button" className="ib" aria-label="刷新" title="刷新" disabled={now.status !== 'up'} onClick={() => setAgain(again + 1)}><Icon name="reload" /></button>{both ? <div className="seg"><button type="button" aria-pressed={side === 'now'} onClick={() => set({ side: 'now' })}>现在的版本</button><button type="button" aria-pressed={side === 'new'} onClick={() => set({ side: 'new' })}>改之后</button></div> : <span className="wh cut">{view.project.name}</span>}<span className={`pv0${side === 'new' ? ' draft' : now.status === 'up' ? '' : ' past'}`}>{side === 'new' ? '新版本，还没用上' : now.status === 'up' ? '正在使用' : '没有启动'}</span></div>}
+    <div className={`stage${phone ? ' ph' : ''}`}>
+      {view.previews.map((p) => p.status === 'up' && (p.side === 'now' || both) && <Site key={p.url} view={view} preview={p} on={on && p.side === side} reload={s.reload[p.side] + again} />)}
+      {now.status !== 'up' && <Empty view={view} preview={now} web={web} />}
+    </div>
+    {on && s.panel?.pane === 'tech' && <Tech task={task} close={() => openPanel({ tab: 'app' })} />}
+  </>;
 }
 
 function Empty({ view, preview, web }: { view: ProjectView; preview: PreviewState; web: boolean }) {

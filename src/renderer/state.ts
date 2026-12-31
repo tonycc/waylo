@@ -21,8 +21,13 @@ export interface State {
   agents: AgentInfo[];
   opening?: string;
   view?: ProjectView;
-  /** 预览窗口默认关闭，点对话里的链接才打开 */
-  panel?: { pane?: 'tech' };
+  /** 右边的侧面板，默认收起。点右上角的按钮或对话里的链接才打开 */
+  panel?: { tab: PanelTab; pane?: 'tech' };
+  /** 上次看的是哪个标签 */
+  last?: PanelTab;
+  /** 选中的原型和文档；空字表示看列表 */
+  look?: string;
+  doc?: string;
   /** 选中的会话；没有时显示“这次想做什么” */
   taskId?: string;
   messages: Message[];
@@ -40,6 +45,7 @@ export interface State {
   /** 盖在上面的小窗口 */
   over?: { kind: 'keys' } | { kind: 'delete'; task: Task } | { kind: 'file'; projectId: string; file: string; x: number; y: number };
 }
+export type PanelTab = 'app' | 'look' | 'docs';
 export type Tab = 'way' | 'ai' | 'look';
 let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, files: [], nav: true, settings: { off: [], personal: false, models: {}, detail: 'mid', theme: 'auto', notify: true, editor: 'system' } };
 const subs = new Set<() => void>();
@@ -129,7 +135,7 @@ async function enter(path: string, open: () => Promise<ProjectView>): Promise<bo
     const p = view.project, i = state.projects.findIndex((x) => x.id === p.id);
     set({ projects: p.id === FREE ? state.projects : i < 0 ? [p, ...state.projects] : state.projects.with(i, p), tasks: [...view.tasks, ...state.tasks.filter((t) => t.projectId !== p.id)], unfold: [...new Set([...state.unfold, p.id])] });
   }
-  set({ opening: undefined, ...(view && { view, creating: false, carry: undefined, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, files: [] }) });
+  set({ opening: undefined, ...(view && { view, creating: false, carry: undefined, panel: undefined, last: undefined, look: undefined, doc: undefined, taskId: undefined, messages: [], side: 'now' as const, files: [] }) });
   return !!view;
 }
 export async function pickFolder(carry?: State['carry']) { const path = await window.waylo.pickFolder(); if (path && await openProject(path) && carry) await placeTask(carry, state.view!.project.id); }
@@ -139,7 +145,13 @@ export async function openTask(id?: string) {
   const messages = await attempt(() => call('messages', id));
   if (messages && state.taskId === id) set({ messages });
 }
-export function openPanel(o: { side?: Side; pane?: 'tech' } = {}) { set({ panel: { pane: o.pane }, ...(o.side && { side: o.side }) }); }
+/** 正在做原型，或者在等用户看原型 */
+export const drawing = (t: Task) => !!t.flow && t.stages[t.stage]?.id === 'proto';
+/** 没有说看什么时，接着看上次的；第一次打开时，有原型要看就看原型，能预览的看应用，其他的看文档 */
+export function openPanel(o: { tab?: PanelTab; side?: Side; pane?: 'tech'; look?: string } = {}) {
+  const { project } = state.view!, tab = o.tab ?? (o.side || o.pane ? 'app' : state.last) ?? (state.tasks.some((t) => t.projectId === project.id && drawing(t)) ? 'look' : project.kind === 'web' ? 'app' : 'docs');
+  set({ panel: { tab, pane: o.pane }, last: tab, ...(o.side && { side: o.side }), ...(o.look && { look: o.look }) });
+}
 export function closePanel() { set({ panel: undefined }); void attempt(() => call('closePreview', state.view!.project.id)); }
 export function addFiles(list: File[]) {
   const files = [...state.files, ...list], big = list.find((f) => f.size > 20 * 1024 * 1024);

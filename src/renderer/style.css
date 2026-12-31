@@ -512,3 +512,27 @@ height:100vh;min-height:460px;display:flex;flex-direction:column;background:var(
 @container (max-width:470px){.wl .cf .tx{display:none}}
 @container (max-width:420px){.wl .fh small{display:none}}
 @container (max-width:340px){.wl .mtb{display:none}.wl .cw,.wl .log>.col{padding-left:10px;padding-right:10px}.wl .where{gap:9px}.wl .where .i{margin-right:4px}.wl .cf{gap:4px;padding-left:8px;padding-right:2px}.wl .cf .tb{padding:0 5px}.wl .cf .tb>.i{display:none}}
+
+/* 侧面板：应用预览、原型和文档 */
+.wl .view .tabp{flex:1;min-height:0;display:flex;flex-direction:column}
+.wl .view .tabp.off{position:absolute;inset:48px 0 0;visibility:hidden;pointer-events:none}
+.wl .addr .seg button{height:22px;padding:0 9px;font-size:12.5px}
+.wl .addr .wh{padding:0 4px}
+.wl .addr .lk{padding:0 4px;flex:none;font-size:12.5px}
+.wl .addr .grow+.pv0{margin-left:0;display:inline-flex}
+.wl .lib{flex:1;min-height:0;overflow-y:auto;padding:4px 12px 20px;border-top:1px solid var(--hair)}
+.wl .lib h2{font-size:12px;font-weight:500;color:var(--mu);padding:16px 10px 5px}
+.wl .lb{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border-radius:9px;text-align:left}
+.wl .lb:hover{background:var(--hover)}
+.wl .lb .grow{min-width:0;display:grid;line-height:1.45}
+.wl .lb strong{font-weight:400;font-size:14px}
+.wl .lb small{font-size:12.5px;color:var(--mu)}
+.wl .lb .i{color:var(--mu);flex:none}
+.wl .lb>.i:last-child{width:13px;height:13px}
+.wl .lb em{font-style:normal;font-size:12.5px;color:var(--go);white-space:nowrap}
+.wl .paper{flex:1;min-height:0;overflow-y:auto;user-select:text}
+.wl .paper article{max-width:720px;margin:0 auto;padding:22px 26px 44px;font-size:14.5px;line-height:1.7}
+.wl .paper .rich>*{animation:none}
+.wl .paper .rich h3{font-size:15px;padding-top:6px}
+.wl .paper .rich .hd1{font-size:21px;line-height:1.35;padding-top:0}
+.wl .paper .rich .hd2{font-size:17px;padding-top:12px}

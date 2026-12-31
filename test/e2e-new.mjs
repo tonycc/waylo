@@ -1,6 +1,6 @@
 // 端到端测试：在真实窗口里从零做一个新项目，用假 agent 走完原型、开发、检查、操作一遍和试用，再从列表移除
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
@@ -24,7 +24,7 @@ try {
 
   await say('做一个约课网页：忘存的报名'); await page.getByText('方案：约课网页').waitFor(); await page.getByText('名单只存在这台电脑的浏览器里').waitFor(); await shot('plan');
   await page.getByRole('button', { name: '按这个开始' }).click(); await page.getByText('先看看样子对不对').waitFor(); assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
-  await page.getByRole('button', { name: '打开预览，看新的样子' }).click(); await shows('原型：约课'); await shot('proto');
+  await page.getByRole('button', { name: '打开原型' }).click(); await shows('原型：约课'); await page.locator('.view').getByText('等你确认').waitFor(); await shot('proto');
   // 对话变窄时，项目名称和分支名要完整
   assert.deepEqual(await page.locator('.where').evaluate((e) => [...e.querySelectorAll('.wf .cut, .wb .cut')].map((x) => [x.textContent, x.scrollWidth <= x.clientWidth])), [['约课小站', true], ['main', true]]);
   // 预览打开后对话变窄，进度行里的文字和箭头不能叠在一起
@@ -35,10 +35,17 @@ try {
   await page.getByRole('button', { name: '开始操作' }).click();
   // 故意留下“点了没有保存”：要在请用户试用之前发现，并修好
   await page.getByText('第 2 步没有通过').waitFor(); await page.getByText('操作过一遍，2 步都通过').waitFor(); await page.getByText('“忘存的报名”做好了，请你试一试').waitFor(); assert.equal(await page.getByText('试用前，我先操作一遍').count(), 1, '步骤没变时不再问');
-  await shows('拉坯入门'); assert.doesNotMatch(await inside('document.body.innerText'), /测试小明/, '测试内容不能留在用户的预览里'); await shot('try');
+  await page.getByRole('button', { name: '打开预览，看新的样子' }).last().click(); await shows('拉坯入门'); assert.doesNotMatch(await inside('document.body.innerText'), /测试小明/, '测试内容不能留在用户的预览里'); await shot('try');
   await page.getByRole('button', { name: '可以，用上' }).click(); await page.getByText('做好了，已经用上').waitFor(); await page.locator('.flow').waitFor({ state: 'detached' }); await shows('拉坯入门'); await page.getByText('正在使用').waitFor(); await shot('done');
   assert.match(readFileSync(join(path, 'app.js'), 'utf8'), /localStorage\.setItem/); assert.deepEqual(readdirSync(path).sort(), ['.git', '.gitignore', 'app.js', 'index.html']); assert.equal(sh(path, 'status', '--porcelain'), '');
   for (const [text, want] of [['把标题改一下', '青石巷约课']]) { await say(text); await page.getByText('改好了，已经用上').waitFor(); await shows(want); }
+
+  // 用上以后，原型和方案还能在侧面板里找到；项目文件夹里的文档和原型也在
+  mkdirSync(join(path, 'docs/原型'), { recursive: true }); writeFileSync(join(path, 'docs/说明.md'), '---\na: 1\n---\n# 约课说明\n\n<p align="center">给客人看的</p>\n\n| 课 | 时间 |\n|---|---|\n| 拉坯 | 周六 |\n\n见 [首页](../index.html)'); writeFileSync(join(path, 'docs/原型/首页 草稿.html'), '<h1>草稿</h1>'); await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: '文档', exact: true }).click(); await page.getByRole('region', { name: '方案' }).getByRole('button', { name: /约课网页/ }).waitFor(); await shot('docs'); await page.locator('.lb', { hasText: '说明.md' }).click(); await page.locator('.paper td', { hasText: '拉坯' }).waitFor(); assert.doesNotMatch(await page.locator('.paper').innerText(), /align|a: 1/); await page.locator('.paper .fl[title^="index.html"]').waitFor(); await shot('doc');
+  await page.getByRole('button', { name: '返回列表' }).click(); await page.locator('.lb', { hasText: '约课网页' }).click(); await page.locator('.paper').getByText('名单只存在这台电脑的浏览器里').waitFor(); await shot('plan-done');
+  await page.getByRole('button', { name: '原型', exact: true }).click(); await shows('标题再大一点'); await page.getByRole('button', { name: '返回列表' }).click(); await page.locator('.lb').nth(1).waitFor(); await shot('looks'); await page.locator('.lb', { hasText: '首页 草稿' }).click(); await shows('草稿'); await page.getByRole('button', { name: '返回列表' }).click(); await page.locator('.lb', { hasText: '约课网页' }).click(); await shows('原型：约课'); await shot('look');
+  rmSync(join(path, 'docs'), { recursive: true }); await page.getByRole('button', { name: '应用预览', exact: true }).click();
 
   // 左侧列出全部项目和各自的会话，点会话直接切换
   const side = page.locator('.side'), proj = (name) => page.locator('.pj', { has: page.getByRole('button', { name: `收起：${name}` }).or(page.getByRole('button', { name: `展开：${name}` })) });

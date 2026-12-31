@@ -31,20 +31,20 @@ const ITEM = /^(\s*)(?:([-*+·])|(\d{1,3})[.)、])\s+(.*)$/, ROW = /^\s*\|?.*\|.
 const cells = (l: string) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 
 interface Li { text: string[]; sub: Block[] }
-type Block = { k: 'p' | 'q'; text: string[] } | { k: 'h'; text: string } | { k: 'code'; lang: string; text: string } | { k: 'table'; head: string[]; rows: string[][] } | { k: 'list'; start?: number; items: Li[] } | { k: 'hr' };
+type Block = { k: 'p' | 'q'; text: string[] } | { k: 'h'; text: string; /** 第几级标题 */ n: number } | { k: 'code'; lang: string; text: string } | { k: 'table'; head: string[]; rows: string[][] } | { k: 'list'; start?: number; items: Li[] } | { k: 'hr' };
 
 /** 把回复拆成标题、段落、列表、表格和代码。只认常见的写法，其余按原文显示 */
 export function blocks(src: string): Block[] {
   const all = src.replace(/\r\n?/g, '\n').split('\n'), out: Block[] = []; let i = 0;
   while (i < all.length) {
-    const l = all[i]!, fence = l.match(/^\s*(`{3,}|~{3,})\s*([\w+#.-]*)/), head = l.match(/^\s{0,3}#{1,6}\s+(.*?)\s*#*$/), item = l.match(ITEM);
+    const l = all[i]!, fence = l.match(/^\s*(`{3,}|~{3,})\s*([\w+#.-]*)/), head = l.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*$/), item = l.match(ITEM);
     if (!l.trim()) { i++; continue; }
     if (fence) {
       const body: string[] = [], pad = l.match(/^\s*/)![0].length; i++;
       while (i < all.length && !new RegExp(`^\\s*${fence[1]![0] === '`' ? '`' : '~'}{${fence[1]!.length},}\\s*$`).test(all[i]!)) body.push(all[i++]!.replace(new RegExp(`^\\s{0,${pad}}`), ''));
       i++; out.push({ k: 'code', lang: fence[2]!, text: body.join('\n') }); continue;
     }
-    if (head) { out.push({ k: 'h', text: head[1]! }); i++; continue; }
+    if (head) { out.push({ k: 'h', text: head[2]!, n: head[1]!.length }); i++; continue; }
     if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(l)) { out.push({ k: 'hr' }); i++; continue; }
     if (ROW.test(l) && RULE.test(all[i + 1] ?? '')) {
       const top = cells(l), rows: string[][] = []; i += 2;
@@ -74,7 +74,7 @@ export function blocks(src: string): Block[] {
 
 function Show({ list }: { list: Block[] }): ReactNode {
   return list.map((b, i) => {
-    if (b.k === 'h') return <h3 key={i}>{inline(b.text)}</h3>;
+    if (b.k === 'h') return <h3 className={`hd${b.n}`} key={i}>{inline(b.text)}</h3>;
     if (b.k === 'hr') return <hr key={i} />;
     if (b.k === 'q') return <blockquote key={i}>{lines(b.text)}</blockquote>;
     if (b.k === 'code') return <div className="cd" key={i}><div><span>{b.lang || '代码'}</span><button type="button" className="lk" onClick={() => copy(b.text, '代码已经复制')}><Icon name="copy" />复制</button></div><pre>{b.text}</pre></div>;
