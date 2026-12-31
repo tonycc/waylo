@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FlowInfo, Message, ProjectView, Task } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
 import { FileLink, Rich } from './Rich.tsx';
-import { attempt, call, openPanel, useStore } from './state.ts';
+import { attempt, call, openPanel, pickFolder, placeTask, set, useStore } from './state.ts';
 
 export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   const s = useStore(), log = useRef<HTMLDivElement>(null), stick = useRef(true), top = useRef(0);
@@ -33,12 +33,26 @@ function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: 
       <div className="opts last">{m.choices.map((c) => <button type="button" className="opt" key={c.id} aria-pressed={m.picked === c.id} disabled={!!m.picked || busy} onClick={() => act(() => call('answer', m.taskId, m.id, c.id))}><i /><span>{c.name}<small>{c.sub}</small></span></button>)}</div></div>
   );
   if (m.kind === 'plan') return <PlanCard m={m} task={task} />;
+  if (m.kind === 'place') return <Place m={m} />;
   const on = live.includes(m.commit);
   return (
     <div className="card"><div className={`dh${on ? '' : ' off'}`}><Icon name="okc" /><h2>{on ? m.title : '这次改动已经回退'}</h2></div>
       {m.before && m.after && <div className="ba"><figure><img src={m.before} alt="改之前的页面" /><figcaption>改之前</figcaption></figure><figure><img src={m.after} alt="改之后的页面" /><figcaption>改之后</figcaption></figure></div>}
       <ul className="facts">{m.rows.map((r) => <li key={r}>{r}</li>)}</ul>
       <div className="acts">{on && <button type="button" className="btn" disabled={busy} onClick={() => act(() => call('goBack', m.taskId, m.id))}><Icon name="undo" />回退到这次改动之前</button>}<span className="grow" />{web && <button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
+  );
+}
+
+/** 不带项目的会话要动手时，选放在哪个项目里做 */
+function Place({ m }: { m: Extract<Message, { kind: 'place' }> }) {
+  const s = useStore(), [busy, setBusy] = useState(false), at = { taskId: m.taskId, messageId: m.id };
+  if (m.picked) return m.picked === '-' ? null : <div className="note"><Icon name="folder" /><p>已经放进“{m.picked}”，接着在这里做。</p></div>;
+  const act = (fn: () => Promise<unknown>) => { setBusy(true); void fn().finally(() => setBusy(false)); }, off = busy || !!s.opening;
+  return (
+    <div className="card"><h2>要放在哪个项目里做？</h2><p>选好以后，这个会话会移到那个项目里，马上接着做。</p>
+      <div className="opts last">{s.projects.map((p) => <button type="button" className="opt" key={p.id} disabled={off} onClick={() => act(() => placeTask(at, p.id))}><i /><span>{p.name}<small>{p.path}</small></span></button>)}
+        <button type="button" className="opt" disabled={off} onClick={() => set({ creating: true, carry: at })}><i /><span>新建项目<small>从头做一个新的</small></span></button>
+        <button type="button" className="opt" disabled={off} onClick={() => act(() => pickFolder(at))}><i /><span>打开文件夹<small>项目在电脑上，还没有加到 Waylo</small></span></button></div></div>
   );
 }
 

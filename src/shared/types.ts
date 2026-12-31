@@ -9,6 +9,9 @@ export interface AgentInfo {
   status: 'checking' | 'ready' | 'login' | 'missing' | 'broken';
 }
 
+/** 不带项目的会话归在这个编号下。它不是真的项目，不会出现在项目列表里 */
+export const FREE = 'free';
+
 export interface Project {
   id: string;
   path: string;
@@ -21,10 +24,8 @@ export interface Project {
   removed?: boolean;
 }
 
-/** 项目在电脑上的位置和现在的代码分支 */
+/** 项目现在的代码分支 */
 export interface Where {
-  /** 个人文件夹写成 ~ */
-  folder: string;
   /** none：还没有用 Git；loose：没有停在任何分支上 */
   state: 'branch' | 'none' | 'loose';
   branch?: string;
@@ -82,6 +83,8 @@ export type MessageBody =
   /** 在排队。name：在等哪个会话；over：已经开始或取消 */
   | { kind: 'queue'; name: string; over?: boolean }
   | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 准备操作的步骤；self 表示留给用户自己试 */ steps?: { text: string; self?: boolean }[]; /** 请用户确认回退时，要回退的那条消息 */ back?: string }
+  /** 不带项目的会话要动手时，请用户选一个项目。picked：选了哪个，- 表示不用选了 */
+  | { kind: 'place'; agent?: AgentName; picked?: string }
   | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
   | { kind: 'done'; title: string; /** 这次改动的名字 */ name?: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
@@ -171,6 +174,10 @@ export interface EngineApi {
   init(): { projects: Project[]; tasks: Task[]; agents: AgentInfo[]; place: string; settings: Settings };
   refreshAgents(): void;
   openProject(path: string): ProjectView;
+  /** 不带项目的会话 */
+  openFree(): ProjectView;
+  /** 把不带项目的会话放进一个项目，接着做刚才说的事 */
+  placeTask(taskId: string, messageId: string, projectId: string): void;
   /** 在 place 里新建一个文件夹，存下第一个版本，再打开它 */
   createProject(name: string, place: string): ProjectView;
   /** 只从列表移除，不动电脑上的文件，记录也留着 */
@@ -181,6 +188,7 @@ export interface EngineApi {
   removeTask(taskId: string): void;
   send(input: SendInput): { taskId: string };
   stop(taskId: string): void;
+  /** 暂停的流程接着走 */
   resume(taskId: string): void;
   /** 放弃正在走的流程，会先请用户确认 */
   drop(taskId: string): void;

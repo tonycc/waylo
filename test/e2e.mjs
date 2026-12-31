@@ -20,13 +20,14 @@ try {
   const page = await app.firstWindow(); page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${++n}-${name}.png`) }); } };
+  const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
   const say = async (text) => { await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); };
   await page.locator('.side .foot').getByText('可以用').waitFor(); await shot('start');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
   await page.getByRole('button', { name: '打开文件夹' }).click(); await page.getByLabel('想做什么、改什么').waitFor(); await shot('home');
   assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
-  // 输入框下面显示文件夹和分支；在别的工具里换了分支，回到窗口时更新
-  await page.getByLabel(`项目文件夹：${path}`).waitFor(); await page.getByLabel('代码分支：main', { exact: true }).waitFor();
+  // 输入框下面显示项目名称和分支，点名称看目录；在别的工具里换了分支，回到窗口时更新
+  await page.getByRole('button', { name: '项目：booking，看项目目录' }).click(); await page.locator('.fm').getByText(path, { exact: true }).waitFor(); await shot('folder'); await page.keyboard.press('Escape'); await page.getByLabel('代码分支：main', { exact: true }).waitFor();
   sh(path, 'switch', '-qc', 'try-a-very-long-branch-name/for-the-waiting-list-on-the-booking-page'); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByLabel(/^代码分支：try-a/).waitFor(); await shot('branch');
   assert.ok(await page.locator('.where').evaluate((el) => el.scrollWidth <= el.clientWidth && el.lastElementChild.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1), '分支名太长时不应该超出');
   sh(path, 'switch', '-q', 'main'); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByLabel('代码分支：main', { exact: true }).waitFor();
@@ -44,14 +45,14 @@ try {
   await page.locator('.acts').getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '关闭预览' }).click();
   await page.getByRole('button', { name: '回退到这次改动之前' }).click(); await page.getByText('这次改动已经回退').waitFor(); assert.match(html(), /#1f3c93/);
 
-  await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('改坏它');
+  await fresh(); await say('改坏它');
   await page.getByText('改好了，已经用上').waitFor(); await page.locator('.acth').click(); await page.getByText('检查发现 2 个问题').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
-  await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
+  await fresh(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
   await page.getByRole('button', { name: '打开预览，看新的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
   await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('项目还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
-  await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); assert.equal(await page.locator('.item').count(), 2); await shot('question');
+  await fresh(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); assert.equal(await page.locator('.item').count(), 2); await shot('question');
   // 新功能：确认方案后走一次流程，开发时可以继续说话
-  await page.getByRole('button', { name: '关闭预览' }).click(); await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('做功能：留错的候补按钮、慢慢做的人数、不要的'); await page.getByText('方案：候补').waitFor(); assert.equal(await page.locator('.flow').count(), 0, '确认前不应该显示流程'); await shot('plan');
+  await page.getByRole('button', { name: '关闭预览' }).click(); await fresh(); await say('做功能：留错的候补按钮、慢慢做的人数、不要的'); await page.getByText('方案：候补').waitFor(); assert.equal(await page.locator('.flow').count(), 0, '确认前不应该显示流程'); await shot('plan');
   await page.getByRole('button', { name: '这次不做“不要的”' }).click(); await page.getByRole('button', { name: '按这个开始' }).click(); await page.locator('.flow').waitFor();
   await page.getByText('试用前，我先操作一遍').waitFor(); await page.getByRole('button', { name: '我自己试' }).click();
   await page.getByText('“留错的候补按钮”做好了，请你试一试').waitFor(); await page.getByText('发现 1 个问题').waitFor(); assert.doesNotMatch(html(), /候补按钮/); await page.locator('.fh').click(); await shot('try');
@@ -61,19 +62,19 @@ try {
   await page.getByRole('button', { name: '我自己试', disabled: false }).click();
   await page.getByText('“慢慢做的人数”做好了，请你试一试').waitFor(); await page.getByRole('button', { name: '暂停', exact: true }).click(); await page.getByText('已暂停：').waitFor(); await shot('paused'); await page.locator('.flow').getByRole('button', { name: '接着走' }).click();
   await page.getByRole('button', { name: '可以，用上', disabled: false }).click(); await page.getByText('全部做完了').waitFor(); await page.locator('.flow').waitFor({ state: 'detached' }); await shot('flow-done');
-  await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor();
+  await fresh(); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor();
   // 粘贴截图、选文件，一起发给 AI；不在最前面时用系统通知提醒，点通知回到任务
   await app.evaluate(({ Notification, BrowserWindow }) => { globalThis.told = []; Notification.isSupported = () => true; Notification.prototype.show = function () { globalThis.told.push(this); }; BrowserWindow.prototype.isFocused = () => false; });
-  await page.getByRole('button', { name: '新会话', exact: true }).click();
+  await fresh();
   await page.getByLabel('想做什么、改什么').evaluate((el) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array([137, 80, 78, 71])], '截图.png', { type: 'image/png' })); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   await page.getByLabel('选择要加的文件').setInputFiles({ name: '说明.txt', mimeType: 'text/plain', buffer: Buffer.from('周六上课') });
   await page.getByRole('button', { name: '去掉：说明.txt' }).waitFor(); await shot('files');
   await page.getByRole('button', { name: '发送' }).click(); await page.getByText('图片 1 张；看到了文字').waitFor(); assert.equal(await page.getByRole('button', { name: /^去掉：/ }).count(), 0); await shot('files-sent');
-  await page.getByRole('button', { name: '新会话', exact: true }).click(); await page.waitForTimeout(2000);
+  await fresh(); await page.waitForTimeout(2000);
   assert.equal(await app.evaluate(() => globalThis.told.at(-1).title), '“看一下我附上的文件”做完了'); await app.evaluate(() => globalThis.told.at(-1).emit('click')); await page.getByText('图片 1 张；看到了文字').waitFor();
   // 有没存档的改动：直接进入对话，说了要改什么以后再问
   writeFileSync(join(path, 'notes.md'), 'x');
-  await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');
+  await fresh(); await say('改标题'); await page.getByText('你有 1 处改动还没有存档').waitFor(); await shot('unsaved');
   await page.getByRole('button', { name: '存好并继续' }).click(); await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /青石巷约课/);
   assert.deepEqual(failures, []); console.log('端到端测试通过');
 } catch (e) { console.error(failures.join('\n')); throw e; } finally { await app.close(); }

@@ -13,6 +13,7 @@ try {
   page = await app.firstWindow(); page.setDefaultTimeout(15000); page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `set-${++n}-${name}.png`) }); } };
   const box = page.getByLabel('想做什么、改什么'), say = async (text) => { await box.fill(text); await page.keyboard.press('Enter'); }, flow = () => JSON.parse(readFileSync(join(path, '.waylo/flows/feature.json'), 'utf8'));
+  const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
   const wait = async (what, fn) => { for (let i = 0; i < 100; i++) { try { if (await fn()) return; } catch { /* 还没好 */ } await page.waitForTimeout(80); } throw new Error(`等太久了：${what}`); };
   await app.evaluate(({ dialog, shell }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); globalThis.did = []; shell.openPath = async (x) => { globalThis.did.push(['open', x]); return ''; }; shell.showItemInFolder = (x) => { globalThis.did.push(['show', x]); }; }, path);
   await page.getByRole('button', { name: '打开它的文件夹' }).click();
@@ -41,13 +42,22 @@ try {
   await page.keyboard.press(`${mod}+/`); await page.getByRole('dialog', { name: '快捷键' }).waitFor(); await shot('keys'); await page.keyboard.press('Escape'); assert.equal(await page.getByRole('dialog').count(), 0); await page.getByRole('button', { name: '回到会话' }).click(); await box.waitFor();
 
   // 正在改时补充要求；同一个项目的第二个改动排队，自动开始
-  await say('现在用的模型是什么'); await page.getByText('现在用 fast。').waitFor(); await page.keyboard.press(`${mod}+n`); await page.getByText('这次想做什么？').waitFor();
+  await say('现在用的模型是什么'); await page.getByText('现在用 fast。').waitFor(); await fresh();
   await say('把按钮等一会改成绿色'); await page.locator('.log .spin').first().waitFor(); await say('现在有多少门课'); await page.getByText('做完手上这一步就看').waitFor(); await shot('more');
-  await page.keyboard.press(`${mod}+n`); await say('把标题改一下'); await page.getByText('排队中。').waitFor(); await shot('queue'); await page.getByText('改好了，已经用上').waitFor(); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /青石巷约课/);
+  await fresh(); await say('把标题改一下'); await page.getByText('排队中。').waitFor(); await shot('queue'); await page.getByText('改好了，已经用上').waitFor(); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /青石巷约课/);
   await page.getByText('动了这些文件').waitFor(); await page.keyboard.press(`${mod}+Shift+BracketRight`); await page.getByText('已经看到').waitFor(); await page.getByText('现在有 3 门课。').waitFor(); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /#1f7a4d/);
-  await page.keyboard.press(`${mod}+n`); await say('改很久'); await page.locator('.log .spin').first().waitFor(); await page.keyboard.press('Escape'); await page.getByText('已经停下，项目没有受影响。').waitFor();
+  await fresh(); await say('改很久'); await page.locator('.log .spin').first().waitFor(); await page.keyboard.press('Escape'); await page.getByText('已经停下，项目没有受影响。').waitFor();
+  // 停下后也只有“发送”；说“继续”就接着做刚才的事
+  assert.equal(await page.getByRole('button', { name: '重新做' }).count(), 0); await page.getByRole('button', { name: '发送' }).waitFor(); assert.equal(await page.locator('.ses em', { hasText: /停下|完成/ }).count(), 0); await say('继续'); await page.locator('.log .acth', { hasText: '正在改' }).waitFor(); await page.keyboard.press('Escape'); await wait('又停下', async () => await page.getByText('已经停下，项目没有受影响。').count() === 2);
   // 确认方案时可以选自己的流程
-  await page.keyboard.press(`${mod}+n`); await say('做功能：一'); await page.getByLabel('用哪套流程').selectOption({ label: '只改文案' }); await shot('pick');
+  await fresh(); await say('做功能：一'); await page.getByLabel('用哪套流程').selectOption({ label: '只改文案' }); await shot('pick');
+
+  // 不带项目的会话：先聊，要动手时选一个项目，会话移过去接着做
+  await page.keyboard.press(`${mod}+n`); await page.locator('.bar h1', { hasText: '新会话' }).waitFor(); assert.equal(await page.locator('.where').innerText(), ''); await shot('free'); await say('开课前要准备什么'); await page.getByText('先想好时间和人数。').waitFor(); assert.equal(await page.locator('.free .ses').count(), 1); await page.keyboard.press(`${mod}+Shift+KeyB`); assert.equal(await page.locator('.view').count(), 0);
+  await say('把按钮改成绿色'); await page.getByText('要放在哪个项目里做？').waitFor(); await shot('place'); await page.locator('.opt', { hasText: 'booking' }).click(); await page.getByText('已经放进“booking”').waitFor(); await wait('移到项目里', async () => await page.locator('.free').count() === 0 && await page.locator('.wf').innerText() === 'booking'); await page.getByText('没有改动').or(page.getByText('改好了，已经用上')).first().waitFor(); await shot('placed');
+  // 新建一个项目再放进去
+  await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('做一个约课网页：能报名'); await page.locator('.opt', { hasText: '新建项目' }).click(); await page.getByLabel('给项目起个名字').fill('约课小站'); await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, root); await page.getByRole('button', { name: '换个位置' }).click(); await page.getByText(`放在 ${root}`).waitFor(); await page.getByRole('button', { name: '新建', exact: true }).click(); await page.getByText('方案：约课网页').waitFor(); assert.equal(await page.locator('.wf').innerText(), '约课小站'); assert.equal(await page.locator('.free').count(), 0);
+  await page.locator('.pj ul .row', { hasText: '候补' }).click(); await page.getByText('方案：候补').waitFor();
 
   // 快捷键开关左侧栏和预览；光标在预览里也能用
   await page.keyboard.press(`${mod}+b`); await page.locator('.side').waitFor({ state: 'detached' }); await page.keyboard.press(`${mod}+b`); await page.locator('.side').waitFor();

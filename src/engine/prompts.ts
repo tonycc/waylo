@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { PLACE, describe } from './files.ts';
 import type { Act, AgentName, Attached, FlowDef, Message, Picked, Plan, PlanItem, WalkStep } from '../shared/types.ts';
 
-const KINDS = ['small', 'question', 'feature', 'unclear', 'plan', 'adjust', 'replan', 'built', 'review', 'look', 'steps', 'broken'] as const;
+const KINDS = ['small', 'question', 'feature', 'unclear', 'plan', 'adjust', 'replan', 'built', 'review', 'look', 'steps', 'broken', 'project'] as const;
 export type Kind = (typeof KINDS)[number];
 export interface Answer {
   kind?: Kind; title?: string; did: string[]; text: string;
@@ -47,6 +47,16 @@ ${big}
 用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
 回复的最后只写一个 JSON。plan 用它自己的格式，其他用：
 {"kind":"question","title":"不超过 12 个字的任务名"}`;
+/** 不带项目的会话：只聊，不动手 */
+const FREE_CHAT = `这个会话没有选项目，当前文件夹是空的，不用找文件，也不要写任何文件。
+请先判断这句话属于哪一种：
+- question（提问、讨论，或者聊还没定下来的想法）：直接给出答案或建议。
+- project（想让你动手：做一个应用或网页，或者改某个项目的界面、代码）：不要动手，只用一句话说明你理解的要做什么。Waylo 会请用户选放在哪个项目里做，你不用问。
+- unclear（看不出想要什么）：只问一个最关键的问题。
+
+用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
+回复的最后单独一行，只写这个 JSON：
+{"kind":"question","title":"不超过 12 个字的会话名"}`;
 const PLAN = `- plan（新功能，或其他更大的改动，例如增加页面、保存新数据、改变操作方式、改登录或付款）：先看相关的文件和之前的对话。
   还有会影响做法的关键问题时，先按 unclear 只问一个；已经清楚，或者用户让你来定时，给出方案。已经有方案、用户又提了意见时，给出改好的完整方案。
   方案只写用户要的，不要自己加功能；你觉得有用但用户没提的，写进 not。内容少就只分一个任务，最多 5 个；每个任务做完都能单独打开试用，后面的任务可以用到前面的。
@@ -85,6 +95,7 @@ interface First extends Said { dir: string; agent: AgentName; before: Message[] 
 export const firstPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before, false) + nextPrompt(o);
 const SPLIT = { always: '至少分成 2 个任务，每个都能单独试用。', never: '不拆任务：items 里只写一个，把要做的都放进去。', auto: '' };
 export const chatPrompt = (o: First & { big?: boolean; /** 用户在流程设置里写的 */ note?: string; split?: FlowDef['split']; /** 刚新建的空项目 */ blank?: boolean }): string => conventions(o.dir, o.agent) + history(o.before) + said(o) + CHAT(o.blank ? BLANK : PLAN) + (o.note ? `\n\n给出方案时，用户的特别要求：${o.note}` : '') + (o.split && (o.split.when !== 'auto' || o.split.note) ? `\n\n分任务时：${SPLIT[o.split.when]}${o.split.note ?? ''}` : '') + (o.blank ? '\n\n项目还是空的，没有可以小改的地方，不要用 small。' : o.big ? '\n\n已经确认这不是小改动，请按 plan 或 unclear 来回答，不要用 small。' : '');
+export const freePrompt = (o: Said & { before: Message[] }): string => history(o.before) + said(o) + FREE_CHAT;
 export const nextPrompt = (o: Said): string => said(o) + RULES;
 function said(o: Said): string {
   const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';

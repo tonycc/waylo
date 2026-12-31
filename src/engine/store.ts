@@ -42,7 +42,7 @@ export class Store {
   allTasks(): Task[] { return this.data('SELECT data FROM tasks'); }
   task(id: string): Task | undefined { return this.data<Task>('SELECT data FROM tasks WHERE id = ?', id)[0]; }
   saveTask(t: Task): void {
-    this.db.prepare('INSERT INTO tasks VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, data = excluded.data').run(t.id, t.projectId, t.updatedAt, JSON.stringify(t));
+    this.db.prepare('INSERT INTO tasks VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, updated_at = excluded.updated_at, data = excluded.data').run(t.id, t.projectId, t.updatedAt, JSON.stringify(t));
   }
 
   removeTask(id: string): void { this.db.prepare('DELETE FROM tasks WHERE id = ?').run(id); }

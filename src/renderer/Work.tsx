@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { FREE } from '../shared/types.ts';
 import type { AgentName, ProjectView, Task, Where as Place } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
 import { Messages } from './Messages.tsx';
 import { Preview } from './Preview.tsx';
-import { Begin, NoAgent, ProjectItem, STATUS } from './Projects.tsx';
+import { Begin, FreeList, NoAgent, ProjectItem, STATUS } from './Projects.tsx';
 import { stopNow } from './Over.tsx';
-import { addFiles, attempt, call, closePanel, openPanel, openTask, pickFolder, send, set, toast, usable, useStore } from './state.ts';
+import { addFiles, attempt, call, closePanel, fileMenu, goTo, openPanel, openTask, pickFolder, send, set, toast, usable, useStore } from './state.ts';
 
 /** 主界面：左边是全部项目和会话，右边是选中的会话 */
 export function Work() {
@@ -23,17 +24,17 @@ function Bar({ title, show }: { title: string; show?: () => void }) {
 
 function Session({ view, show }: { view: ProjectView; show?: () => void }) {
   const s = useStore(), [width, setWidth] = useState(56), [over, setOver] = useState(false);
-  const task = s.tasks.find((t) => t.id === s.taskId), box = useRef<HTMLDivElement>(null);
+  const task = s.tasks.find((t) => t.id === s.taskId), free = view.project.id === FREE, box = useRef<HTMLDivElement>(null);
   const resize = (x: number) => { const r = box.current!.getBoundingClientRect(); setWidth(Math.min(72, Math.max(30, ((r.right - x) / r.width) * 100))); };
   return (
     <div className="main" ref={box}>
       <section className={`chat${task ? '' : ' home'}`} aria-label="聊天" onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
         onDrop={(e) => { e.preventDefault(); setOver(false); const list = [...e.dataTransfer.items].flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : i.getAsFile() ?? [])); if (list.length < e.dataTransfer.items.length) toast('不能加文件夹，请选里面的文件'); addFiles(list); }}>
         {over && <div className="drop">松开后加到这句话里</div>}
-        <Bar title={task?.title ?? `在“${view.project.name}”里开始新会话`} show={show} />
+        <Bar title={task?.title ?? (free ? '新会话' : `在“${view.project.name}”里开始新会话`)} show={show} />
         {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>{view.blank ? '想做一个什么？' : '这次想做什么？'}</h2></div></div>}
         <Composer view={view} task={task} />
-        {!task && <div className="col sugs"><p className="tip">{view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</>}</p><NoAgent /></div>}
+        {!task && <div className="col sugs"><p className="tip">{free ? <>这个会话不带项目，可以先聊想法、问问题。要动手做的时候，会请你选一个项目，或者新建一个。</> : view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</>}</p><NoAgent /></div>}
       </section>
       {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
@@ -52,12 +53,13 @@ function Side({ hide }: { hide: () => void }) {
   return (
     <nav className="side" aria-label="项目和会话">
       <div className="top"><span className="brand"><Mark name="Waylo" />Waylo</span><span className="grow" /><button type="button" className="ib" aria-label="收起侧栏" title="收起侧栏" onClick={hide}><Icon name="panelL" /></button></div>
-      {view && <button type="button" className="row" title={`在“${view.project.name}”里`} onClick={() => void openTask()}><Icon name="compose" />新会话</button>}
-      <button type="button" className="row" disabled={!!s.opening} onClick={() => { if (s.panel) closePanel(); set({ creating: true }); }}><Icon name="spark" />新建项目</button>
+      <button type="button" className="row" title="不带项目。要在项目里开始，点项目旁边的按钮" disabled={!!s.opening} onClick={() => void goTo(FREE)}><Icon name="compose" />新会话</button>
+      <button type="button" className="row" disabled={!!s.opening} onClick={() => { if (s.panel) closePanel(); set({ creating: true, carry: undefined }); }}><Icon name="spark" />新建项目</button>
       <button type="button" className="row" disabled={!!s.opening} title="电脑上已有的项目" onClick={() => void pickFolder()}><Icon name="folder" />打开文件夹</button>
+      <FreeList />
       <h2>项目</h2>
       {s.projects.length ? <ul className="pjs">{s.projects.map((p) => <ProjectItem key={p.id} p={p} />)}</ul> : <p className="none">还没有项目</p>}
-      {view && <>
+      {view && view.project.id !== FREE && <>
         <h2 className="cut">“{view.project.name}”以后再说</h2>
         {view.later.length ? <ul>{view.later.map((l) => (
           <li key={l.id} className="lat"><button type="button" className="row" title={l.text} onClick={() => { void openTask(); setTimeout(() => window.dispatchEvent(new CustomEvent('fill', { detail: l.text })), 50); }}><Icon name="clock" /><span className="cut">{l.text}</span></button>
@@ -86,7 +88,7 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
       <div className="comp">
         {s.picked && <div><button type="button" className="chip" aria-label="取消选中" onClick={() => set({ picked: undefined })}><Icon name="pick" />{s.picked.label}<Icon name="x" /></button></div>}
         {s.files.length > 0 && <div className="atts">{s.files.map((f, i) => <button type="button" className="chip" key={i} aria-label={`去掉：${f.name}`} onClick={() => set({ files: s.files.filter((x) => x !== f) })}><Icon name="clip" />{f.name}<Icon name="x" /></button>)}</div>}
-        <textarea ref={box} value={text} aria-label="想做什么、改什么" placeholder={queued ? '还想加什么，先写在这里' : running ? '想补充或纠正，直接说，不用停下' : flow ? '有问题或想法随时说，不会打断进度' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
+        <textarea ref={box} value={text} aria-label="想做什么、改什么" placeholder={queued ? '还想加什么，先写在这里' : running ? '想补充或纠正，直接说，不用停下' : task?.status === 'stopped' ? '想接着做，说“继续”就行' : flow ? '有问题或想法随时说，不会打断进度' : view.project.id === FREE ? '想聊什么、想做什么，直接说' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
           onPaste={(e) => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); addFiles(list); } }} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }} />
         <div className="tools">
           <button type="button" className="tb" aria-expanded={menu === 'who'} aria-label={mode[1]} title={mode[1]} onClick={() => setMenu(menu === 'who' ? undefined : 'who')}><span className="duo">{shown.map((a) => <Mark key={a} name={a} />)}</span><span className="tx">{mode[1]}</span><Icon name="down" /></button>
@@ -97,18 +99,17 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
           {task?.room !== undefined && <button type="button" className={`tb mtb${task.room >= 80 ? ' hot' : ''}`} aria-label={`会话容量：已用 ${task.room}%`} title={`会话容量：已用 ${task.room}%`} aria-expanded={menu === 'room'} onClick={() => setMenu(menu === 'room' ? undefined : 'room')}><span className="tx">容量</span><Gauge at={task.room} /></button>}
           {menu === 'room' && task?.room !== undefined && <div className="use uc" role="group" aria-label="会话容量"><div className="um"><p><strong>会话容量</strong><span className="grow" />已用 {task.room}%</p><Gauge at={task.room} /><small>快装满时，会自动整理前面的内容，不用另开会话。</small></div></div>}
           {task && empty && (running || queued || (flow?.state === 'active' && task.status === 'running')) ? <button type="button" className="send" aria-label={queued ? '不再排队' : flow ? '暂停' : '先停下'} title={`${queued ? '不再排队' : flow ? '暂停' : '先停下'}（Esc）`} onClick={stopNow}><Icon name="stop" /></button>
-            : <>{task?.status === 'stopped' && empty && <button type="button" className="btn go end" onClick={() => void attempt(() => call('resume', task.id))}>{flow ? '接着走' : '重新做'}</button>}
-              {(task?.status !== 'stopped' || !empty) && <button type="button" className={`send${empty ? ' idle' : ''}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}</>}
+            : <button type="button" className={`send${empty ? ' idle' : ''}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}
         </div>
       </div>
-      <Where view={view} />
+      {view.project.id === FREE ? <div className="where" /> : <Where view={view} />}
     </div>
   );
 }
 
 const Gauge = ({ at }: { at: number }) => <span className={`gau${at >= 80 ? ' hot' : ''}`} aria-hidden="true"><i style={{ width: `${at}%` }} /></span>;
 
-/** 输入框下面：这个项目在哪个文件夹、哪个代码分支。只显示，不能在这里换 */
+/** 输入框下面：现在的项目和代码分支。点项目名称看它的目录；分支只显示，不能在这里换 */
 function Where({ view }: { view: ProjectView }) {
   const [at, setAt] = useState<Place>(), id = view.project.id;
   // 项目有变化时重新读；用户在别的工具里换了分支，回到 Waylo 时也重新读
@@ -119,11 +120,10 @@ function Where({ view }: { view: ProjectView }) {
     return () => { off = true; window.removeEventListener('focus', read); };
   }, [id, view]);
   if (!at) return <div className="where" />;
-  // 位置太长时省略前面的部分，最后的文件夹名一直看得到
-  const cut = Math.max(at.folder.lastIndexOf('/'), at.folder.lastIndexOf('\\')) + 1, branch = at.state === 'branch' ? at.branch : at.state === 'loose' ? '没有停在分支上' : '还没有代码分支';
+  const branch = at.state === 'branch' ? at.branch : at.state === 'loose' ? '没有停在分支上' : '还没有代码分支';
   return (
     <div className="where">
-      <span className="wf" title={`项目文件夹：${view.project.path}`} aria-label={`项目文件夹：${view.project.path}`} role="note"><Icon name="folder" /><span className="cut">{at.folder.slice(0, cut)}</span><span className="cut">{at.folder.slice(cut)}</span></span>
+      <button type="button" className="wf" title="看项目目录" aria-label={`项目：${view.project.name}，看项目目录`} aria-haspopup="menu" onClick={(e) => fileMenu(e, '', id)}><Icon name="folder" /><span className="cut">{view.project.name}</span></button>
       <span className="wb" title={at.state === 'branch' ? `代码分支：${branch}` : branch} aria-label={at.state === 'branch' ? `代码分支：${branch}` : branch} role="note"><Icon name="branch" /><span className="cut">{branch}</span></span>
     </div>
   );
@@ -139,7 +139,7 @@ function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () =>
     <div className={`flow ${state}`}>
       {open && <><ol>{task.stages.map((p, i) => <li key={p.id} className={cls(i)}><i>{i < task.stage && <Icon name="check" />}</i><strong>{p.name}</strong><span>{p.who}</span></li>)}</ol>
         <div className="fa">{paused ? <button type="button" className="lk go" onClick={() => void attempt(() => call('resume', task.id))}>接着走</button> : <button type="button" className="lk go" onClick={() => void attempt(() => call('stop', task.id))}>暂停</button>}<button type="button" className="lk" onClick={() => void attempt(() => call('drop', task.id))}>放弃</button></div></>}
-      <button type="button" className="fh" aria-expanded={open} onClick={toggle}><i className="dot" /><strong className="cut">{text}{f.name && `：${f.name}`}</strong><span className="grow" /><span className="sg" aria-hidden="true">{task.stages.map((p, i) => <i key={p.id} className={cls(i)} />)}</span><small>第 {f.at + 1} 个任务，共 {f.count} 个</small><Icon name="up" /></button>
+      <div className="fr">{paused && !open && task.status === 'stopped' && <button type="button" className="lk go" onClick={() => void attempt(() => call('resume', task.id))}>接着走</button>}<button type="button" className="fh" aria-expanded={open} onClick={toggle}><i className="dot" /><strong className="cut">{text}{f.name && `：${f.name}`}</strong><span className="grow" /><span className="sg" aria-hidden="true">{task.stages.map((p, i) => <i key={p.id} className={cls(i)} />)}</span><small>第 {f.at + 1} 个任务，共 {f.count} 个</small><Icon name="up" /></button></div>
     </div>
   );
 }

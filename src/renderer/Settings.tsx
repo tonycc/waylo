@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FREE } from '../shared/types.ts';
 import type { AgentName, Detail, Editor, FlowDef, FlowInfo, ModelInfo, Settings as All, When } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
 import { STATUS } from './Projects.tsx';
@@ -37,7 +38,7 @@ const STEPS: StepInfo[] = [
 const WHEN: Record<When, string> = { always: '总是有', auto: '需要时才有', never: '不要' };
 
 function Way() {
-  const s = useStore(), p = s.view?.project, [list, setList] = useState<FlowInfo[]>(), [id, setId] = useState('feature'), [at, setAt] = useState<StepId>('build'), turn = useRef(0);
+  const s = useStore(), p = s.view?.project.id === FREE ? undefined : s.view?.project, [list, setList] = useState<FlowInfo[]>(), [id, setId] = useState('feature'), [at, setAt] = useState<StepId>('build'), turn = useRef(0);
   useEffect(() => { let on = true; if (p) void attempt(() => call('flowDefs', p.id)).then((l) => { if (on && l) setList(l); }); return () => { on = false; }; }, [p?.id]);
   const lead = <><h1>工作方式</h1><p className="lead">默认就能用，不改也没关系。想多检查一遍，或者换个 AI 来做，可以在这里调整。{p && `这里的设置只用在“${p.name}”，存在它的文件夹里。`}</p></>;
   if (!p) return <>{lead}<p className="mu">先打开一个项目，才能调整它的工作方式。</p></>;

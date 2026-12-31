@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FREE } from '../shared/types.ts';
 import type { AgentInfo, AppKind, Project, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
 import { attempt, call, createProject, fileMenu, fold, goTo, pickFolder, removeProject, set, useStore } from './state.ts';
@@ -35,8 +36,8 @@ export function Begin() {
     <div className="log mid"><div className="col begin">
       <h2>{s.creating || first ? '从一个想法开始' : '从左边选一个项目'}</h2>
       {(s.creating || first) && <>
-        <div className="group"><NewProject cancel={first ? undefined : () => set({ creating: false })} /></div>
-        {first && <p className="tip">电脑上已经有项目？<button type="button" className="lk go" disabled={!!s.opening} onClick={() => void pickFolder()}>打开它的文件夹</button></p>}
+        <div className="group"><NewProject cancel={first && !s.carry ? undefined : () => set({ creating: false, carry: undefined })} /></div>
+        {first && !s.carry && <p className="tip">电脑上已经有项目？<button type="button" className="lk go" disabled={!!s.opening} onClick={() => void pickFolder()}>打开它的文件夹</button></p>}
       </>}
       <NoAgent />
     </div></div>
@@ -51,11 +52,17 @@ export function NoAgent() {
 }
 
 const FEW = 5;
+/** 选中的会话排在后面时也要看得到 */
+const some = (tasks: Task[], all: boolean, id?: string) => (all || tasks.length <= FEW + 1 ? tasks : tasks.filter((t, i) => i < FEW || t.id === id));
+/** 左侧不带项目的会话 */
+export function FreeList() {
+  const s = useStore(), [all, setAll] = useState(false), tasks = s.tasks.filter((t) => t.projectId === FREE); if (!tasks.length) return null;
+  return <><h2>不带项目的会话</h2><ul className="free">{some(tasks, all, s.taskId).map((t) => <Session key={t.id} t={t} on={!s.creating && t.id === s.taskId} />)}{tasks.length > FEW + 1 && <li><button type="button" className="row more" onClick={() => setAll(!all)}>{all ? '收起' : `显示全部 ${tasks.length} 个会话`}</button></li>}</ul></>;
+}
 /** 左侧的一个项目和它的会话 */
 export function ProjectItem({ p }: { p: Project }) {
   const s = useStore(), [all, setAll] = useState(false), here = s.view?.project.id === p.id, open = s.unfold.includes(p.id), tasks = s.tasks.filter((t) => t.projectId === p.id);
-  // 选中的会话排在后面时也要看得到
-  const shown = all || tasks.length <= FEW + 1 ? tasks : tasks.filter((t, i) => i < FEW || t.id === s.taskId), waits = tasks.some((t) => t.status === 'waiting'), runs = tasks.some((t) => t.status === 'running' || t.status === 'queued');
+  const shown = some(tasks, all, s.taskId), waits = tasks.some((t) => t.status === 'waiting'), runs = tasks.some((t) => t.status === 'running' || t.status === 'queued');
   return (
     <li className="pj">
       <div className={`lat${here ? ' here' : ''}`}>
@@ -79,8 +86,7 @@ function Session({ t, on }: { t: Task; on: boolean }) {
   if (name !== undefined) return <li className="ren"><input value={name} autoFocus maxLength={40} aria-label="会话的名字" onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setName(undefined); } }} /></li>;
   return (
     <li className="lat ses"><button type="button" className="row" aria-current={on} title={t.title} disabled={!!s.opening} onClick={() => void goTo(t.projectId, t.id)} onDoubleClick={() => setName(t.title)}>
-      {t.status === 'running' ? <span className="st0"><span className="spin" /></span> : t.status === 'waiting' ? <span className="st0 ask" /> : <Icon name={t.status === 'queued' ? 'clock' : t.status === 'stopped' ? 'ring' : 'okc'} />}
-      <span className="cut">{t.title}</span><em className={t.status === 'waiting' ? 'ask' : ''}>{t.status === 'running' ? '进行中' : t.status === 'waiting' ? '等你回复' : t.status === 'queued' ? '排队中' : t.status === 'stopped' ? (t.flow ? '已暂停' : '已停下') : when(t.updatedAt)}</em>
+      <span className="cut">{t.title}</span><em className={t.status === 'waiting' ? 'ask' : ''}>{t.status === 'running' ? <><span className="spin" />进行中</> : t.status === 'waiting' ? '等你回复' : t.status === 'queued' ? '排队中' : t.status === 'stopped' && t.flow ? '已暂停' : when(t.updatedAt)}</em>
     </button><button type="button" className="ib" aria-label={`重命名：${t.title}`} title="重命名" onClick={() => setName(t.title)}><Icon name="brush" /></button>
       <button type="button" className="ib" aria-label={`删除会话：${t.title}`} title={busy ? '停下或做完后才能删除' : '删除对话记录，不影响代码'} disabled={busy} onClick={() => set({ over: { kind: 'delete', task: t } })}><Icon name="trash" /></button></li>
   );

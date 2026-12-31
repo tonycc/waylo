@@ -1,11 +1,12 @@
 // 第 4 阶段：同时进行、排队、补充要求、流程设置、AI 工具、会话管理和提交 PR
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider, type OpenAgent } from '../src/engine/agent.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { repoOf } from '../src/engine/github.ts';
+import { FREE } from '../src/shared/types.ts';
 import type { AgentName, EngineEvent, FlowDef, Message, PageCheck, ProjectView, Task } from '../src/shared/types.ts';
 import { project, sh, temp } from './fixture.ts';
 
@@ -61,14 +62,23 @@ test('进行中补充的要求做完手上这一步就看，不会漏', async ()
   // 中途只是提问：回答它，改好的照常用上
   const b = await send('把按钮等一会改成绿色好看点'); await until('开始改', () => engine.runs.get(b)?.holds === true); await send('现在有多少门课', b); await idle(b, 'done'); expect((await engine.messages(b)).some((m) => m.kind === 'say' && m.text.includes('3 门课'))).toBe(true);
 });
-test('停下后重新做，补充的要求也在', async () => {
+test('停下后说“继续”，接着做刚才的事，补充的要求也在', async () => {
   const id = await send('把标题改很久'); await until('开始改', () => engine.runs.get(id)?.holds === true); await send('把字放大', id); await until('有半成品', async () => !!(await last(id, 'act'))); await engine.stop(id); await idle(id, 'stopped');
-  opened = []; await engine.resume(id); await until('重新做', () => opened.some((x) => x.asks.some((t) => t.includes('把标题改很久\n另外：把字放大')))); await engine.stop(id); await idle(id, 'stopped');
+  for (const word of ['继续', '再试一次。']) { opened = []; await send(word, id); await until('接着做', () => opened.some((x) => x.asks.some((t) => t.includes('把标题改很久\n另外：把字放大')))); await engine.stop(id); await idle(id, 'stopped'); }
+});
+test('不带项目的会话：只聊不动手，选好项目后移过去接着做', async () => {
+  const free = await engine.openFree(); expect(free.project.id).toBe(FREE); expect((await engine.init()).projects.map((p) => p.path)).toEqual([path]);
+  const id = await send('开课前要准备什么', undefined, FREE); await idle(id, 'done'); expect((await last(id, 'say')).text).toContain('时间和人数'); expect(readdirSync(join(root, 'data', 'free'))).toEqual([]);
+  await send('以后把按钮改成绿色', id, FREE); await idle(id, 'waiting'); const old = await last(id, 'place'); // 没有项目，不能记到“以后再说”
+  await send('把按钮改成绿色', id, FREE); await until('新的选择', async () => (await last(id, 'place')).id !== old.id && tasks.get(id)!.status === 'waiting'); expect((await engine.messages(id)).find((m) => m.id === old.id)).toMatchObject({ picked: '-' });
+  await engine.close(); await make(); // 重新打开后还可以选
+  await engine.placeTask(id, (await last(id, 'place')).id, view.project.id); await until('改好', async () => !!(await last(id, 'done'))); await idle(id, 'done');
+  expect(tasks.get(id)!.projectId).toBe(view.project.id); expect(read()).toContain('#1f7a4d'); expect(await last(id, 'place')).toMatchObject({ picked: 'booking' }); expect((await engine.openProject(path)).tasks.map((t) => t.id)).toContain(id); expect((await engine.openFree()).tasks).toEqual([]);
 });
 test('流程暂停时，别的会话可以改；接着走时排队', async () => {
   const id = await plan('慢'); await go(id); await until('开发', async () => (await last(id, 'act'))?.rows.length > 0);
   const s = await send('把按钮等一会改成绿色'); await idle(s, 'queued'); await engine.stop(id); await idle(id, 'stopped');
-  await until('轮到小改', () => tasks.get(s)!.status === 'running'); await engine.resume(id); await idle(id, 'queued'); await idle(s, 'done');
+  await until('轮到小改', () => tasks.get(s)!.status === 'running'); await send('继续', id); await idle(id, 'queued'); await idle(s, 'done');
   await asked(id, '试用前，我先操作一遍'); expect(read()).toContain('#1f7a4d');
 });
 test('流程设置：换 AI、去掉检查、恢复默认，存在项目里但不打扰用户', async () => {

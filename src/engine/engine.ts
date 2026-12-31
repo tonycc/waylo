@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { FREE } from '../shared/types.ts';
 import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, ModelInfo, PreviewState, Project, ProjectView, Row, SendInput, Settings, Side, FlowDef, FlowInfo, Task, WalkCheck, WalkResult, WalkStep, Where } from '../shared/types.ts';
 import { NeedLogin, type Agent, type AgentProvider, type ToolCall } from './agent.ts';
 import { copyDef, listDefs, readDef, resetDef, writeDef } from './defs.ts';
@@ -11,7 +12,7 @@ import { startPreview, type Preview } from './preview.ts';
 import { run } from './proc.ts';
 import { keepFiles, pictures, place } from './files.ts';
 import { Flows } from './flow.ts';
-import { ANSWER, PLAN_AGAIN, chatPrompt, firstPrompt, fixPrompt, morePrompt, nextPrompt, parse, type Answer } from './prompts.ts';
+import { ANSWER, PLAN_AGAIN, chatPrompt, firstPrompt, fixPrompt, freePrompt, morePrompt, nextPrompt, parse, type Answer } from './prompts.ts';
 import { Store } from './store.ts';
 import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, goBack, needsOf, since } from './workspace.ts';
 
@@ -30,6 +31,8 @@ const LATER = /^(?:我|我们)?(?:以后|将来|有空|下次)(?:再|想|要|可
 /** 一看就是要改界面的话，省掉先判断的一轮；其余的先只看不改，由 AI 判断 */
 const DIRECT = /直接(?:做|改)|只是小改|^(?:请|麻烦|帮我|给我)*(?:把|将).+|改成|改为|换成|(?:大|小|宽|窄|粗|细|高|矮|深|浅|亮|暗)一?点/;
 const TALK = /[?？]|吗|呢|什么|怎么|为何|多少|几[个门条页种]|哪|能不能|可不可以|是不是|别动|别改|不要动|先不|讨论|建议|觉得|想法|方案/;
+/** 停下后说“继续”：接着做刚才的事 */
+const AGAIN = /^(?:请|麻烦)?你?(?:继续|接着|重新|再)(?:做|改|走|来|试)?(?:一?[次遍下])?吧?[。.！!]?$/;
 const direct = (text: string) => DIRECT.test(text) && !TALK.test(text);
 const AGENTS: AgentName[] = ['Claude', 'Codex'];
 
@@ -101,6 +104,8 @@ export class Engine implements Async<EngineApi> {
   constructor(private dataDir: string, readonly provider: AgentProvider, readonly host: Host) {
     mkdirSync(dataDir, { recursive: true }); setupGit(dataDir);
     this.store = new Store(join(dataDir, 'waylo.db'));
+    const free = join(dataDir, 'free'); mkdirSync(free, { recursive: true });
+    this.store.saveProject({ id: FREE, path: free, name: '', kind: 'other', openedAt: 0 });
     // 开发流程的副本要留着接着用，其他的都清掉
     const work = join(dataDir, 'work'), keep = this.flows.restore();
     if (existsSync(work)) for (const d of readdirSync(work)) if (!keep.includes(d)) rmSync(join(work, d), { recursive: true, force: true });
@@ -120,8 +125,8 @@ export class Engine implements Async<EngineApi> {
   // ---------- 项目 ----------
   async init() {
     void this.refreshAgents(); const all = this.store.projects(), made = all.find((p) => p.made);
-    const projects = all.filter((p) => !p.removed && existsSync(p.path));
-    return { projects, tasks: projects.flatMap((p) => this.store.tasks(p.id)), agents: this.agents, settings: this.store.settings(), place: made && existsSync(dirname(made.path)) ? dirname(made.path) : join(homedir(), 'Waylo') };
+    const projects = all.filter((p) => p.id !== FREE && !p.removed && existsSync(p.path));
+    return { projects, tasks: [this.project(FREE), ...projects].flatMap((p) => this.store.tasks(p.id)), agents: this.agents, settings: this.store.settings(), place: made && existsSync(dirname(made.path)) ? dirname(made.path) : join(homedir(), 'Waylo') };
   }
 
   async refreshAgents() {
@@ -137,9 +142,13 @@ export class Engine implements Async<EngineApi> {
     await needsOf(dir, recipe);
     const project: Project = { id: old?.id ?? randomUUID(), path: dir, name: basename(dir), kind: recipe.kind, openedAt: Date.now(), ...(old?.made && { made: true }) };
     this.store.saveProject(project);
-    for (const key of [...this.shown.keys()]) if (!key.startsWith(project.id) && !this.at(key.split(':')[0]!)) void this.hide(key);
-    this.watching.clear();
-    return this.view(project.id);
+    return this.enter(project.id);
+  }
+  async openFree(): Promise<ProjectView> { return this.enter(FREE); }
+  /** 换到另一个项目：别的项目的预览没有人看了 */
+  private enter(projectId: string): Promise<ProjectView> {
+    for (const key of [...this.shown.keys()]) if (!key.startsWith(projectId) && !this.at(key.split(':')[0]!)) void this.hide(key);
+    this.watching.clear(); return this.view(projectId);
   }
 
   async createProject(name: string, place: string): Promise<ProjectView> {
@@ -194,8 +203,7 @@ export class Engine implements Async<EngineApi> {
 
   project(id: string): Project { const p = this.store.project(id); if (!p) throw new Error('没有找到这个项目'); return p; }
   async where(projectId: string): Promise<Where> {
-    const { path } = this.project(projectId), home = homedir(), folder = process.platform !== 'win32' && path.startsWith(home + sep) ? '~' + path.slice(home.length) : path;
-    return { folder, ...await branchOf(path) };
+    return branchOf(this.project(projectId).path);
   }
   private live(projectId: string): string[] { return this.store.versions(projectId)[0]?.live ?? []; }
 
@@ -208,7 +216,7 @@ export class Engine implements Async<EngineApi> {
       blank: this.blank(projectId), fresh: !!this.newDir(projectId),
     };
   }
-  blank(projectId: string): boolean { try { return blank(this.project(projectId).path); } catch { return false; } }
+  blank(projectId: string): boolean { if (projectId === FREE) return false; try { return blank(this.project(projectId).path); } catch { return false; } }
   async pushView(projectId: string) { this.host.emit({ type: 'view', view: await this.view(projectId) }); }
   private addVersion(projectId: string, commit: string, name: string, live: string[]) { this.store.addVersion(projectId, commit, name, live); }
 
@@ -329,7 +337,7 @@ export class Engine implements Async<EngineApi> {
     const text = input.text.trim() || (uploads?.length ? '看一下我附上的文件' : ''), project = this.project(input.projectId);
     if (!text) throw new Error('还没有写内容');
     const keep = (taskId: string) => { const f = keepFiles(join(this.dataDir, 'files', taskId), uploads); return f.length ? f : undefined; };
-    if (LATER.test(text)) {
+    if (LATER.test(text) && project.id !== FREE) {
       this.store.addLater(project.id, text.replace(LATER, '').replace(/[。.]$/, '') || text);
       const t = input.taskId ? this.task(input.taskId) : this.newTask(project.id, text, this.pickAgent(input.agent));
       this.post(t.id, { kind: 'me', text, files: keep(t.id) }); this.post(t.id, { kind: 'say', text: '记到“以后再说”了，这次不会动它。想做的时候，在左边点一下就行。' });
@@ -337,6 +345,7 @@ export class Engine implements Async<EngineApi> {
       await this.pushView(project.id); return { taskId: t.id };
     }
     const flow = input.taskId ? this.flows.of(input.taskId) : undefined;
+    if (flow?.status === 'paused' && AGAIN.test(text) && !uploads?.length) { this.post(flow.taskId, { kind: 'me', text }); await this.flows.resume(flow.taskId); return { taskId: flow.taskId }; }
     if (flow) { this.flows.say(flow, { ...input, text }, keep(flow.taskId)); return { taskId: flow.taskId }; }
     const live = input.taskId ? this.runs.get(input.taskId) : undefined, line = input.taskId ? this.queue.find((w) => w.task.id === input.taskId) : undefined;
     // 正在做，或者还在排队：先收下，做完手上这一步就看
@@ -347,18 +356,32 @@ export class Engine implements Async<EngineApi> {
     }
     if (line) { this.leave(line.task.id); this.set(line.task, { status: 'waiting' }); } // 方案还没轮到时又有了新想法：先回到方案
     const agent = this.pickAgent(input.agent, project), t = input.taskId ? this.task(input.taskId) : this.newTask(project.id, text, agent), files = keep(t.id);
+    const redo = t.status === 'stopped' && AGAIN.test(text) ? this.unfinished(t.id) : '';
     this.post(t.id, { kind: 'me', text, picked: input.picked?.label, files });
-    this.proceed(t, { ...input, text }, agent); return { taskId: t.id };
+    this.proceed(t, { ...input, text: redo || text }, agent); return { taskId: t.id };
+  }
+  /** 停下前要做的事，中途补充的也算上 */
+  private unfinished(taskId: string): string {
+    const said = this.store.messages(taskId).filter((m) => m.kind === 'me').filter((m) => !AGAIN.test(m.text)), list = said.slice(Math.max(0, said.findLastIndex((m) => !m.seen)));
+    this.sees(list.map((m) => ({ id: m.seen && m.id }))); return list.map((m) => m.text).join('\n另外：');
+  }
+  async placeTask(taskId: string, messageId: string, projectId: string) {
+    const t = this.task(taskId), m = this.store.message(messageId), p = this.project(projectId);
+    if (t.projectId !== FREE || p.id === FREE || m?.kind !== 'place' || m.taskId !== taskId || m.picked || this.runs.has(taskId)) return;
+    here(p.path); const agent = this.pickAgent(m.agent, p), said = this.store.messages(taskId).findLast((x) => x.kind === 'me'); if (said?.kind !== 'me') return;
+    this.put({ ...m, picked: p.name }); this.set(t, { projectId: p.id });
+    this.proceed(t, { projectId: p.id, taskId, text: said.text, agent: m.agent, page: '/' }, agent);
   }
   /** 处理一句已经放进对话里的话 */
   proceed(t: Task, input: SendInput, agent: AgentName) {
+    for (const m of this.store.messages(t.id)) if (m.kind === 'place' && !m.picked) this.put({ ...m, picked: '-' });
     // 等决定时又补充了新要求：在已经改好的基础上接着做
     const held = this.held.get(t.id), ready = !!this.desks.get(t.id)?.ready; this.held.delete(t.id); if (held) this.closeAsk(t.id);
     this.begin({ key: t.id, holds: held?.holds, task: t, input, stop: new AbortController(), next: ready ? 'do' : this.first(t.projectId, input.text), big: this.blank(t.projectId), log: [], back: held && ready ? this.asks.get(t.id) : undefined, tries: 0, title: held?.title ?? '', did: held?.did ?? [], before: held?.before, agreed: false }, agent);
   }
 
   /** 空项目里没有东西可以小改，先说清楚要做什么 */
-  private first(projectId: string, text: string): Step { return direct(text) && !this.blank(projectId) ? 'do' : 'chat'; }
+  private first(projectId: string, text: string): Step { return direct(text) && projectId !== FREE && !this.blank(projectId) ? 'do' : 'chat'; }
   /** 没有指定时，看流程设置里方案由谁来做 */
   private pickAgent(wanted?: AgentName, p?: Project): AgentName {
     const ready = this.ready();
@@ -410,12 +433,7 @@ export class Engine implements Async<EngineApi> {
     r.stop.abort(new Stopped()); await Promise.all([r.chat, this.desks.get(r.key)?.agent].map((a) => a?.cancel().catch(() => {})));
   }
   async resume(taskId: string) {
-    if (this.flows.of(taskId)) return this.flows.resume(taskId);
-    const t = this.task(taskId), said = this.store.messages(taskId).filter((m) => m.kind === 'me');
-    if (t.status !== 'stopped' || !said.length || this.runs.has(taskId)) return;
-    // 中途补充的也一起重新做
-    const list = said.slice(said.findLastIndex((m) => !m.seen)); this.sees(list.map((m) => ({ id: m.seen && m.id })));
-    this.proceed(t, { projectId: t.projectId, taskId, text: list.map((m) => m.text).join('\n另外：'), page: '/' }, this.pickAgent());
+    return this.flows.resume(taskId);
   }
 
   // ---------- 流程 ----------
@@ -471,17 +489,22 @@ export class Engine implements Async<EngineApi> {
 
   /** 只看不改：直接在用户的项目里读，不存档、不装组件、不建副本。确定是小改才往下走。 */
   private async stageChat(run: Run): Promise<Step | 'end' | 'wait'> {
-    const { task, input } = run, signal = run.stop.signal, dir = this.project(task.projectId).path, blank = this.blank(task.projectId), { def } = readDef(dir, blank ? 'new' : 'feature');
+    const { task, input } = run, signal = run.stop.signal, dir = this.project(task.projectId).path, free = task.projectId === FREE, blank = this.blank(task.projectId), { def } = readDef(dir, blank ? 'new' : 'feature');
     const agent = run.chat = await this.openAgent(task.agent, dir, { readOnly: true, taskId: task.id });
     const files = this.files(task.id), images = pictures(files);
     const ask = async (text: string) => { signal.throwIfAborted(); const r = await agent.prompt(text, { text: () => {}, tool: () => {} }, images.splice(0)); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
     let answer: Answer;
     try {
-      answer = await ask(chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id), files, big: run.big, blank, note: def.plan.note, split: def.split }));
+      answer = await ask(free ? freePrompt({ ...input, before: this.before(task.id), files }) : chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id), files, big: run.big, blank, note: def.plan.note, split: def.split }));
       // 有时只写了分类，没有回答
-      if (answer.kind === 'feature' || (answer.kind === 'plan' && !answer.plan)) answer = await ask(PLAN_AGAIN);
-      if (answer.kind !== 'small' && answer.kind !== 'plan' && !answer.text) answer = { ...answer, ...await ask(ANSWER) };
+      if (!free && (answer.kind === 'feature' || (answer.kind === 'plan' && !answer.plan))) answer = await ask(PLAN_AGAIN);
+      if (!(free && answer.kind === 'project') && answer.kind !== 'small' && answer.kind !== 'plan' && !answer.text) answer = { ...answer, ...await ask(ANSWER) };
     } finally { run.chat = undefined; await agent.close(); }
+    if (free && ['project', 'small', 'feature', 'plan'].includes(answer.kind ?? '')) {
+      if (answer.text) this.post(task.id, { kind: 'say', text: answer.text });
+      this.post(task.id, { kind: 'place', agent: input.agent });
+      this.set(task, { status: 'waiting', ...((answer.title ?? answer.plan?.title) && { title: answer.title ?? answer.plan!.title }) }); return 'end';
+    }
     return answer.kind === 'small' && !run.big ? 'do' : this.talk(run, answer);
   }
 

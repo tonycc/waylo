@@ -540,7 +540,7 @@ export class Flows {
     if (f.status === 'paused') { const r = e.runs.get(id); if (r) await e.halt(r); return; }
     this.closeAsk(id); e.leave(id); const p = this.edit(id, (x) => { x.status = 'paused'; });
     const r = e.runs.get(id); if (r) { await e.halt(r); return; }
-    e.post(id, { kind: 'say', text: '已经暂停，做好的部分都留着。想继续时，点“接着走”。' }); this.mark(p, 'stopped');
+    e.post(id, { kind: 'say', text: '已经暂停，做好的部分都留着。想继续时，说“继续”就行。' }); this.mark(p, 'stopped');
     await this.sleep(p); e.pump(p.projectId);
   }
   private async sleep(f: Flow) { const d = this.e.desks.get(f.taskId); clearTimeout(d?.idle); const a = d?.agent; if (d) d.agent = undefined; await Promise.all([a?.close(), this.e.hide(`${f.projectId}:new`)]); this.e.relax(f.projectId); }
@@ -567,7 +567,7 @@ export class Flows {
     let f = this.of(id); if (!f) return;
     if (run.stop.signal.aborted) {
       if (f.status !== 'paused') f = this.edit(id, (y) => { y.status = 'paused'; });
-      e.post(id, { kind: 'say', text: '已经暂停，做好的部分都留着。想继续时，点“接着走”。' }); this.mark(f, 'stopped'); await this.sleep(f); return;
+      e.post(id, { kind: 'say', text: '已经暂停，做好的部分都留着。想继续时，说“继续”就行。' }); this.mark(f, 'stopped'); await this.sleep(f); return;
     }
     await this.sleep(f);
     const role = this.role(f), who = f.who[role] ?? f.who.build, login = x instanceof NeedLogin, setup = x instanceof SetupError, own = x instanceof GitError;
@@ -586,7 +586,7 @@ export class Flows {
       if (t.talking) e.store.saveTask({ ...t, talking: undefined });
       if (t.status === 'waiting' && f.ask) continue;
       f.ask = undefined;
-      if (f.status !== 'paused') { f.status = 'paused'; e.post(f.taskId, { kind: 'say', text: '上次没有做完就关闭了，进度都还在。点“接着走”，从刚才的地方继续。' }); }
+      if (f.status !== 'paused') { f.status = 'paused'; e.post(f.taskId, { kind: 'say', text: '上次没有做完就关闭了，进度都还在。说“继续”，就从刚才的地方接着做。' }); }
       this.save(f); this.mark(f, 'stopped');
     }
     return keep;
