@@ -191,7 +191,7 @@ test('操作时暂停，接着走会重新操作', async () => {
 
 const fresh = async (name = '约课小站') => { view = await engine.createProject(name, join(root, '我的项目')); path = view.project.path; };
 test('从零做新项目：方案、原型、逐个任务做完，再接着改', async () => {
-  await fresh(); expect(view).toMatchObject({ blank: true, project: { kind: 'other', name: '约课小站' } }); expect(view.versions.map((v) => v.name)).toEqual(['新建项目']); expect(sh(path, 'status', '--porcelain')).toBe('');
+  await fresh(); expect(view).toMatchObject({ blank: true, project: { kind: 'other', name: '约课小站' } }); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1'); expect(sh(path, 'status', '--porcelain')).toBe('');
   // 空项目里说“把……”也先给方案，不会当成小改
   const id = await send('把我的想法做成约课网页：能报名、看名单'); await idle(id, 'waiting'); const plan = last(await engine.messages(id), 'plan'); expect(plan.plan).toMatchObject({ look: true, rules: ['名单只存在这台电脑的浏览器里'] });
   await engine.answer(id, plan.id, 'start:0,1'); await asked(id, '看看样子'); expect(tasks.get(id)!.stages.map((s) => s.name)).toEqual(['原型', '开发', '检查', '试用', '用上']);
@@ -201,7 +201,7 @@ test('从零做新项目：方案、原型、逐个任务做完，再接着改',
   expect(tasks.get(id)!.stages[0]!.name).toBe('原型'); expect(asks.find((x) => x.includes('请从头建起来'))).toContain('名单只存在这台电脑的浏览器里');
   await pick(id, '请你试一试', 'use'); await until('第二个', async () => tasks.get(id)!.flow?.at === 1 && !!await find(id, '先操作一遍')); expect(tasks.get(id)!.stages.map((s) => s.name)).toEqual(['开发', '检查', '试用', '用上']);
   await pick(id, '先操作一遍', 'go'); await pick(id, '看名单', 'use'); await idle(id, 'done');
-  v = await engine.openProject(path); expect(v).toMatchObject({ blank: false, fresh: false, project: { kind: 'web' } }); expect(v.versions).toHaveLength(3); expect(readdirSync(path).filter((f) => !f.startsWith('.')).sort()).toEqual(['app.js', 'index.html']); expect(sh(path, 'status', '--porcelain')).toBe('');
+  v = await engine.openProject(path); expect(v).toMatchObject({ blank: false, fresh: false, project: { kind: 'web' } }); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('3'); expect(readdirSync(path).filter((f) => !f.startsWith('.')).sort()).toEqual(['app.js', 'index.html']); expect(sh(path, 'status', '--porcelain')).toBe('');
   // 做完以后，小改不再走流程
   await send('把标题改一下', id); await until('小改', async () => (await engine.messages(id)).filter((m) => m.kind === 'done').length === 3); await idle(id, 'done'); expect(page()).toContain('青石巷约课');
 });

@@ -19,7 +19,7 @@ export interface State {
   opening?: string;
   view?: ProjectView;
   /** 预览窗口默认关闭，点对话里的链接才打开 */
-  panel?: { pane?: 'hist' | 'tech' };
+  panel?: { pane?: 'tech' };
   /** 选中的会话；没有时显示“这次想做什么” */
   taskId?: string;
   messages: Message[];
@@ -118,7 +118,7 @@ export async function openTask(id?: string) {
   const messages = await attempt(() => call('messages', id));
   if (messages && state.taskId === id) set({ messages });
 }
-export function openPanel(o: { side?: Side; pane?: 'hist' | 'tech' } = {}) { set({ panel: { pane: o.pane }, ...(o.side && { side: o.side }) }); }
+export function openPanel(o: { side?: Side; pane?: 'tech' } = {}) { set({ panel: { pane: o.pane }, ...(o.side && { side: o.side }) }); }
 export function closePanel() { set({ panel: undefined, picking: false }); void attempt(() => call('closePreview', state.view!.project.id)); }
 export function addFiles(list: File[]) {
   const files = [...state.files, ...list], big = list.find((f) => f.size > 20 * 1024 * 1024);
