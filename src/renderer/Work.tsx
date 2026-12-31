@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AgentName, ProjectView, Task } from '../shared/types.ts';
+import type { AgentName, ProjectView, Task, Where as Place } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
 import { Messages } from './Messages.tsx';
 import { Preview } from './Preview.tsx';
@@ -96,6 +96,28 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
               {(task?.status !== 'stopped' || text || s.files.length > 0) && <button type="button" className={`send${text.trim() || s.files.length ? '' : ' idle'}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}</>}
         </div>
       </div>
+      <Where view={view} />
+    </div>
+  );
+}
+
+/** 输入框下面：这个项目在哪个文件夹、哪个代码分支。只显示，不能在这里换 */
+function Where({ view }: { view: ProjectView }) {
+  const [at, setAt] = useState<Place>(), id = view.project.id;
+  // 项目有变化时重新读；用户在别的工具里换了分支，回到 Waylo 时也重新读
+  useEffect(() => {
+    let last = 0, off = false;
+    const read = () => { const n = ++last; void call('where', id).then((r) => { if (!off && n === last) setAt(r); }, () => {}); };
+    read(); window.addEventListener('focus', read);
+    return () => { off = true; window.removeEventListener('focus', read); };
+  }, [id, view]);
+  if (!at) return <div className="where" />;
+  // 位置太长时省略前面的部分，最后的文件夹名一直看得到
+  const cut = Math.max(at.folder.lastIndexOf('/'), at.folder.lastIndexOf('\\')) + 1, branch = at.state === 'branch' ? at.branch : at.state === 'loose' ? '没有停在分支上' : '还没有代码分支';
+  return (
+    <div className="where">
+      <span className="wf" title={`项目文件夹：${view.project.path}`} aria-label={`项目文件夹：${view.project.path}`} role="note"><Icon name="folder" /><span className="cut">{at.folder.slice(0, cut)}</span><span className="cut">{at.folder.slice(cut)}</span></span>
+      <span className="wb" title={at.state === 'branch' ? `代码分支：${branch}` : branch} aria-label={at.state === 'branch' ? `代码分支：${branch}` : branch} role="note"><Icon name="branch" /><span className="cut">{branch}</span></span>
     </div>
   );
 }

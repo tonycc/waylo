@@ -49,6 +49,15 @@ test('小改：改好、检查、合并、撤销、恢复', async () => {
   const w = await engine.openProject(path); expect(w.versions).toHaveLength(5); expect(w.live).toHaveLength(2);
   await engine.restore(v.project.id, w.versions.at(-1)!.id); expect(page()).toContain('#1f3c93'); expect(page()).not.toContain('青石巷'); expect((await engine.openProject(path)).live).toEqual([]);
 });
+test('项目的位置和代码分支跟着实际情况走', async () => {
+  const { project: { id } } = await engine.openProject(path);
+  expect(await engine.where(id)).toEqual({ folder: path, state: 'branch', branch: 'main' });
+  sh(path, 'switch', '-qc', 'feature/候补'); expect(await engine.where(id)).toMatchObject({ branch: 'feature/候补' });
+  sh(path, 'switch', '-q', '--detach'); expect((await engine.where(id)).state).toBe('loose');
+  rmSync(join(path, '.git'), { recursive: true }); expect((await engine.where(id)).state).toBe('none');
+  const at = process.env.HOME; process.env.HOME = root; try { expect((await engine.where(id)).folder).toBe('~/booking'); } finally { process.env.HOME = at; }
+  rmSync(path, { recursive: true }); expect((await engine.where(id)).state).toBe('none');
+});
 test('检查发现问题后退回修改，修好才用上', async () => {
   const r = await say(await engine.openProject(path), '改坏它');
   const acts = r.msgs.filter((m) => m.kind === 'act'); expect(acts).toHaveLength(1); expect(acts[0]).toMatchObject({ title: '改好了', live: false }); expect(JSON.stringify(acts[0])).toContain('检查发现 2 个问题');
