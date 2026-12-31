@@ -19,7 +19,7 @@ const checkPage = async (c: PageCheck): Promise<PageResult> => {
   return { opened: true, errors: html.includes('throw new Error') ? ['坏了'] : [], overflow: html.includes('width:900px') };
 };
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>;
-const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage }); };
+const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage, walkPage: async () => { throw new Error('小改不应该操作一遍'); } }); };
 beforeEach(() => { root = temp(); path = project(root); events = []; opened = []; tasks = new Map(); make(); });
 afterEach(() => engine.close());
 

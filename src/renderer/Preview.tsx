@@ -8,8 +8,8 @@ import { attempt, call, closePanel, openPanel, seen, set, useStore } from './sta
 export function Preview({ view, task, width }: { view: ProjectView; task?: Task; width: number }) {
   const s = useStore(), [phone, setPhone] = useState(false), [again, setAgain] = useState(0);
   const pane = s.panel?.pane, close = () => openPanel();
-  const both = view.previews.find((p) => p.side === 'new')!.status !== 'off' && (task?.status === 'running' || task?.status === 'waiting'), side: Side = both ? s.side : 'now', now = view.previews.find((p) => p.side === side)!;
-  const web = view.project.kind === 'web', tab = (x: 'hist' | 'tech') => openPanel({ pane: pane === x ? undefined : x });
+  const both = view.fresh && (task?.status === 'running' || task?.status === 'waiting' || !!task?.flow), side: Side = both ? s.side : 'now', now = view.previews.find((p) => p.side === side)!;
+  const web = side === 'new' || view.project.kind === 'web', tab = (x: 'hist' | 'tech') => openPanel({ pane: pane === x ? undefined : x });
   // 打开窗口后才启动应用，平时不占内存
   useEffect(() => { if (web && now.status === 'off') void attempt(() => call('openPreview', view.project.id, side)); }, [web, side, now.status, view.project.id]);
   useEffect(() => { void attempt(() => call('openPreview', view.project.id, side)); }, []);
@@ -36,7 +36,8 @@ export function Preview({ view, task, width }: { view: ProjectView; task?: Task;
 
 function Empty({ view, preview, web }: { view: ProjectView; preview: PreviewState; web: boolean }) {
   const go = <button type="button" className="btn" onClick={() => void attempt(() => call('openPreview', view.project.id, preview.side, true))}>再试一次</button>;
-  return <div className="empty">{!web ? <><h2>这个{KINDS[view.project.kind]}还不能在这里启动</h2><p>可以照常提出修改，改好后请用你平时的方式启动来看。</p></>
+  return <div className="empty">{!web ? view.blank ? <><h2>项目还是空的</h2><p>第一个任务用上以后，这里就能看到了。</p></>
+    : <><h2>这个{KINDS[view.project.kind]}还不能在这里启动</h2><p>可以照常提出修改，改好后请用你平时的方式启动来看。</p></>
     : preview.status === 'starting' ? <><span className="spin" /><p>正在启动应用，第一次可能要几分钟</p></>
     : preview.status === 'failed' ? <><h2>应用没有启动起来</h2><p>可以把下面的内容复制给 AI，请它帮忙看看。</p>{preview.detail && <pre>{preview.detail}</pre>}{go}</>
     : <><p>应用还没有启动</p>{go}</>}</div>;

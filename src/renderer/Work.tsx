@@ -20,9 +20,9 @@ export function Work({ view }: { view: ProjectView }) {
           {!nav && <button type="button" className="ib" aria-label="显示侧栏" title="显示侧栏" onClick={() => setNav(true)}><Icon name="panelL" /></button>}
           <h1 className="cut">{task?.title ?? '新任务'}</h1><span className="grow" />
         </div>
-        {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>这次想做什么？</h2></div></div>}
+        {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>{view.blank ? '想做一个什么？' : '这次想做什么？'}</h2></div></div>}
         <Composer view={view} task={task} />
-        {!task && <div className="col sugs"><p className="tip">直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</p></div>}
+        {!task && <div className="col sugs"><p className="tip">{view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</>}</p></div>}
       </section>
       {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
@@ -66,7 +66,7 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
   useEffect(() => { const f = (e: Event) => { setText((e as CustomEvent<string>).detail); box.current?.focus(); }; window.addEventListener('fill', f); return () => window.removeEventListener('fill', f); }, []);
   useEffect(() => { box.current?.focus(); }, [task?.id]);
   useEffect(() => { if (!menu) return; const f = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.tools')) setMenu(false); }; window.addEventListener('pointerdown', f); return () => window.removeEventListener('pointerdown', f); }, [menu]);
-  const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web', mode = MODES.find((m) => m[0] === s.agent)!;
+  const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web' || view.fresh, mode = MODES.find((m) => m[0] === s.agent)!;
   const usable = s.agents.filter((a) => a.status === 'ready' || a.status === 'checking').map((a) => a.name), shown = s.agent ? [s.agent] : usable;
   const go = async () => { if (!(text.trim() || s.files.length) || busy || running) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
   return (
@@ -95,7 +95,7 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
 function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () => void }) {
   const preparing = useStore().messages.some((m) => m.kind === 'act' && m.live && m.title === '正在准备'), f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
   const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '';
-  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : '等你决定') : preparing ? '正在准备' : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
+  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : now?.id === 'proto' ? '等你看原型' : '等你决定') : preparing ? '正在准备' : now?.id === 'proto' ? `${who} 正在做原型` : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
   const cls = (i: number) => (i < task.stage ? 'done' : i === task.stage ? 'now' : 'next');
   return (
     <div className={`flow ${state}`}>

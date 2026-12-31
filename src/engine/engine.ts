@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
-import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, PreviewState, Project, ProjectView, Row, SendInput, Side, Task } from '../shared/types.ts';
+import { homedir } from 'node:os';
+import { basename, dirname, join, relative } from 'node:path';
+import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, PreviewState, Project, ProjectView, Row, SendInput, Side, Task, WalkCheck, WalkResult, WalkStep } from '../shared/types.ts';
 import { NeedLogin, type Agent, type AgentProvider, type ToolCall } from './agent.ts';
 import { detect, installArgs, scriptArgs, type Recipe } from './detect.ts';
 import { git, setupGit } from './git.ts';
@@ -11,12 +12,14 @@ import { keepFiles, pictures, place } from './files.ts';
 import { Flows } from './flow.ts';
 import { ANSWER, PLAN_AGAIN, chatPrompt, firstPrompt, fixPrompt, nextPrompt, parse, type Answer } from './prompts.ts';
 import { Store } from './store.ts';
-import { Conflict, Unsaved, Workspace, archive, diffOf, flip, goBack, needsOf } from './workspace.ts';
+import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, flip, goBack, needsOf } from './workspace.ts';
 
 export interface Host {
   emit(event: EngineEvent): void;
   /** 在看不见的窗口里打开页面检查 */
   checkPage(check: PageCheck): Promise<PageResult>;
+  /** 在看不见的窗口里按步骤操作 */
+  walkPage(check: WalkCheck): Promise<WalkResult>;
 }
 type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => Promise<R> : never };
 
@@ -31,7 +34,7 @@ const AGENTS: AgentName[] = ['Claude', 'Codex'];
 
 type Step = 'chat' | 'do' | 'auto' | 'save';
 type Act = Extract<Message, { kind: 'act' }>;
-export type Ask = { title: string; text: string; side?: Side; choices: Choice[] };
+export type Ask = { title: string; text: string; side?: Side; steps?: { text: string; self?: boolean }[]; choices: Choice[] };
 
 /** 正在处理的一句话：先看是不是要改，要改时再动手、检查、合并 */
 export interface Run {
@@ -80,7 +83,7 @@ export class Engine implements Async<EngineApi> {
   private installs = new Map<string, Promise<void>>();
   private quit = new AbortController();
 
-  constructor(private dataDir: string, readonly provider: AgentProvider, private host: Host) {
+  constructor(private dataDir: string, readonly provider: AgentProvider, readonly host: Host) {
     mkdirSync(dataDir, { recursive: true }); setupGit(dataDir);
     this.store = new Store(join(dataDir, 'waylo.db'));
     // 开发流程的副本要留着接着用，其他的都清掉
@@ -98,7 +101,10 @@ export class Engine implements Async<EngineApi> {
   }
 
   // ---------- 项目 ----------
-  async init() { void this.refreshAgents(); return { projects: this.store.projects().filter((p) => existsSync(p.path)), agents: this.agents }; }
+  async init() {
+    void this.refreshAgents(); const all = this.store.projects(), made = all.find((p) => p.made);
+    return { projects: all.filter((p) => !p.removed && existsSync(p.path)), agents: this.agents, place: made && existsSync(dirname(made.path)) ? dirname(made.path) : join(homedir(), 'Waylo') };
+  }
 
   async refreshAgents() {
     await Promise.all(AGENTS.map(async (name) => {
@@ -111,11 +117,34 @@ export class Engine implements Async<EngineApi> {
   async openProject(path: string): Promise<ProjectView> {
     const dir = realpathSync(path), recipe = detect(dir), old = this.store.projectAt(dir);
     await needsOf(dir, recipe);
-    const project: Project = { id: old?.id ?? randomUUID(), path: dir, name: basename(dir), kind: recipe.kind, openedAt: Date.now() };
+    const project: Project = { id: old?.id ?? randomUUID(), path: dir, name: basename(dir), kind: recipe.kind, openedAt: Date.now(), ...(old?.made && { made: true }) };
     this.store.saveProject(project);
     for (const key of [...this.shown.keys()]) if (!key.startsWith(project.id) && !key.startsWith(this.current?.task.projectId ?? '-')) void this.hide(key);
     this.watching.clear();
     return this.view(project.id);
+  }
+
+  async createProject(name: string, place: string): Promise<ProjectView> {
+    const n = name.trim();
+    if (!n) throw new Error('先给项目起个名字');
+    if (/[\\/:*?"<>|\p{Cc}]/u.test(n) || /^\.|\.$/.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) throw new Error('名字里不能有 / \\ : * ? " < > |，也不能用点开头或结尾');
+    if (n.length > 60) throw new Error('名字太长了，最多 60 个字');
+    const dir = join(place, n), had = existsSync(dir);
+    if (had && !empty(dir)) throw new Error(`这个位置已经有“${n}”了，换个名字，或者直接打开它`);
+    try { mkdirSync(dir, { recursive: true }); await begin(dir); } catch (e) {
+      if (!had) rmSync(dir, { recursive: true, force: true });
+      throw /EACCES|EPERM|EROFS/.test(String(e)) ? new Error('这个位置不能新建文件夹，换一个位置试试') : e;
+    }
+    const { project } = await this.openProject(dir);
+    this.store.saveProject({ ...project, made: true });
+    if (!this.store.versions(project.id).length) this.addVersion(project.id, await git(dir, 'rev-parse', 'HEAD'), '新建项目', []);
+    return this.view(project.id);
+  }
+
+  async removeProject(projectId: string): Promise<void> {
+    const p = this.project(projectId), busy = [this.current, ...this.held.values()].find((r) => r?.task.projectId === projectId);
+    if (busy) throw new Error(busy === this.current ? `“${busy.task.title}”还在进行，停下或做完后再移除` : `“${busy.task.title}”在等你决定，处理完再移除`);
+    this.store.saveProject({ ...p, removed: true }); this.watching.delete(projectId); this.relax(projectId);
   }
 
   /** 安装项目运行需要的组件。预览和任务可能同时用到，只装一次；停下任务不会打断它。 */
@@ -153,8 +182,10 @@ export class Engine implements Async<EngineApi> {
       project, tasks: this.store.tasks(projectId), later: this.store.later(projectId),
       versions: this.store.versions(projectId).map(({ live: _live, ...v }) => v), live: this.live(projectId),
       previews: (['now', 'new'] as const).map((side) => this.shown.get(`${projectId}:${side}`)?.state ?? { side, status: 'off', url: '' }),
+      blank: this.blank(projectId), fresh: !!this.newDir(projectId),
     };
   }
+  blank(projectId: string): boolean { try { return blank(this.project(projectId).path); } catch { return false; } }
   async pushView(projectId: string) { this.host.emit({ type: 'view', view: await this.view(projectId) }); }
   private addVersion(projectId: string, commit: string, name: string, live: string[]) { this.store.addVersion(projectId, commit, name, live); }
 
@@ -180,16 +211,16 @@ export class Engine implements Async<EngineApi> {
   private show(projectId: string, side: Side): Promise<Preview | undefined> {
     const key = `${projectId}:${side}`, old = this.shown.get(key);
     if (this.closing) return Promise.resolve(undefined); // 退出时界面还开着，可能又要求打开预览
-    const project = this.project(projectId), recipe = detect(project.path);
-    if (!recipe.dev) return Promise.resolve(undefined);
-    const dir = side === 'now' ? project.path : this.running(projectId)?.ws.dir;
+    const project = this.project(projectId), dir = side === 'now' ? project.path : this.newDir(projectId);
     if (!dir) return Promise.resolve(undefined);
+    const recipe = detect(dir), seed = dir === this.protoDir(this.flows.active(projectId)?.taskId ?? '-') ? project.path + ':原型' : project.path; // 原型用另一个地址，不和应用共用数据
+    if (!recipe.dev) return Promise.resolve(undefined);
     if (old?.dir === dir && (old.starting || old.preview)) return old.starting ?? Promise.resolve(old.preview);
     if (old) void this.hide(key); // 换成了另一份副本
     const s: Shown = { dir, state: { side, status: 'starting', url: '' }, stop: new AbortController() };
     const set = (state: PreviewState) => { s.state = state; if (this.shown.get(key) === s) this.host.emit({ type: 'preview', projectId, preview: state }); };
     this.shown.set(key, s); set(s.state);
-    s.starting = (side === 'now' ? this.install(project) : Promise.resolve()).then(() => startPreview(dir, recipe, project.path, side === 'now' ? 0 : 1, s.stop.signal)).then((p) => {
+    s.starting = (side === 'now' ? this.install(project) : Promise.resolve()).then(() => startPreview(dir, recipe, seed, side === 'now' ? 0 : 1, s.stop.signal)).then((p) => {
       s.preview = p; s.starting = undefined;
       p.onExit(() => { if (s.preview) { s.preview = undefined; set({ side, status: 'failed', url: '', detail: '应用自己停止了' }); } });
       set({ side, status: 'up', url: p.url }); return p;
@@ -203,11 +234,16 @@ export class Engine implements Async<EngineApi> {
     this.host.emit({ type: 'preview', projectId, preview: { side, status: 'off', url: '' } });
     const p = s.preview ?? await s.starting; s.preview = undefined; await p?.stop();
   }
-  private running(projectId: string): Desk | undefined {
-    const run = [this.current, ...this.held.values()].find((r) => r?.task.projectId === projectId);
-    if (run) return this.desks.get(run.key);
-    const f = this.flows.active(projectId), d = f && this.flows.desk(f); return d?.ready ? d : undefined;
+  /** 还没用上的新版本在哪里：小改的副本、流程的副本，或者正在看的原型 */
+  private newDir(projectId: string): string | undefined {
+    const run = [this.current, ...this.held.values()].find((r) => r?.task.projectId === projectId), f = this.flows.active(projectId);
+    if (run && run.key !== f?.taskId) return this.desks.get(run.key)?.ws.dir;
+    if (!f) return undefined;
+    if (f.step === 'proto') return existsSync(join(this.protoDir(f.taskId), 'index.html')) ? this.protoDir(f.taskId) : undefined;
+    const d = this.flows.peek(f); return d?.ready ? d.ws.dir : undefined;
   }
+  /** 原型放在副本之外，不会进入项目 */
+  protoDir(taskId: string): string { return join(this.dataDir, 'files', taskId, 'prototype'); }
 
   // ---------- 任务和消息 ----------
   async messages(taskId: string) { return this.store.messages(taskId); }
@@ -241,10 +277,12 @@ export class Engine implements Async<EngineApi> {
     // 等决定时又补充了新要求：在已经改好的基础上接着做
     const held = this.held.get(t.id), ready = !!this.desks.get(t.id)?.ready; this.held.delete(t.id); if (held) this.closeAsk(t.id);
     this.post(t.id, { kind: 'me', text, picked: input.picked?.label, files });
-    this.begin({ key: t.id, task: t, input: { ...input, text }, stop: new AbortController(), next: ready || direct(text) ? 'do' : 'chat', log: [], back: held && ready ? this.asks.get(t.id) : undefined, tries: 0, title: held?.title ?? '', did: held?.did ?? [], before: held?.before, agreed: false }, agent);
+    this.begin({ key: t.id, task: t, input: { ...input, text }, stop: new AbortController(), next: ready ? 'do' : this.first(project.id, text), big: this.blank(project.id), log: [], back: held && ready ? this.asks.get(t.id) : undefined, tries: 0, title: held?.title ?? '', did: held?.did ?? [], before: held?.before, agreed: false }, agent);
     return { taskId: t.id };
   }
 
+  /** 空项目里没有东西可以小改，先说清楚要做什么 */
+  private first(projectId: string, text: string): Step { return direct(text) && !this.blank(projectId) ? 'do' : 'chat'; }
   private pickAgent(wanted?: AgentName): AgentName {
     const ready = this.agents.filter((a) => a.status === 'ready' || a.status === 'checking').map((a) => a.name);
     if (wanted && ready.includes(wanted)) return wanted;
@@ -287,7 +325,7 @@ export class Engine implements Async<EngineApi> {
     if (this.current) throw new Error(`“${this.current.task.title}”还在进行`);
     const t = this.task(taskId), last = this.store.messages(taskId).findLast((m) => m.kind === 'me');
     if (t.status !== 'stopped' || last?.kind !== 'me') return;
-    this.begin({ key: t.id, task: t, input: { projectId: t.projectId, taskId, text: last.text, page: '/' }, stop: new AbortController(), next: direct(last.text) ? 'do' : 'chat', log: [], tries: 0, title: '', did: [], agreed: false }, this.pickAgent());
+    this.begin({ key: t.id, task: t, input: { projectId: t.projectId, taskId, text: last.text, page: '/' }, stop: new AbortController(), next: this.first(t.projectId, last.text), big: this.blank(t.projectId), log: [], tries: 0, title: '', did: [], agreed: false }, this.pickAgent());
   }
 
   // ---------- 流程 ----------
@@ -333,7 +371,7 @@ export class Engine implements Async<EngineApi> {
     const ask = async (text: string) => { signal.throwIfAborted(); const r = await agent.prompt(text, { text: () => {}, tool: () => {} }, images.splice(0)); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
     let answer: Answer;
     try {
-      answer = await ask(chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id), files, big: run.big, busy }));
+      answer = await ask(chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id), files, big: run.big, busy, blank: this.blank(task.projectId) }));
       // 有时只写了分类，没有回答
       if (!busy && (answer.kind === 'feature' || (answer.kind === 'plan' && !answer.plan))) answer = await ask(PLAN_AGAIN);
       if (answer.kind !== 'small' && answer.kind !== 'plan' && !answer.text) answer = { ...answer, ...await ask(ANSWER) };
@@ -425,7 +463,7 @@ export class Engine implements Async<EngineApi> {
     if (a.plan && !busy) {
       for (const m of this.store.messages(task.id)) if (m.kind === 'plan' && !m.picked) this.put({ ...m, picked: '-' });
       if (a.text) this.post(task.id, { kind: 'say', text: a.text });
-      this.post(task.id, { kind: 'plan', plan: a.plan, agent: run.input.agent });
+      this.post(task.id, { kind: 'plan', plan: this.flows.shape(task.projectId, a.plan), agent: run.input.agent });
       this.set(task, { status: 'waiting', title: a.plan.title }); return 'end';
     }
     if (a.title && run.key === task.id && !this.store.messages(task.id).some((m) => m.kind === 'done')) this.set(task, { title: a.title });
@@ -441,6 +479,13 @@ export class Engine implements Async<EngineApi> {
   async look(projectId: string, side: Side, page: string): Promise<PageResult | undefined> {
     const p = await this.show(projectId, side); if (!p) return undefined;
     return this.host.checkPage({ url: new URL(page.startsWith('/') && !page.startsWith('//') ? page : '/', p.url).href, partition: partition(projectId) }).catch(() => undefined);
+  }
+
+  /** 按确认过的步骤操作新版本。每次都用全新的、不保存的浏览数据，不影响用户试用。 */
+  async walk(projectId: string, steps: WalkStep[], signal: AbortSignal): Promise<WalkResult | undefined> {
+    const p = await this.show(projectId, 'new'); signal.throwIfAborted(); if (!p) return undefined;
+    let late: NodeJS.Timeout | undefined;
+    return Promise.race([this.host.walkPage({ url: p.url + '/', partition: `walk-${randomUUID()}`, steps }), new Promise<never>((_, no) => { late = setTimeout(() => no(new Error('操作的时间太长，没有做完')), 3 * 60_000); signal.addEventListener('abort', () => no(new Stopped()), { once: true }); })]).finally(() => clearTimeout(late));
   }
 
   /** 在后台检查，有问题才显示。返回需要修的问题；原来就有的问题不算。 */
@@ -512,7 +557,7 @@ export class Engine implements Async<EngineApi> {
       await this.dropDesk(run.key); this.post(taskId, { kind: 'say', text: choice === 'cancel' ? '好的，什么都没有动。处理好以后，再跟我说一次就行。' : '好的，这次改动没有用上，你的项目还是原来的样子。' });
       this.set(run.task, { status: 'done' }); this.relax(run.task.projectId); await this.pushView(run.task.projectId); this.flows.after(run.task); return;
     }
-    if (choice.startsWith('agent:')) { run.tries = 0; run.next = direct(run.input.text) ? 'do' : 'chat'; this.begin(run, choice.slice(6) as AgentName); return; }
+    if (choice.startsWith('agent:')) { run.tries = 0; run.next = this.first(run.task.projectId, run.input.text); this.begin(run, choice.slice(6) as AgentName); return; }
     this.current = run;
     if (choice === 'use') run.agreed = true;
     if (choice === 'retry') run.tries = 0;
@@ -529,7 +574,8 @@ export class Engine implements Async<EngineApi> {
       if (run.keep) { await this.keep(p); run.keep = false; }
       const base = await git(p.path, 'rev-parse', 'HEAD'), c = await ws.merge(title);
       if (!this.store.versions(p.id).length) this.addVersion(p.id, base, '开始用 Waylo 时的样子', []);
-      this.addVersion(p.id, c, title, [...this.live(p.id), c]); return c;
+      this.addVersion(p.id, c, title, [...this.live(p.id), c]);
+      this.store.saveProject({ ...this.project(p.id), kind: detect(p.path).kind }); return c; // 新项目做出第一个任务后，才知道是什么类型
     });
     this.finish(run, '改好了');
     const before = await run.before;
@@ -619,6 +665,7 @@ export class Engine implements Async<EngineApi> {
   }
 }
 
+const empty = (dir: string) => { try { return !readdirSync(dir).length; } catch { return false; } };
 export const partition = (projectId: string) => `persist:app-${projectId}`;
 /** 设置 WAYLO_TIMES 时，把每一步的用时写到终端 */
 const timer = () => { let t = Date.now(); return (what: string) => { if (process.env.WAYLO_TIMES) console.log(`[用时] ${what} ${((Date.now() - t) / 1000).toFixed(1)} 秒`); t = Date.now(); }; };

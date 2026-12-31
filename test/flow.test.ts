@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
@@ -6,21 +6,24 @@ import { Engine } from '../src/engine/engine.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { readDef } from '../src/engine/flow.ts';
 import { parse } from '../src/engine/prompts.ts';
-import type { AgentName, EngineEvent, Message, PageCheck, ProjectView, Task } from '../src/shared/types.ts';
+import type { AgentName, EngineEvent, Message, PageCheck, ProjectView, Task, WalkCheck, WalkResult } from '../src/shared/types.ts';
 import { project, sh, temp } from './fixture.ts';
 
 forgetLauncher(process.env); vi.setConfig({ testTimeout: 20_000 });
-let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: string[], ready: AgentName[], view: ProjectView;
+let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: string[], ready: AgentName[], view: ProjectView, asks: string[], walks: WalkCheck[], walk: (c: WalkCheck) => Promise<WalkResult>;
 const provider: AgentProvider = {
   check: async (n) => (ready.includes(n) ? 'ready' : 'missing'),
-  open: (n, cwd, readOnly) => { opened.push(`${n}${readOnly ? '看' : '改'}`); return AcpAgent.open(n, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: n }, modes: [], readOnly }); },
+  open: async (n, cwd, readOnly) => { opened.push(`${n}${readOnly ? '看' : '改'}`); const a = await AcpAgent.open(n, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: n }, modes: [], readOnly }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { if (!readOnly) asks.push(t); return say(t, ...x); }; return a; },
 };
 const checkPage = async (c: PageCheck) => { const html = await (await fetch(c.url)).text(); return { opened: true, errors: html.includes('throw new Error') ? ['坏了'] : [], overflow: false }; };
 const make = async () => {
-  engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage });
+  engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage, walkPage: (c) => { walks.push(c); return walk(c); } });
   await engine.refreshAgents(); view = await engine.openProject(path); for (const t of view.tasks) tasks.set(t.id, t);
 };
-beforeEach(async () => { root = temp(); path = project(root); events = []; opened = []; tasks = new Map(); ready = ['Claude', 'Codex']; await make(); });
+/** 大部分测试不看“先操作一遍”，在项目自己的流程设置里关掉 */
+const quiet = () => { mkdirSync(join(path, '.waylo/flows'), { recursive: true }); writeFileSync(join(path, '.waylo/flows/feature.json'), '{"check":{"walk":false}}'); appendFileSync(join(path, '.git/info/exclude'), '.waylo\n'); };
+const loud = () => rmSync(join(path, '.waylo'), { recursive: true });
+beforeEach(async () => { root = temp(); path = project(root); quiet(); asks = []; walks = []; walk = async (c) => ({ steps: c.steps.map(() => ({ ok: true })), page: '', errors: [] }); events = []; opened = []; tasks = new Map(); ready = ['Claude', 'Codex']; await make(); });
 afterEach(() => engine.close());
 
 const page = () => readFileSync(join(path, 'index.html'), 'utf8'), count = () => Number(sh(path, 'rev-list', '--count', 'HEAD'));
@@ -134,4 +137,88 @@ test('读出带嵌套的方案', () => {
   const plan = { title: '候补', do: ['a {b}'], not: [], items: [{ title: '一', do: ['x'], try: '看' }] };
   expect(parse('好。\n```json\n' + JSON.stringify({ kind: 'plan', plan }, null, 2) + '\n```')).toMatchObject({ kind: 'plan', text: '好。', plan });
   expect(parse('{"kind":"plan","plan":{"title":"x","items":[]}}').plan).toBeUndefined();
+});
+
+const acts = async (id: string) => (await engine.messages(id)).flatMap((m) => (m.kind === 'act' ? [m.title] : []));
+const last = <K extends Message['kind']>(all: Message[], kind: K) => all.findLast((m) => m.kind === kind) as Extract<Message, { kind: K }>;
+const fails = (at: number) => async (c: WalkCheck): Promise<WalkResult> => ({ steps: c.steps.slice(0, at + 1).map((_, i) => (i < at ? { ok: true } : { ok: false, why: '没有看到' })), page: '约课', errors: [], shot: 'eA==' });
+const passes = async (c: WalkCheck): Promise<WalkResult> => ({ steps: c.steps.map(() => ({ ok: true })), page: '', errors: [] });
+
+test('试用前先操作一遍：确认前不操作，不给开发的 AI 看步骤，付款留给用户', async () => {
+  loud(); const id = await begin('一'), a = await asked(id, '先操作一遍'); expect(walks).toHaveLength(0);
+  expect(a.steps).toHaveLength(3); expect(a.steps![2]).toMatchObject({ self: true }); expect(tasks.get(id)).toMatchObject({ stage: 1 });
+  // 改步骤：重新写，再请用户确认；确认前仍然不操作
+  await send('第一步换成填小红', id); await until('新步骤', async () => !!(await find(id, '先操作一遍'))?.steps?.[0]?.text.includes('小红')); expect(walks).toHaveLength(0);
+  await pick(id, '先操作一遍', 'go'); const t = await asked(id, '请你试一试');
+  expect(walks).toHaveLength(1); expect(walks[0]!.steps).toHaveLength(2); expect(walks[0]!.steps.flatMap((s) => s.acts)).not.toContainEqual({ do: 'click', at: '付款' }); expect(walks[0]!.partition).not.toContain('persist');
+  expect(t.text).toContain('都通过了'); expect(t.text).toContain('真的付一次钱');
+  // 试用后再提修改：步骤没变，直接重新操作，不再问
+  await send('字再大一点', id); await until('再操作', () => walks.length === 2); await asked(id, '请你试一试');
+  expect(asks.length).toBeGreaterThan(1); for (const x of asks) expect(x).not.toMatch(/小红|测试小明|第一步|真的付一次钱/);
+  await pick(id, '请你试一试', 'use'); await idle(id, 'done'); expect(sh(path, 'ls-files')).not.toContain('.waylo');
+});
+test('操作没通过时退回修好，再按原来的步骤操作', async () => {
+  loud(); walk = async (c) => (walks.length < 2 ? fails(1)(c) : passes(c));
+  const id = await begin('一'); await pick(id, '先操作一遍', 'go'); await asked(id, '请你试一试'); expect(walks).toHaveLength(2);
+  expect(await acts(id)).toEqual(expect.arrayContaining(['第 2 步没有通过', '修好了', '操作过一遍，2 步都通过'])); expect(asks.at(-1)).toContain('报名后刷新页面，名字不见了');
+  expect((await engine.messages(id)).filter((m) => m.kind === 'ask' && m.steps)).toHaveLength(1);
+});
+test('一直操作不通过，到了次数请用户决定', async () => {
+  loud(); walk = fails(0); const id = await begin('一'); await pick(id, '先操作一遍', 'go'); expect((await asked(id, '检查还是没有通过')).text).toContain('名字不见了'); expect(walks).toHaveLength(3);
+});
+test('步骤写得不准时：只改动作就直接重试，步骤变了要重新确认', async () => {
+  loud(); walk = async (c) => (JSON.stringify(c.steps).includes('提交') ? fails(0)(c) : passes(c));
+  let id = await begin('写错名字'); await pick(id, '先操作一遍', 'go'); await asked(id, '请你试一试'); expect(walks).toHaveLength(2); expect(asks).toHaveLength(1);
+  await engine.drop(id); await pick(id, '要放弃', 'drop'); await idle(id, 'done'); walks = []; walk = async (c) => (c.steps[0]!.text === '新的步骤' ? passes(c) : fails(0)(c));
+  id = await begin('换步骤'); await pick(id, '先操作一遍', 'go'); await until('新步骤', async () => (await find(id, '先操作一遍'))?.steps?.[0]?.text === '新的步骤'); expect(walks).toHaveLength(1);
+  await pick(id, '先操作一遍', 'go'); await asked(id, '请你试一试'); expect(walks).toHaveLength(2);
+});
+test('可以选自己试；想不出步骤时直接请用户试', async () => {
+  loud(); let id = await begin('一'); await pick(id, '先操作一遍', 'self'); expect((await asked(id, '请你试一试')).text).not.toContain('都通过了');
+  await send('字再大一点', id); await until('重新检查', async () => (await acts(id)).filter((x) => x === '检查通过').length === 2); await asked(id, '请你试一试'); expect(walks).toHaveLength(0);
+  await engine.drop(id); await pick(id, '要放弃', 'drop'); await idle(id, 'done'); id = await begin('写不出'); await asked(id, '请你试一试'); expect(walks).toHaveLength(0); expect((await engine.messages(id)).some((m) => m.kind === 'note' && m.text.includes('自己多试'))).toBe(true);
+});
+test('等确认步骤时关掉，再打开还在等，也没有操作过', async () => {
+  loud(); const id = await begin('一'); await asked(id, '先操作一遍'); await engine.close(); await make(); expect(walks).toHaveLength(0);
+  await pick(id, '先操作一遍', 'go'); await asked(id, '请你试一试'); expect(walks).toHaveLength(1);
+});
+test('操作时暂停，接着走会重新操作', async () => {
+  loud(); walk = (c) => (walks.length === 1 ? new Promise(() => {}) : passes(c)); const id = await begin('一'); await pick(id, '先操作一遍', 'go'); await until('操作', () => walks.length === 1);
+  await engine.stop(id); await idle(id, 'stopped'); await engine.resume(id); await asked(id, '请你试一试'); expect(walks).toHaveLength(2);
+});
+
+const fresh = async (name = '约课小站') => { view = await engine.createProject(name, join(root, '我的项目')); path = view.project.path; };
+test('从零做新项目：方案、原型、逐个任务做完，再接着改', async () => {
+  await fresh(); expect(view).toMatchObject({ blank: true, project: { kind: 'other', name: '约课小站' } }); expect(view.versions.map((v) => v.name)).toEqual(['新建项目']); expect(sh(path, 'status', '--porcelain')).toBe('');
+  // 空项目里说“把……”也先给方案，不会当成小改
+  const id = await send('把我的想法做成约课网页：能报名、看名单'); await idle(id, 'waiting'); const plan = last(await engine.messages(id), 'plan'); expect(plan.plan).toMatchObject({ look: true, rules: ['名单只存在这台电脑的浏览器里'] });
+  await engine.answer(id, plan.id, 'start:0,1'); await asked(id, '看看样子'); expect(tasks.get(id)!.stages.map((s) => s.name)).toEqual(['原型', '开发', '检查', '试用', '用上']);
+  let v = await engine.openProject(path); expect(v.fresh).toBe(true); await engine.openPreview(v.project.id, 'new'); const site = async (side: 'now' | 'new') => { let url = ''; await until(side, async () => { const p = (await engine.openProject(path)).previews.find((x) => x.side === side)!; url = p.url; if (p.status === 'off') await engine.openPreview(v.project.id, side); return p.status === 'up'; }); return (await fetch(url)).text(); };
+  expect(await site('new')).toContain('原型：约课'); await send('标题再大一点', id); await until('改原型', async () => (await acts(id)).includes('原型改好了')); await asked(id, '看看样子'); expect(await site('new')).toContain('标题再大一点');
+  await pick(id, '看看样子', 'ok'); await pick(id, '先操作一遍', 'go'); const t = await asked(id, '请你试一试'); expect(t.text).toContain('原型在'); expect(t.side).toBe('new'); expect(await site('new')).toContain('拉坯入门');
+  expect(tasks.get(id)!.stages[0]!.name).toBe('原型'); expect(asks.find((x) => x.includes('请从头建起来'))).toContain('名单只存在这台电脑的浏览器里');
+  await pick(id, '请你试一试', 'use'); await until('第二个', async () => tasks.get(id)!.flow?.at === 1 && !!await find(id, '先操作一遍')); expect(tasks.get(id)!.stages.map((s) => s.name)).toEqual(['开发', '检查', '试用', '用上']);
+  await pick(id, '先操作一遍', 'go'); await pick(id, '看名单', 'use'); await idle(id, 'done');
+  v = await engine.openProject(path); expect(v).toMatchObject({ blank: false, fresh: false, project: { kind: 'web' } }); expect(v.versions).toHaveLength(3); expect(readdirSync(path).filter((f) => !f.startsWith('.')).sort()).toEqual(['app.js', 'index.html']); expect(sh(path, 'status', '--porcelain')).toBe('');
+  // 做完以后，小改不再走流程
+  await send('把标题改一下', id); await until('小改', async () => (await engine.messages(id)).filter((m) => m.kind === 'done').length === 3); await idle(id, 'done'); expect(page()).toContain('青石巷约课');
+});
+test('没有写出原型时再要一次；原型还没确认时关掉也能接着看', async () => {
+  await fresh(); const id = await send('做约课网页：忘了画'); await idle(id, 'waiting'); await engine.answer(id, last(await engine.messages(id), 'plan').id, 'start:0'); await asked(id, '看看样子');
+  const keep = path; await engine.close(); path = keep; await make(); expect(view.fresh).toBe(true); await pick(id, '看看样子', 'ok'); await asked(id, '先操作一遍');
+});
+test('新建项目：重名、写错名字时说明原因，不动已有的文件', async () => {
+  const place = join(root, 'p'); mkdirSync(join(place, '已有'), { recursive: true }); writeFileSync(join(place, '已有', 'a.txt'), 'x'); mkdirSync(join(place, '空的'));
+  await expect(engine.createProject('已有', place)).rejects.toThrow('已经有“已有”'); expect(readdirSync(join(place, '已有'))).toEqual(['a.txt']);
+  await expect(engine.createProject('a/b', place)).rejects.toThrow('名字里不能有'); await expect(engine.createProject('..', place)).rejects.toThrow('名字里不能有'); await expect(engine.createProject('  ', place)).rejects.toThrow('起个名字');
+  writeFileSync(join(root, 'file'), ''); await expect(engine.createProject('x', join(root, 'file'))).rejects.toThrow(); expect((await engine.createProject('空的', place)).blank).toBe(true);
+  expect((await engine.init()).place).toBe(place);
+});
+test('从列表移除：文件和记录都在，重新打开就回来；正在做时不能移除', async () => {
+  const id = await send('现在有多少门课'); await idle(id, 'done'); const p = view.project.id, n = readdirSync(path).length;
+  await engine.removeProject(p); expect((await engine.init()).projects).toEqual([]); expect(readdirSync(path)).toHaveLength(n); expect(existsSync(join(path, '.git'))).toBe(true);
+  view = await engine.openProject(path); expect(view.project.id).toBe(p); expect(view.tasks.map((t) => t.id)).toEqual([id]); expect((await engine.init()).projects).toHaveLength(1);
+  const slow = await begin('慢'); await until('开发', () => opened.includes('Claude改')); await expect(engine.removeProject(p)).rejects.toThrow('还在进行'); await asked(slow, '请你试一试');
+  // 等用户试用的流程，移除再打开也还在
+  await engine.removeProject(p); view = await engine.openProject(path); await pick(slow, '请你试一试', 'use'); await idle(slow, 'done'); expect(page()).toContain('做了一半');
 });

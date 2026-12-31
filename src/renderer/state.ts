@@ -7,6 +7,8 @@ declare global { interface Window { waylo: Bridge } }
 export interface State {
   loaded: boolean;
   projects: Project[];
+  /** 新建项目时默认放在哪里 */
+  place: string;
   agents: AgentInfo[];
   opening?: string;
   view?: ProjectView;
@@ -24,7 +26,7 @@ export interface State {
   files: File[];
   toast?: string;
 }
-let state: State = { loaded: false, projects: [], agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [] };
+let state: State = { loaded: false, projects: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [] };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -70,11 +72,20 @@ export async function start() {
   const r = await attempt(() => call('init'));
   if (r) set({ ...r, loaded: true });
 }
-export async function openProject(path: string) {
-  if (state.opening) return;
+/** 只从列表移除，文件和记录都还在 */
+export async function removeProject(p: Project) {
+  const r = await attempt(async () => { await call('removeProject', p.id); return call('init'); });
+  if (r) { set(r); toast(`“${p.name}”已从列表移除，电脑上的文件还在。重新打开这个文件夹，记录也会回来`); }
+}
+/** 新建成功返回 true */
+export async function createProject(name: string, place: string): Promise<boolean> { return enter(`${place}/${name}`, () => call('createProject', name, place)); }
+export async function openProject(path: string) { await enter(path, () => call('openProject', path)); }
+async function enter(path: string, open: () => Promise<ProjectView>): Promise<boolean> {
+  if (state.opening) return false;
   set({ opening: path }); seen.page = '/';
-  const view = await attempt(() => call('openProject', path));
+  const view = await attempt(open);
   set({ opening: undefined, ...(view && { view, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false, files: [] }) });
+  return !!view;
 }
 export async function pickFolder() { const path = await window.waylo.pickFolder(); if (path) await openProject(path); }
 export async function goStart() { if (state.panel) closePanel(); set({ view: undefined, taskId: undefined, messages: [] }); const r = await attempt(() => call('init')); if (r) set(r); }

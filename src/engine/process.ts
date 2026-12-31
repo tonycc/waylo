@@ -1,5 +1,5 @@
 import type { FromEngine, ToEngine } from '../shared/rpc.ts';
-import type { PageResult } from '../shared/types.ts';
+import type { PageCheck, PageResult, WalkCheck, WalkResult } from '../shared/types.ts';
 import { AcpAgent, LocalAgents, type AgentProvider } from './agent.ts';
 import { Engine } from './engine.ts';
 import { forgetLauncher, loadShellPath } from './env.ts';
@@ -7,9 +7,10 @@ import { endAll } from './proc.ts';
 
 /** 引擎进程的入口。界面卡住或关闭都不影响这里。 */
 const port = process.parentPort, post = (m: FromEngine) => port.postMessage(m);
-const METHODS = ['init', 'refreshAgents', 'openProject', 'messages', 'send', 'stop', 'resume', 'drop', 'answer', 'toggle', 'restore', 'diff', 'openPreview', 'closePreview', 'removeLater'] as const;
-const pages = new Map<number, { done(r: PageResult): void; fail(e: Error): void }>();
+const METHODS = ['init', 'refreshAgents', 'openProject', 'createProject', 'removeProject', 'messages', 'send', 'stop', 'resume', 'drop', 'answer', 'toggle', 'restore', 'diff', 'openPreview', 'closePreview', 'removeLater'] as const;
+const pages = new Map<number, { done(r: PageResult | WalkResult): void; fail(e: Error): void }>();
 let engine: Engine | undefined, nextPage = 0;
+const inPage = <T extends PageResult | WalkResult>(check: PageCheck | WalkCheck) => new Promise<T>((done, fail) => { const id = ++nextPage; pages.set(id, { done: done as (r: PageResult | WalkResult) => void, fail }); post({ type: 'page', id, check }); });
 
 process.on('exit', endAll);
 process.once('SIGTERM', () => process.exit());
@@ -26,7 +27,7 @@ async function handle(m: ToEngine) {
       : new LocalAgents(m.bootFile);
     engine = new Engine(m.dataDir, provider, {
       emit: (event) => post({ type: 'event', event }),
-      checkPage: (check) => new Promise((done, fail) => { const id = ++nextPage; pages.set(id, { done, fail }); post({ type: 'page', id, check }); }),
+      checkPage: (check) => inPage<PageResult>(check), walkPage: (check) => inPage<WalkResult>(check),
     });
     post({ type: 'ready' });
   } else if (m.type === 'page') {
