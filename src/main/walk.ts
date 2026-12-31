@@ -6,7 +6,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PATIENCE = 6000, TOTAL = 90_000;
 
 /** 提示框会挡住页面，也会弹到用户面前。改成记下文字，并当作点了“确定”。 */
-const QUIET = `(() => { const said = window.__wayloSaid = []; window.alert = (m) => { said.push(String(m)); }; window.confirm = (m) => { said.push(String(m)); return true; }; window.prompt = (m, d) => { said.push(String(m)); return d ?? ''; }; window.print = () => {}; })()`;
+const QUIET = `(() => { const said = window.__wayloSaid = []; window.alert = (m) => { said.push(String(m)); }; window.confirm = (m) => { said.push(String(m)); return true; }; window.prompt = (m, d) => { said.push(String(m)); return d ?? ''; }; window.print = () => {}; window.addEventListener('mousedown', () => { window.__wayloHit = true; }, true); })()`;
 
 /** 在页面里按看得到的名字找东西。返回位置，或者找不到的原因。 */
 const FIND = `((kind, at, within) => {
@@ -69,7 +69,15 @@ export async function walkPage({ url, partition, steps }: WalkCheck): Promise<Wa
   };
   type Spot = { x: number; y: number; type: string; value: string };
   const find = (kind: 'field' | 'click', at: string, within?: string) => until<Spot>(async () => { const r = await js<Spot | { why: string }>(`${FIND}(${JSON.stringify(kind)}, ${JSON.stringify(at)}, ${JSON.stringify(within ?? '')})`); return 'why' in r ? r : { got: r }; });
-  const click = async ({ x, y }: Spot) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }); };
+  const click = async (spot: Spot) => {
+    // 页面刚打开、电脑又忙时，点击可能还没送到页面就丢了。页面确实没有收到时才再点，不会点两次
+    for (let n = 0; n < 4; n++) {
+      await js('window.__wayloHit = false'); await press(spot);
+      const got = async () => (await js<boolean | undefined>('window.__wayloHit').catch(() => undefined)) !== false; // 换了页面也算收到
+      if (await got()) return; await wait(300); if (await got()) return;
+    }
+  };
+  const press = async ({ x, y }: Spot) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }); };
   const key = async (name: string, modifiers = 0) => { const k = KEYS[name]; if (!k) return; await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code: k.code, windowsVirtualKeyCode: k.n, modifiers, ...(k.text && { text: k.text }) }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code: k.code, windowsVirtualKeyCode: k.n, modifiers }); };
 
   /** 做一个动作。成功返回 undefined，否则返回原因。 */

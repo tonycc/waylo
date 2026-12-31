@@ -27,7 +27,9 @@ beforeEach(async () => { root = temp(); path = project(root); quiet(); asks = []
 afterEach(() => engine.close());
 
 const page = () => readFileSync(join(path, 'index.html'), 'utf8'), count = () => Number(sh(path, 'rev-list', '--count', 'HEAD'));
-const until = async (what: string, fn: () => boolean | Promise<boolean>) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > 12000) throw new Error(`等太久了：${what} ${JSON.stringify([...tasks.values()])}\n${JSON.stringify(await engine.messages([...tasks.keys()].at(-1)!)).slice(-1800)}`); await new Promise((r) => setTimeout(r, 20)); } };
+/** Git 换文件时先删再写，等待时正好读到中间就当作还没好 */
+const soon = async (fn: () => boolean | Promise<boolean>) => { try { return await fn(); } catch (e) { if ((e as { code?: string }).code === 'ENOENT') return false; throw e; } };
+const until = async (what: string, fn: () => boolean | Promise<boolean>) => { const t = Date.now(); while (!(await soon(fn))) { if (Date.now() - t > 12000) throw new Error(`等太久了：${what} ${JSON.stringify([...tasks.values()])}\n${JSON.stringify(await engine.messages([...tasks.keys()].at(-1)!)).slice(-1800)}`); await new Promise((r) => setTimeout(r, 20)); } };
 const send = async (text: string, taskId?: string) => (await engine.send({ projectId: view.project.id, text, taskId, page: '/' })).taskId;
 const find = async (id: string, title: string) => (await engine.messages(id)).findLast((m): m is Extract<Message, { kind: 'ask' }> => m.kind === 'ask' && m.title.includes(title) && !m.picked);
 const asked = async (id: string, title: string) => { await until(title, async () => tasks.get(id)?.status === 'waiting' && !!await find(id, title)); return (await find(id, title))!; };
