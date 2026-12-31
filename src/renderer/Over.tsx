@@ -27,7 +27,6 @@ export function press(k: KeyPress): boolean {
   if (k.key === 'Escape') {
     if (k.mod || k.shift) return false;
     if (s.over) { set({ over: undefined }); return true; }
-    if (s.picking) { set({ picking: false }); return true; }
     if (s.tab) { set({ tab: undefined }); return true; }
     return stopNow();
   }

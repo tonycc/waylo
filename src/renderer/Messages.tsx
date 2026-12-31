@@ -29,7 +29,7 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
 function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: Task; web: boolean; fresh: boolean }) {
   const [busy, setBusy] = useState(false);
   const act = (fn: () => Promise<unknown>) => { setBusy(true); void attempt(fn).finally(() => setBusy(false)); };
-  if (m.kind === 'me') return <><div className="me">{m.picked && <><span className="chip"><Icon name="pick" />{m.picked}</span><br /></>}{m.files && <><span className="atts">{m.files.map((f) => <span className="chip" key={f.path}><Icon name="clip" />{f.name}</span>)}</span><br /></>}{m.text}</div>{m.seen === 'seen' ? <p className="seen"><Icon name="check" />已经看到</p> : m.seen && ['running', 'queued', 'waiting'].includes(task.status) ? <p className="seen">{m.seen === 'queue' ? '开始后一起做' : '做完手上这一步就看'}</p> : null}</>;
+  if (m.kind === 'me') return <><div className="me">{m.files && <><span className="atts">{m.files.map((f) => <span className="chip" key={f.path}><Icon name="clip" />{f.name}</span>)}</span><br /></>}{m.text}</div>{m.seen === 'seen' ? <p className="seen"><Icon name="check" />已经看到</p> : m.seen && ['running', 'queued', 'waiting'].includes(task.status) ? <p className="seen">{m.seen === 'queue' ? '开始后一起做' : '做完手上这一步就看'}</p> : null}</>;
   if (m.kind === 'say') return <Rich text={m.text} />;
   if (m.kind === 'queue') return <div className="note que"><Icon name="clock" /><p><strong>排队中。</strong>“{m.name}”还在改同一个项目。它做完或暂停后，这里就自动开始，不用守着。</p><button type="button" className="lk" disabled={busy} onClick={() => act(() => call('stop', m.taskId))}>不做了</button></div>;
   if (m.kind === 'note') return <div className="note"><Icon name="shield" /><p>{m.text}</p></div>;

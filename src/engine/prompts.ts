@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLACE, describe } from './files.ts';
-import type { Act, AgentName, Attached, FlowDef, Message, Picked, Plan, PlanItem, WalkStep } from '../shared/types.ts';
+import type { Act, AgentName, Attached, FlowDef, Message, Plan, PlanItem, WalkStep } from '../shared/types.ts';
 
 const KINDS = ['small', 'question', 'feature', 'unclear', 'plan', 'adjust', 'replan', 'built', 'review', 'look', 'steps', 'broken', 'project'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -90,7 +90,7 @@ function history(messages: Message[], all = true): string {
   return lines.length ? `这个任务之前的对话：\n${lines.join('\n').slice(-6000)}\n\n` : '';
 }
 
-interface Said { text: string; picked?: Picked; page: string; files?: Attached[]; /** 文件已经放进副本 */ placed?: boolean }
+interface Said { text: string; page: string; files?: Attached[]; /** 文件已经放进副本 */ placed?: boolean }
 interface First extends Said { dir: string; agent: AgentName; before: Message[] }
 export const firstPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before, false) + nextPrompt(o);
 const SPLIT = { always: '至少分成 2 个任务，每个都能单独试用。', never: '不拆任务：items 里只写一个，把要做的都放进去。', auto: '' };
@@ -99,8 +99,7 @@ export const freePrompt = (o: Said & { before: Message[] }): string => history(o
 export const nextPrompt = (o: Said): string => said(o) + RULES;
 function said(o: Said): string {
   const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';
-  const pick = o.picked ? `用户在页面上点选了这个位置：${o.picked.selector}\n${o.picked.html}\n` : '';
-  return `用户说：\n“${o.text}”\n\n${seen}${pick}${seen || pick ? '\n' : ''}${describe(o.files ?? [], !!o.placed)}`;
+  return `用户说：\n“${o.text}”\n\n${seen}${seen ? '\n' : ''}${describe(o.files ?? [], !!o.placed)}`;
 }
 export const fixPrompt = (issues: string[]): string =>
   `Waylo 打开应用检查后发现：\n- ${issues.join('\n- ')}\n\n请修好这些问题，仍然只改和用户要求有关的地方。最后一行照旧写 JSON。`;

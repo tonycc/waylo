@@ -50,7 +50,7 @@ function Session({ view, show }: { view: ProjectView; show?: () => void }) {
         <Bar title={task?.title ?? (free ? '新会话' : `在“${view.project.name}”里开始新会话`)} show={show} task={task} key={task?.id} />
         {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>{view.blank ? '想做一个什么？' : '这次想做什么？'}</h2></div></div>}
         <Composer view={view} task={task} />
-        {!task && <div className="col sugs"><p className="tip">{free ? <>这个会话不带项目，可以先聊想法、问问题。要动手做的时候，会请你选一个项目，或者新建一个。</> : view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</>}</p><NoAgent /></div>}
+        {!task && <div className="col sugs"><p className="tip">{free ? <>这个会话不带项目，可以先聊想法、问问题。要动手做的时候，会请你选一个项目，或者新建一个。</> : view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>。</>}</>}</p><NoAgent /></div>}
       </section>
       {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
@@ -95,20 +95,18 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
   useEffect(() => { box.current?.focus(); }, [task?.id]);
   useAway(!!menu, () => setMenu(undefined));
   useEffect(() => { setMenu(undefined); }, [task?.id]);
-  const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web' || view.fresh, mode = MODES.find((m) => m[0] === s.agent)!;
+  const flow = task?.flow, running = task?.status === 'running' && !flow, mode = MODES.find((m) => m[0] === s.agent)!;
   const can = usable(s), shown = s.agent ? [s.agent] : can, queued = task?.status === 'queued', empty = !text.trim() && !s.files.length;
   const go = async () => { if (empty || busy) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
   return (
     <div className="col cw">
       <div className="comp">
-        {s.picked && <div><button type="button" className="chip" aria-label="取消选中" onClick={() => set({ picked: undefined })}><Icon name="pick" />{s.picked.label}<Icon name="x" /></button></div>}
         {s.files.length > 0 && <div className="atts">{s.files.map((f, i) => <button type="button" className="chip" key={i} aria-label={`去掉：${f.name}`} onClick={() => set({ files: s.files.filter((x) => x !== f) })}><Icon name="clip" />{f.name}<Icon name="x" /></button>)}</div>}
         <div className="cr">
           <button type="button" className="ib" aria-label="加文件" title="加文件" onClick={() => pick.current?.click()}><Icon name="plus" /></button><input ref={pick} type="file" multiple hidden aria-label="选择要加的文件" onChange={(e) => { addFiles([...e.target.files ?? []]); e.target.value = ''; }} />
           <textarea ref={box} value={text} aria-label="想做什么、改什么" placeholder={queued ? '还想加什么，先写在这里' : running ? '想补充或纠正，直接说，不用停下' : task?.status === 'stopped' ? '想接着做，说“继续”就行' : flow ? '有问题或想法随时说，不会打断进度' : view.project.id === FREE ? '想聊什么、想做什么，直接说' : task ? '还想怎么改，接着说' : '想做什么、改什么，直接说'}
             onPaste={(e) => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); addFiles(list); } }} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }} />
           <div className="tools">
-            {web && <button type="button" className="tb" aria-label="指给它看" title="指给它看" aria-pressed={s.picking} onClick={() => { if (!s.panel) openPanel(); set({ picking: !s.picking }); }}><Icon name="pick" /><span className="tx">指给它看</span></button>}
             {task && empty && (running || queued || (flow?.state === 'active' && task.status === 'running')) ? <button type="button" className="send stop" aria-label={queued ? '不再排队' : flow ? '暂停' : '先停下'} title={`${queued ? '不再排队' : flow ? '暂停' : '先停下'}（Esc）`} onClick={stopNow}><Icon name="stop" /></button>
             : <button type="button" className={`send${empty ? ' idle' : ''}`} disabled={busy} aria-label="发送" onClick={() => void go()}><Icon name="send" /></button>}
           </div>

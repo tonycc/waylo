@@ -67,7 +67,6 @@ export interface Task {
 }
 
 export interface Row { text: string; state: 'run' | 'ok' | 'bad' }
-export interface Picked { label: string; selector: string; html: string }
 export interface Choice { id: string; name: string; sub: string }
 
 /** 用户粘贴或拖进来的文件；存好之后的位置 */
@@ -76,7 +75,7 @@ export interface Attached { name: string; path: string }
 
 export type MessageBody =
   /** aside：说的是验收步骤，不能给负责开发的 AI 看 */
-  | { kind: 'me'; text: string; picked?: string; files?: Attached[]; aside?: boolean; /** 进行中补充的话：wait 还没看到，queue 排队时说的，seen 已经看到 */ seen?: 'wait' | 'queue' | 'seen' }
+  | { kind: 'me'; text: string; files?: Attached[]; aside?: boolean; /** 进行中补充的话：wait 还没看到，queue 排队时说的，seen 已经看到 */ seen?: 'wait' | 'queue' | 'seen' }
   | { kind: 'say'; text: string; aside?: boolean }
   | { kind: 'act'; who: AgentName | 'Waylo'; title: string; live: boolean; rows: Row[]; files: string[]; bad?: string }
   | { kind: 'note'; text: string }
@@ -162,7 +161,6 @@ export interface SendInput {
   projectId: string;
   taskId?: string;
   text: string;
-  picked?: Picked;
   agent?: AgentName;
   files?: Upload[];
   /** 用户正在看的页面，例如 /about */

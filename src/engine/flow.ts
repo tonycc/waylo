@@ -459,7 +459,7 @@ export class Flows {
   /** 先弄清楚这句话是什么，再决定怎么办。正在开发时也可以说，不用等。 */
   say(f: Flow, input: SendInput, files?: Attached[], posted = false): void {
     const e = this.e, id = f.taskId;
-    const m = posted ? undefined : e.post(id, { kind: 'me', text: input.text, picked: input.picked?.label, files, ...(f.ask?.kind === 'walk' && { aside: true }), ...(e.runs.has(id) && { seen: 'wait' as const }) });
+    const m = posted ? undefined : e.post(id, { kind: 'me', text: input.text, files, ...(f.ask?.kind === 'walk' && { aside: true }), ...(e.runs.has(id) && { seen: 'wait' as const }) });
     this.edit(id, (x) => { x.page = input.page; });
     const go = (this.talks.get(id) ?? Promise.resolve()).then(() => this.talk(id, input, files)).then(() => { if (m?.seen && !e.closing) e.put({ ...m, seen: 'seen' }); }).catch((x: Error) => { if (!e.closing) { e.post(id, { kind: 'say', text: x instanceof NeedLogin ? `${x.message}，请登录后再说一次。` : `刚才这句话没有处理好，请再说一次。${x.message.slice(0, 200)}` }); this.again(id); } });
     this.talks.set(id, go);
@@ -484,13 +484,13 @@ export class Flows {
     f = this.of(id); if (!a || e.closing) return;
     // 正在想的时候流程刚好做完：回答照常给，要改的接着改
     if (!f) { if (a.kind === 'question' || a.kind === 'unclear') e.post(id, { kind: 'say', text: a.text || '我没有看明白，可以换个说法吗？' }); else this.late(id, input); return; }
-    const live = e.runs.has(id), picked = input.picked ? `（用户在页面上点选了 ${input.picked.selector}）` : '', say = (text: string) => e.post(id, { kind: 'say', text, ...(steps && { aside: true }) });
+    const live = e.runs.has(id), say = (text: string) => e.post(id, { kind: 'say', text, ...(steps && { aside: true }) });
     const kind = a.kind === 'steps' && !steps ? 'adjust' : a.kind === 'small' && blank ? 'adjust' : a.kind === 'plan' ? 'replan' : f.ask?.kind === 'question' && a.kind === 'unclear' ? 'adjust' : a.kind;
     if (kind === 'feature') { e.store.addLater(f.projectId, input.text); say(a.text || '这是另一件事，先记到“以后再说”，不影响现在的进度。'); await e.pushView(f.projectId); this.again(id); return; }
     if (kind === 'steps') {
       this.edit(id, (x) => { x.walk = { steps: x.walk?.steps ?? [], notes: [...x.walk?.notes ?? [], input.text] }; }); say('好，我把步骤改一下，再请你确认。');
     } else if (kind === 'adjust') {
-      this.edit(id, (x) => { x.notes.push(input.text + picked + (files.length ? `（附了 ${files.map((y) => y.name).join('、')}）` : '')); });
+      this.edit(id, (x) => { x.notes.push(input.text + (files.length ? `（附了 ${files.map((y) => y.name).join('、')}）` : '')); });
       say(live ? '好，这一点会加进现在的任务，当前这一步结束后就改。' : f.step === 'proto' ? '好，这就改。改完再请你看。' : '好，这就改。改完会重新检查，再请你试。');
     } else if (kind === 'small') {
       this.edit(id, (x) => { x.small.push({ ...input, taskId: id }); });
@@ -509,7 +509,7 @@ export class Flows {
   /** 流程已经结束后才轮到的话，当作普通的一句话处理。放弃了的不再处理 */
   private late(id: string, input: SendInput) {
     const e = this.e; if (e.store.flow(id)?.status !== 'done') return;
-    const live = e.runs.get(id); if (live) (live.more ??= []).push({ text: input.text, picked: input.picked }); else e.proceed(e.task(id), { ...input, taskId: id }, e.task(id).agent);
+    const live = e.runs.get(id); if (live) (live.more ??= []).push({ text: input.text }); else e.proceed(e.task(id), { ...input, taskId: id }, e.task(id).agent);
   }
   /** 和流程无关的小改：单独的副本，单独的版本 */
   private async doSmall(f: Flow) {

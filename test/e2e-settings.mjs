@@ -70,6 +70,6 @@ try {
   // 窗口最窄、预览开着时，输入框里的每个按钮都要看得到、点得到
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 520)); await wait('变窄', () => page.evaluate(() => innerWidth <= 760)); await page.locator('.toast').waitFor({ state: 'detached' }); await shot('narrow');
   const seen = await page.evaluate(() => { const c = document.querySelector('.comp').getBoundingClientRect(); return { chat: document.querySelector('.chat').clientWidth, list: [...document.querySelectorAll('.comp button')].filter((b) => b.offsetWidth).map((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [b.getAttribute('aria-label'), r.left >= c.left && r.right <= c.right && b.contains(document.elementFromPoint(x, y))]; }) }; });
-  assert.deepEqual(seen.list.filter((x) => !x[1]), [], JSON.stringify(seen)); for (const b of ['加文件', '发送', '指给它看']) assert.ok(seen.list.some((x) => x[0] === b), `窄窗口里没有“${b}”`);
+  assert.deepEqual(seen.list.filter((x) => !x[1]), [], JSON.stringify(seen)); for (const b of ['加文件', '发送']) assert.ok(seen.list.some((x) => x[0] === b), `窄窗口里没有“${b}”`);
   assert.deepEqual(failures, []); console.log(`设置测试通过（最窄时对话宽 ${seen.chat}）`);
 } catch (e) { console.error(failures.join('\n')); await page?.screenshot({ path: '/tmp/waylo-set-error.png' }).catch(() => {}); throw e; } finally { await app.close(); }
