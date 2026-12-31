@@ -68,7 +68,7 @@ export interface Run {
   /** 用户同意把自己没存档的改动存成一个版本 */
   keep?: boolean;
 }
-interface More { text: string; id?: string; picked?: SendInput['picked'] }
+interface More { text: string; id?: string }
 /** 排队的改动。go 开始做；run 是还没动手的要求，流程和方案没有 */
 interface Waiting { task: Task; whole: boolean; note: string; run?: Run; go(): void }
 /** 任务的工作区和 agent。空闲一段时间后关掉。 */
@@ -350,14 +350,14 @@ export class Engine implements Async<EngineApi> {
     const live = input.taskId ? this.runs.get(input.taskId) : undefined, line = input.taskId ? this.queue.find((w) => w.task.id === input.taskId) : undefined;
     // 正在做，或者还在排队：先收下，做完手上这一步就看
     if (live || line?.run) {
-      const id = input.taskId!, files = keep(id), m = this.post(id, { kind: 'me', text, picked: input.picked?.label, files, seen: live ? 'wait' : 'queue' });
-      if (live) (live.more ??= []).push({ text, id: m.id, picked: input.picked }); else line!.run!.input = joined(line!.run!.input, { text, picked: input.picked });
+      const id = input.taskId!, files = keep(id), m = this.post(id, { kind: 'me', text, files, seen: live ? 'wait' : 'queue' });
+      if (live) (live.more ??= []).push({ text, id: m.id }); else line!.run!.input = joined(line!.run!.input, { text });
       return { taskId: id };
     }
     if (line) { this.leave(line.task.id); this.set(line.task, { status: 'waiting' }); } // 方案还没轮到时又有了新想法：先回到方案
     const agent = this.pickAgent(input.agent, project), t = input.taskId ? this.task(input.taskId) : this.newTask(project.id, text, agent), files = keep(t.id);
     const redo = t.status === 'stopped' && AGAIN.test(text) ? this.unfinished(t.id) : '';
-    this.post(t.id, { kind: 'me', text, picked: input.picked?.label, files });
+    this.post(t.id, { kind: 'me', text, files });
     this.proceed(t, { ...input, text: redo || text }, agent); return { taskId: t.id };
   }
   /** 停下前要做的事，中途补充的也算上 */
@@ -409,7 +409,7 @@ export class Engine implements Async<EngineApi> {
   }
 
   /** 流程中插入的无关小改 */
-  beginSmall(task: Task, input: SendInput, more: SendInput[] = []) { this.begin({ key: task.id + '.small', more: more.map(({ text, picked }) => ({ text, picked })), task, input, stop: new AbortController(), next: 'do', log: [], tries: 0, title: '', did: [], agreed: false }, this.pickAgent()); }
+  beginSmall(task: Task, input: SendInput, more: SendInput[] = []) { this.begin({ key: task.id + '.small', more: more.map(({ text }) => ({ text })), task, input, stop: new AbortController(), next: 'do', log: [], tries: 0, title: '', did: [], agreed: false }, this.pickAgent()); }
   beginPlan(task: Task, input: SendInput) { this.begin({ key: task.id, task, input, stop: new AbortController(), next: 'chat', big: true, log: [], tries: 0, title: '', did: [], agreed: false }, this.pickAgent()); }
   ready(): AgentName[] { const { off } = this.store.settings(); return this.agents.filter((a) => (a.status === 'ready' || a.status === 'checking') && !off.includes(a.name)).map((a) => a.name); }
   /** 按设置里的模型等选项打开一个 AI。taskId：把用掉的容量显示在这个会话里 */
@@ -447,7 +447,7 @@ export class Engine implements Async<EngineApi> {
         if (next !== 'chat') {
           if (!run.holds) { if (this.enqueue(task, () => { run.holds = true; this.begin(run, task.agent); }, { run })) return; run.holds = true; }
           // 做完一步，先看这期间补充的话
-          if (run.more?.length) { if (next !== 'do') issues = []; const list = run.more.splice(0); for (const m of list) run.input = joined(run.input, m); this.sees(list); run.add = list.map((m) => said_(m)).join('\n'); run.added = true; run.agreed = false; run.tries = 0; next = run.next = 'do'; }
+          if (run.more?.length) { if (next !== 'do') issues = []; const list = run.more.splice(0); for (const m of list) run.input = joined(run.input, m); this.sees(list); run.add = list.map((m) => m.text).join('\n'); run.added = true; run.agreed = false; run.tries = 0; next = run.next = 'do'; }
         }
         if (next === 'chat') next = await this.stageChat(run);
         else if (next === 'do') next = await this.stageDo(run, issues);
@@ -464,7 +464,7 @@ export class Engine implements Async<EngineApi> {
     // 最后一刻补充的话也不能漏：接着处理。停下的不再继续
     if (run.more?.length && !run.stop.signal.aborted && !this.failing.delete(task.id)) {
       const list = run.more.splice(0); this.sees(list);
-      let input: SendInput = { ...run.input, text: list[0]!.text, picked: list[0]!.picked }; for (const m of list.slice(1)) input = joined(input, m);
+      let input: SendInput = { ...run.input, text: list[0]!.text }; for (const m of list.slice(1)) input = joined(input, m);
       if (this.flows.of(task.id)) this.flows.say(this.flows.of(task.id)!, input, undefined, true); else this.proceed(task, input, task.agent);
     }
     this.failing.delete(task.id);
@@ -817,8 +817,7 @@ export class Engine implements Async<EngineApi> {
   }
 }
 
-const said_ = (m: More) => m.text + (m.picked ? `（用户在页面上点选了 ${m.picked.selector}）` : '');
-const joined = (input: SendInput, m: More): SendInput => ({ ...input, text: `${input.text}\n另外：${said_(m)}` });
+const joined = (input: SendInput, m: More): SendInput => ({ ...input, text: `${input.text}\n另外：${m.text}` });
 const empty = (dir: string) => { try { return !readdirSync(dir).length; } catch { return false; } };
 export const partition = (projectId: string) => `persist:app-${projectId}`;
 /** 设置 WAYLO_TIMES 时，把每一步的用时写到终端 */

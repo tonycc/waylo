@@ -35,10 +35,6 @@ try {
 
   const sizes = await app.evaluate(async ({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview').executeJavaScript('innerWidth'));
   assert.ok(Math.abs(sizes - (await page.locator('.stage').boundingBox()).width) < 3, `预览宽度不对：${sizes}`);
-  // 在预览里点选按钮
-  await page.getByRole('button', { name: '指给它看' }).click(); await page.waitForTimeout(300);
-  await app.evaluate(async ({ webContents }) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); await v.executeJavaScript(`document.querySelector('#a').click()`); });
-  await page.getByRole('button', { name: '取消选中' }).waitFor(); assert.match(await page.getByRole('button', { name: '取消选中' }).innerText(), /按钮“报名”/); await shot('picked');
 
   await say('把按钮改成绿色'); await page.locator('.log .dots').first().waitFor(); assert.equal(await page.locator('.flow').count(), 0, '小改不应该显示流程'); await shot('running');
   await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); await page.getByRole('button', { name: '关闭预览' }).click(); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');

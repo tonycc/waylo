@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Bridge } from '../preload/index.ts';
 import { FREE } from '../shared/types.ts';
-import type { AgentInfo, AgentName, EngineApi, Message, Picked, Project, ProjectView, SendInput, Settings, Side, Task } from '../shared/types.ts';
+import type { AgentInfo, AgentName, EngineApi, Message, Project, ProjectView, SendInput, Settings, Side, Task } from '../shared/types.ts';
 
 declare global { interface Window { waylo: Bridge } }
 
@@ -29,8 +29,6 @@ export interface State {
   side: Side;
   reload: Record<Side, number>;
   agent?: AgentName;
-  picked?: Picked;
-  picking: boolean;
   /** 粘贴或拖进来、还没发出去的文件 */
   files: File[];
   toast?: string;
@@ -43,7 +41,7 @@ export interface State {
   over?: { kind: 'keys' } | { kind: 'delete'; task: Task } | { kind: 'file'; projectId: string; file: string; x: number; y: number };
 }
 export type Tab = 'way' | 'ai' | 'look';
-let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, picking: false, files: [], nav: true, settings: { off: [], personal: false, models: {}, detail: 'mid', theme: 'auto', notify: true, editor: 'system' } };
+let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, files: [], nav: true, settings: { off: [], personal: false, models: {}, detail: 'mid', theme: 'auto', notify: true, editor: 'system' } };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -131,18 +129,18 @@ async function enter(path: string, open: () => Promise<ProjectView>): Promise<bo
     const p = view.project, i = state.projects.findIndex((x) => x.id === p.id);
     set({ projects: p.id === FREE ? state.projects : i < 0 ? [p, ...state.projects] : state.projects.with(i, p), tasks: [...view.tasks, ...state.tasks.filter((t) => t.projectId !== p.id)], unfold: [...new Set([...state.unfold, p.id])] });
   }
-  set({ opening: undefined, ...(view && { view, creating: false, carry: undefined, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, picked: undefined, picking: false, files: [] }) });
+  set({ opening: undefined, ...(view && { view, creating: false, carry: undefined, panel: undefined, taskId: undefined, messages: [], side: 'now' as const, files: [] }) });
   return !!view;
 }
 export async function pickFolder(carry?: State['carry']) { const path = await window.waylo.pickFolder(); if (path && await openProject(path) && carry) await placeTask(carry, state.view!.project.id); }
 export async function openTask(id?: string) {
-  set({ taskId: id, messages: [], creating: false, carry: undefined, tab: undefined, side: state.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now', picked: undefined, picking: false });
+  set({ taskId: id, messages: [], creating: false, carry: undefined, tab: undefined, side: state.tasks.find((t) => t.id === id && (t.status === 'running' || t.status === 'waiting')) ? 'new' : 'now' });
   if (!id) return;
   const messages = await attempt(() => call('messages', id));
   if (messages && state.taskId === id) set({ messages });
 }
 export function openPanel(o: { side?: Side; pane?: 'tech' } = {}) { set({ panel: { pane: o.pane }, ...(o.side && { side: o.side }) }); }
-export function closePanel() { set({ panel: undefined, picking: false }); void attempt(() => call('closePreview', state.view!.project.id)); }
+export function closePanel() { set({ panel: undefined }); void attempt(() => call('closePreview', state.view!.project.id)); }
 export function addFiles(list: File[]) {
   const files = [...state.files, ...list], big = list.find((f) => f.size > 20 * 1024 * 1024);
   if (big) { toast(`“${big.name}”太大了，单个文件最多 20 MB`); return; }
@@ -153,10 +151,10 @@ export function addFiles(list: File[]) {
 export async function send(text: string): Promise<boolean> {
   const sent = state.files, files = await attempt(() => Promise.all(sent.map(async (f) => ({ name: f.name || '截图.png', data: new Uint8Array(await f.arrayBuffer()) }))));
   if (!files) return false;
-  const view = state.view!, input: SendInput = { projectId: view.project.id, taskId: state.taskId, text, picked: state.picked, agent: state.agent, page: seen.page, ...(files.length && { files }) };
+  const view = state.view!, input: SendInput = { projectId: view.project.id, taskId: state.taskId, text, agent: state.agent, page: seen.page, ...(files.length && { files }) };
   const r = await attempt(() => call('send', input));
   if (!r) return false;
-  set({ picked: undefined, picking: false, side: 'new', files: state.files.filter((f) => !sent.includes(f)) });
+  set({ side: 'new', files: state.files.filter((f) => !sent.includes(f)) });
   if (state.taskId !== r.taskId) await openTask(r.taskId);
   return true;
 }

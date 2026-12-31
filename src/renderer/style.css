@@ -509,6 +509,6 @@ height:100vh;min-height:460px;display:flex;flex-direction:column;background:var(
 
 /* 对话变窄时只留图标，发送按钮始终看得到 */
 @container (max-width:560px){.wl .mtb .tx{display:none}}
-@container (max-width:470px){.wl .comp .tx,.wl .cf .tx{display:none}.wl .comp .tb{padding:0 7px}}
+@container (max-width:470px){.wl .cf .tx{display:none}}
 @container (max-width:420px){.wl .fh small{display:none}}
 @container (max-width:340px){.wl .mtb{display:none}.wl .cw,.wl .log>.col{padding-left:10px;padding-right:10px}.wl .where{gap:9px}.wl .where .i{margin-right:4px}.wl .cf{gap:4px;padding-left:8px;padding-right:2px}.wl .cf .tb{padding:0 5px}.wl .cf .tb>.i{display:none}}
