@@ -27,9 +27,9 @@ try {
   let rounds = 0;
   const say = async (text, wait = true) => { rounds++; const t = Date.now(); await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); if (wait) await settle(); console.log(`    “${text}” ${wait ? secs(t) : ''}`); };
   const tryCard = () => page.locator('.card:not(.used)').filter({ hasText: '请你试一试' }).count(), titles = async () => (await page.locator('.acth').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join('；');
-  await page.getByText('这台电脑上的 AI').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
+  await page.locator('.side .foot').waitFor(); await page.getByText('正在查看').first().waitFor({ state: 'detached' });
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
-  await page.getByText('选择文件夹').click(); await page.getByLabel('想做什么、改什么').waitFor();
+  await page.getByRole('button', { name: '打开文件夹' }).click(); await page.getByLabel('想做什么、改什么').waitFor();
 
   await say('我想让客人能收藏课程');
   for (let i = 0; i < 3 && !await page.getByRole('button', { name: '按这个开始' }).count(); i++) await say('你来定就行，尽量简单');
@@ -40,6 +40,7 @@ try {
   await say('现在有几门课？', false); const q = Date.now(); await page.waitForTimeout(500); await page.getByText('正在看你说的话').waitFor({ state: 'detached', timeout: 180_000 }); const reply = (await page.locator('.item').allInnerTexts()).join('\n').split('现在有几门课？').at(-1); note('开发时提问，马上回答，不打断', /3|三/.test(reply), `${secs(q)}；${reply.slice(0, 120)}`);
   await say('把页面标题改成“青石巷约课”', false);
   await settle(); console.log('    ' + await titles());
+  if (await page.getByRole('button', { name: '开始操作', disabled: false }).count()) { await page.getByRole('button', { name: '开始操作' }).click(); await page.waitForTimeout(1500); await settle(); }
   note('开发、检查完，请用户试用', await tryCard() === 1, secs(t)); await shot('try');
   note('无关小改单独存成版本', sh(path, 'log', '--format=%s').split('\n').length >= 2 && /青石巷约课/.test(sh(path, 'show', 'HEAD:src/App.jsx')) && !/收藏/.test(sh(path, 'show', 'HEAD:src/App.jsx')));
   await say('刷新页面以后，收藏还在吗？'); note('试用时提问，还停在试用', await tryCard() === 1);

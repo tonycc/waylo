@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { dirname, join, matchesGlob } from 'node:path';
 import type { DiffFile } from '../shared/types.ts';
@@ -37,6 +37,14 @@ export async function archive(dir: string, name = '保存之前的改动'): Prom
   const first = !(await tryGit(dir, 'rev-parse', '--verify', 'HEAD')).ok;
   if (first || await git(dir, 'status', '--porcelain')) await git(dir, 'commit', '-q', '--allow-empty', '-m', first ? '开始使用 Waylo' : name);
 }
+/** 建一个空项目，存下第一个版本。忽略清单写在项目里，AI 不能改它，所以先写全。 */
+export async function begin(dir: string): Promise<void> {
+  writeFileSync(join(dir, '.gitignore'), [...EXCLUDE, ...EXCLUDE_NEW].join('\n') + '\n');
+  await git(dir, 'init', '-q', '-b', 'main'); await git(dir, 'add', '-A'); await git(dir, 'commit', '-q', '-m', '新建项目');
+}
+/** 除了隐藏文件和说明，还什么都没有 */
+export const blank = (dir: string): boolean => readdirSync(dir).every((f) => f.startsWith('.') || /^(readme|license|claude|agents)(\.\w+)?$/i.test(f));
+
 function exclude(gitDir: string, lines: string[]): void {
   if (!existsSync(gitDir)) return;
   const file = join(gitDir, 'info', 'exclude'), old = existsSync(file) ? readFileSync(file, 'utf8') : '';
@@ -86,9 +94,11 @@ export class Workspace {
     await this.eng('read-tree', this.base);
   }
 
+  exists(): boolean { return existsSync(this.dir) && existsSync(this.store); }
+
   /** 重新打开 Waylo 后，接上原来的副本。副本不在了就返回 false。 */
   attach(base: string, saved: string): boolean {
-    if (!existsSync(join(this.dir, '.git')) || !existsSync(this.store)) return false;
+    if (!this.exists()) return false;
     this.base = base; this.saved = saved; return true;
   }
 

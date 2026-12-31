@@ -1,0 +1,17 @@
+// 几个真实窗口的测试互不影响，同时运行。先构建（npm run e2e 会自动构建）
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import electron from 'electron';
+
+const here = import.meta.dirname, box = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
+const run = (name, command, args) => new Promise((done) => {
+  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] }); let out = '';
+  child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
+  child.once('close', (code) => { console.log(`${code ? '未通过' : '通过'}：${name}\n${out.split('\n').filter((l) => code || !/ERROR:|^\s*$/.test(l)).join('\n')}`); done(code === 0); });
+});
+const all = await Promise.all([
+  run('对话、小改和新功能', process.execPath, [join(here, 'e2e.mjs')]),
+  run('新建和移除项目', process.execPath, [join(here, 'e2e-new.mjs')]),
+  run('按步骤操作', electron, [...box, join(here, 'walk.mjs')]),
+]);
+process.exit(all.every(Boolean) ? 0 : 1);

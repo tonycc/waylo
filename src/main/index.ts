@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { CallResult, FromEngine, ToEngine } from '../shared/rpc.ts';
 import type { EngineEvent, Task } from '../shared/types.ts';
 import { checkPage } from './page-check.ts';
+import { walkPage } from './walk.ts';
 
 const HERE = import.meta.dirname, mac = process.platform === 'darwin';
 if (app.isPackaged) { delete process.env.WAYLO_TEST_AGENT; delete process.env.WAYLO_DATA; }
@@ -40,7 +41,7 @@ function startEngine() {
       if (m.type === 'ready') done();
       else if (m.type === 'event') { tell(m.event); if (m.event.type === 'task') remind(m.event.task); }
       else if (m.type === 'reply') { calls.get(m.id)?.(m.error === undefined ? { ok: true, value: m.result } : { ok: false, error: m.error }); calls.delete(m.id); }
-      else if (m.type === 'page') checkPage(m.check).then((result) => send({ type: 'page', id: m.id, result }), (e: Error) => send({ type: 'page', id: m.id, error: e.message }));
+      else if (m.type === 'page') ('steps' in m.check ? walkPage(m.check) : checkPage(m.check)).then((result) => send({ type: 'page', id: m.id, result }), (e: Error) => send({ type: 'page', id: m.id, error: e.message }));
       else closed?.();
     });
   });
@@ -83,8 +84,8 @@ ipcMain.handle('call', async (e, method: string, args: unknown[]): Promise<CallR
   await ready;
   return new Promise((done) => { const id = ++nextCall; calls.set(id, done); send({ type: 'call', id, method, args }); });
 });
-ipcMain.handle('pick-folder', async () => {
-  const r = await dialog.showOpenDialog(win!, { title: '选择你的项目所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
+ipcMain.handle('pick-folder', async (_e, place?: boolean) => {
+  const r = await dialog.showOpenDialog(win!, place ? { title: '新项目放在哪里', buttonLabel: '放在这里', properties: ['openDirectory', 'createDirectory'] } : { title: '选择你的项目所在的文件夹', buttonLabel: '打开', properties: ['openDirectory'] });
   return r.filePaths[0];
 });
 

@@ -19,12 +19,14 @@ const checkPage = async (c: PageCheck): Promise<PageResult> => {
   return { opened: true, errors: html.includes('throw new Error') ? ['坏了'] : [], overflow: html.includes('width:900px') };
 };
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>;
-const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage }); };
+const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage, walkPage: async () => { throw new Error('小改不应该操作一遍'); } }); };
 beforeEach(() => { root = temp(); path = project(root); events = []; opened = []; tasks = new Map(); make(); });
 afterEach(() => engine.close());
 
 const page = () => readFileSync(join(path, 'index.html'), 'utf8');
-const until = async (fn: () => boolean | Promise<boolean>) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > 15000) throw new Error('等太久了'); await new Promise((r) => setTimeout(r, 20)); } };
+/** Git 换文件时先删再写，等待时正好读到中间就当作还没好 */
+const soon = async (fn: () => boolean | Promise<boolean>) => { try { return await fn(); } catch (e) { if ((e as { code?: string }).code === 'ENOENT') return false; throw e; } };
+const until = async (fn: () => boolean | Promise<boolean>) => { const t = Date.now(); while (!(await soon(fn))) { if (Date.now() - t > 15000) throw new Error('等太久了'); await new Promise((r) => setTimeout(r, 20)); } };
 async function say(view: ProjectView, text: string, taskId?: string): Promise<{ id: string; msgs: Message[]; task: Task }> {
   const n = events.length, r = await engine.send({ projectId: view.project.id, text, taskId, page: '/' });
   await until(() => tasks.get(r.taskId)?.status !== 'running' && events.slice(n).some((e) => e.type === 'view'));

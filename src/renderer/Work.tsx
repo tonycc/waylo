@@ -3,26 +3,36 @@ import type { AgentName, ProjectView, Task } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
 import { Messages } from './Messages.tsx';
 import { Preview } from './Preview.tsx';
-import { Avatar, when } from './Start.tsx';
-import { addFiles, attempt, call, goStart, openPanel, openTask, send, set, toast, useStore } from './state.ts';
+import { Begin, NoAgent, ProjectItem, STATUS } from './Projects.tsx';
+import { addFiles, attempt, call, closePanel, openPanel, openTask, pickFolder, send, set, toast, useStore } from './state.ts';
 
-export function Work({ view }: { view: ProjectView }) {
-  const s = useStore(), [nav, setNav] = useState(true), [width, setWidth] = useState(48), [over, setOver] = useState(false);
-  const task = view.tasks.find((t) => t.id === s.taskId), box = useRef<HTMLDivElement>(null);
+/** 主界面：左边是全部项目和会话，右边是选中的会话 */
+export function Work() {
+  const s = useStore(), [nav, setNav] = useState(true), show = nav ? undefined : () => setNav(true);
+  return (
+    <div className="work">
+      {nav && <Side hide={() => setNav(false)} />}
+      {s.view && !s.creating ? <Session key={s.view.project.id} view={s.view} show={show} /> : <section className="chat home" aria-label="项目"><Bar title={s.creating || !s.projects.length ? '新建项目' : ''} show={show} /><Begin /></section>}
+    </div>
+  );
+}
+function Bar({ title, show }: { title: string; show?: () => void }) {
+  return <div className={`bar${show ? ' edge' : ''}`}>{show && <button type="button" className="ib" aria-label="显示侧栏" title="显示侧栏" onClick={show}><Icon name="panelL" /></button>}<h1 className="cut">{title}</h1><span className="grow" /></div>;
+}
+
+function Session({ view, show }: { view: ProjectView; show?: () => void }) {
+  const s = useStore(), [width, setWidth] = useState(56), [over, setOver] = useState(false);
+  const task = s.tasks.find((t) => t.id === s.taskId), box = useRef<HTMLDivElement>(null);
   const resize = (x: number) => { const r = box.current!.getBoundingClientRect(); setWidth(Math.min(72, Math.max(30, ((r.right - x) / r.width) * 100))); };
   return (
-    <div className="work" ref={box}>
-      {nav && <Side view={view} hide={() => setNav(false)} />}
+    <div className="main" ref={box}>
       <section className={`chat${task ? '' : ' home'}`} aria-label="聊天" onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
         onDrop={(e) => { e.preventDefault(); setOver(false); const list = [...e.dataTransfer.items].flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : i.getAsFile() ?? [])); if (list.length < e.dataTransfer.items.length) toast('不能加文件夹，请选里面的文件'); addFiles(list); }}>
         {over && <div className="drop">松开后加到这句话里</div>}
-        <div className={`bar${nav ? '' : ' edge'}`}>
-          {!nav && <button type="button" className="ib" aria-label="显示侧栏" title="显示侧栏" onClick={() => setNav(true)}><Icon name="panelL" /></button>}
-          <h1 className="cut">{task?.title ?? '新任务'}</h1><span className="grow" />
-        </div>
-        {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>这次想做什么？</h2></div></div>}
+        <Bar title={task?.title ?? `在“${view.project.name}”里开始新会话`} show={show} />
+        {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>{view.blank ? '想做一个什么？' : '这次想做什么？'}</h2></div></div>}
         <Composer view={view} task={task} />
-        {!task && <div className="col sugs"><p className="tip">直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</p></div>}
+        {!task && <div className="col sugs"><p className="tip">{view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>；点“指给它看”能直接选中要改的地方。</>}</>}</p><NoAgent /></div>}
       </section>
       {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
@@ -36,25 +46,24 @@ export function Work({ view }: { view: ProjectView }) {
   );
 }
 
-function Side({ view, hide }: { view: ProjectView; hide: () => void }) {
-  const s = useStore(), ready = s.agents.filter((a) => a.status === 'ready');
+function Side({ hide }: { hide: () => void }) {
+  const s = useStore(), view = s.view, ready = s.agents.filter((a) => a.status === 'ready');
   return (
-    <nav className="side" aria-label="项目和任务">
+    <nav className="side" aria-label="项目和会话">
       <div className="top"><span className="brand"><Mark name="Waylo" />Waylo</span><span className="grow" /><button type="button" className="ib" aria-label="收起侧栏" title="收起侧栏" onClick={hide}><Icon name="panelL" /></button></div>
-      <button type="button" className="row proj" title="换一个项目" onClick={() => void goStart()}><Avatar name={view.project.name} /><span className="grow"><strong className="cut">{view.project.name}</strong><small className="cut">{view.project.path}</small></span><Icon name="updown" /></button>
-      <button type="button" className="row" onClick={() => void openTask()}><Icon name="compose" />新任务</button>
-      <h2>任务</h2>
-      {view.tasks.length ? <ul>{view.tasks.map((t) => (
-        <li key={t.id}><button type="button" className="row" aria-current={t.id === s.taskId} onClick={() => void openTask(t.id)}>
-          {t.status === 'running' ? <span className="st0"><span className="spin" /></span> : t.status === 'waiting' ? <span className="st0 ask" /> : <Icon name={t.status === 'stopped' ? 'ring' : 'okc'} />}
-          <span className="cut">{t.title}</span><em className={t.status === 'waiting' ? 'ask' : ''}>{t.status === 'running' ? '进行中' : t.status === 'waiting' ? '等你回复' : t.status === 'stopped' ? (t.flow ? '已暂停' : '已停下') : when(t.updatedAt)}</em>
-        </button></li>))}</ul> : <p className="none">还没有任务</p>}
-      <h2>以后再说</h2>
-      {view.later.length ? <ul>{view.later.map((l) => (
-        <li key={l.id} className="lat"><button type="button" className="row" title={l.text} onClick={() => { void openTask(); window.dispatchEvent(new CustomEvent('fill', { detail: l.text })); }}><Icon name="clock" /><span className="cut">{l.text}</span></button>
-          <button type="button" className="ib" aria-label={`删除：${l.text}`} title="删除" onClick={() => void attempt(() => call('removeLater', view.project.id, l.id))}><Icon name="x" /></button></li>))}</ul> : <p className="none">随口提到的想法会记在这里</p>}
-      <button type="button" className="row" onClick={() => openPanel({ pane: 'hist' })}><Icon name="hist" />历史版本</button>
-      <div className="foot"><button type="button" className="row" title="重新查看" onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button></div>
+      {view && <button type="button" className="row" title={`在“${view.project.name}”里`} onClick={() => void openTask()}><Icon name="compose" />新会话</button>}
+      <button type="button" className="row" disabled={!!s.opening} onClick={() => { if (s.panel) closePanel(); set({ creating: true }); }}><Icon name="spark" />新建项目</button>
+      <button type="button" className="row" disabled={!!s.opening} title="电脑上已有的项目" onClick={() => void pickFolder()}><Icon name="folder" />打开文件夹</button>
+      <h2>项目</h2>
+      {s.projects.length ? <ul className="pjs">{s.projects.map((p) => <ProjectItem key={p.id} p={p} />)}</ul> : <p className="none">还没有项目</p>}
+      {view && <>
+        <h2 className="cut">“{view.project.name}”以后再说</h2>
+        {view.later.length ? <ul>{view.later.map((l) => (
+          <li key={l.id} className="lat"><button type="button" className="row" title={l.text} onClick={() => { void openTask(); setTimeout(() => window.dispatchEvent(new CustomEvent('fill', { detail: l.text })), 50); }}><Icon name="clock" /><span className="cut">{l.text}</span></button>
+            <button type="button" className="ib" aria-label={`删除：${l.text}`} title="删除" onClick={() => void attempt(() => call('removeLater', view.project.id, l.id))}><Icon name="x" /></button></li>))}</ul> : <p className="none">随口提到的想法会记在这里</p>}
+        <button type="button" className="row" onClick={() => { set({ creating: false }); openPanel({ pane: 'hist' }); }}><Icon name="hist" />历史版本</button>
+      </>}
+      <div className="foot"><button type="button" className="row" title={`${s.agents.map((a) => `${a.name}：${STATUS[a.status]}`).join('\n')}\n点一下重新查看`} onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用${s.agents.filter((a) => a.status !== 'ready' && a.status !== 'checking').map((a) => `，${a.name} ${STATUS[a.status]}`).join('')}` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button></div>
     </nav>
   );
 }
@@ -66,7 +75,7 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
   useEffect(() => { const f = (e: Event) => { setText((e as CustomEvent<string>).detail); box.current?.focus(); }; window.addEventListener('fill', f); return () => window.removeEventListener('fill', f); }, []);
   useEffect(() => { box.current?.focus(); }, [task?.id]);
   useEffect(() => { if (!menu) return; const f = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.tools')) setMenu(false); }; window.addEventListener('pointerdown', f); return () => window.removeEventListener('pointerdown', f); }, [menu]);
-  const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web', mode = MODES.find((m) => m[0] === s.agent)!;
+  const flow = task?.flow, running = task?.status === 'running' && !flow, web = view.project.kind === 'web' || view.fresh, mode = MODES.find((m) => m[0] === s.agent)!;
   const usable = s.agents.filter((a) => a.status === 'ready' || a.status === 'checking').map((a) => a.name), shown = s.agent ? [s.agent] : usable;
   const go = async () => { if (!(text.trim() || s.files.length) || busy || running) return; setBusy(true); if (await send(text)) setText(''); setBusy(false); };
   return (
@@ -95,7 +104,7 @@ function Composer({ view, task }: { view: ProjectView; task?: Task }) {
 function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () => void }) {
   const preparing = useStore().messages.some((m) => m.kind === 'act' && m.live && m.title === '正在准备'), f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
   const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '';
-  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : '等你决定') : preparing ? '正在准备' : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
+  const text = paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : now?.id === 'proto' ? '等你看原型' : '等你决定') : preparing ? '正在准备' : now?.id === 'proto' ? `${who} 正在做原型` : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : '准备请你试用';
   const cls = (i: number) => (i < task.stage ? 'done' : i === task.stage ? 'now' : 'next');
   return (
     <div className={`flow ${state}`}>

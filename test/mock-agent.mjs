@@ -1,7 +1,7 @@
 // 测试用的假 agent：按用户的话做固定的改动，通过 ACP 通信
-import { readFileSync, readdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-let cwd, slow; const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+let cwd, slow, task = ''; const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
 const update = (u) => out({ method: 'session/update', params: { sessionId: 's', update: u } });
 const edit = (file, fn) => { const p = `${cwd}/${file}`; update({ sessionUpdate: 'tool_call', toolCallId: file, title: 'Edit', kind: 'edit', status: 'in_progress', locations: [{ path: p }] }); writeFileSync(p, fn(existsSync(p) ? readFileSync(p, 'utf8') : '')); update({ sessionUpdate: 'tool_call_update', toolCallId: file, status: 'completed' }); };
 const say = (text, json) => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${text}\n${json ? JSON.stringify(json) : ''}` } });
@@ -15,13 +15,40 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   if (t.includes('附上的文件')) { say(`图片 ${m.params.prompt.filter((p) => p.type === 'image').length} 张；${/周六上课/.test(all) ? '看到了文字' : '没看到文字'}`, { kind: 'question' }); return done(); }
   if (t.includes('换图标')) { if (all.includes('这一步只看不改')) { say('', { kind: 'small' }); return done(); } edit('logo.png', () => readdirSync(`${cwd}/.waylo/files`).join()); return small('换图标', '换了图标'); }
   // ---- 开发流程 ----
+  if (all.includes('先不要写真实的功能')) {
+    if (all.includes('忘了画') && !all.includes('没有找到')) { say('画好了。', { kind: 'look' }); return done(); }
+    const note = all.match(/用户看过原型后说：\n- (.*)/)?.[1]; mkdirSync(`${cwd}/.waylo/files`, { recursive: true }); writeFileSync(`${cwd}/.waylo/files/waylo-prototype.html`, `<!doctype html><meta name="viewport" content="width=device-width"><h1>原型：约课</h1><button>报名</button><p>${note ?? ''}</p>`); writeFileSync(`${cwd}/stray.txt`, '不该留下');
+    say('画好了。', { kind: 'look', did: ['首页'], how: '看看首页的布局' }); return done();
+  }
+  if (all.includes('写出操作步骤') || all.startsWith('刚才的步骤不能用')) {
+    const item = task = all.match(/当前任务：(.*)/)?.[1] ?? task, note = all.match(/用户看过步骤后说：\n- (.*)/)?.[1];
+    if (item.includes('写不出')) { say('', { kind: 'steps', steps: [{ text: '看一下', acts: [{ do: 'click', at: '报名' }] }] }); return done(); }
+    say('这样试：', { kind: 'steps', steps: [
+      { text: `姓名填“${note ? '小红' : '测试小明'}”，点“拉坯入门”的报名，出现“已报名”`, acts: [{ do: 'fill', at: '姓名', text: note ? '小红' : '测试小明' }, { do: 'click', at: item.includes('写错名字') ? '提交' : '报名', in: '拉坯入门' }, { do: 'see', text: '已报名' }] },
+      { text: '刷新页面，名单里还有这个人', acts: [{ do: 'reload' }, { do: 'see', text: note ? '小红' : '测试小明' }] },
+      { text: '点“付款”，真的付一次钱', self: true, acts: [{ do: 'click', at: '付款' }] },
+    ] }); return done();
+  }
+  if (all.includes('条没有通过：')) {
+    const old = [...all.matchAll(/^\d+\. (.*)\n   (\[.*\])$/gm)].map((x) => ({ text: x[1], acts: JSON.parse(x[2]) }));
+    if (all.includes('写错名字')) { const steps = old.map((s) => ({ ...s, acts: s.acts.map((a) => (a.at === '提交' ? { ...a, at: '报名' } : a)) })); say('', { kind: 'steps', steps: [...steps, { text: '点“付款”，真的付一次钱', self: true }] }); return done(); }
+    if (all.includes('换步骤')) { say('', { kind: 'steps', steps: [{ text: '新的步骤', acts: [{ do: 'see', text: '好' }] }] }); return done(); }
+    say('没有存下来。', { kind: 'broken', issues: ['报名后刷新页面，名字不见了'] }); return done();
+  }
   if (all.includes('你只提问题，不要修改任何文件')) {
     const bug = readFileSync(`${cwd}/index.html`, 'utf8').includes('data-bug'); writeFileSync(`${cwd}/review.txt`, '检查时擅自写的');
     say('看过了。', { kind: 'review', pass: !bug, issues: bug ? ['点候补按钮没有反应'] : [], rare: all.includes('这次只核对两件事') ? [] : ['同时开两个页面时可能不同步'] }); return done();
   }
   if (all.includes('请开发当前任务：')) {
     const item = all.match(/当前任务：(.*)/)[1], note = all.match(/用户又补充了：\n- (.*)/)?.[1], fix = all.includes('检查后发现这些问题'), add = (html) => edit('index.html', (s) => item.includes('碰到') ? s.replace('</main>', html + '</main>') : s.replace('<body>', '<body>\n' + html));
+    const scratch = all.includes('请从头建起来') || existsSync(`${cwd}/app.js`);
     const built = (o) => { say('做好了。', { kind: 'built', did: [item], how: `看“${item}”`, ...o }); return done(); };
+    if (scratch) {
+      const keep = !item.includes('忘存') || fix;
+      if (!existsSync(`${cwd}/index.html`)) edit('index.html', () => '<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>约课</title><body><main><h1>约课</h1><label>姓名 <input id="n"></label><ul><li>拉坯入门 <button>报名</button></li><li>手捏杯子 <button>报名</button></li></ul><h2>名单</h2><ul id="l"></ul></main><script src="app.js"></script></body></html>');
+      edit('app.js', () => `const l = document.querySelector('#l'), show = (x) => { const e = document.createElement('li'); e.textContent = x; l.append(e); };\nconst all = JSON.parse(localStorage.getItem('names') ?? '[]'); all.forEach(show);\nfor (const b of document.querySelectorAll('button')) b.onclick = () => { const x = document.querySelector('#n').value + ' 已报名'; show(x); all.push(x); ${keep ? "localStorage.setItem('names', JSON.stringify(all));" : ''} };\n// ${item} ${note ?? ''}`);
+      return built({ how: `原型${existsSync(`${cwd}/.waylo/files/waylo-prototype.html`) ? '在' : '不在'}` });
+    }
     if (item.includes('额度') && process.env.MOCK_NAME === 'Claude') { add('<i>半成品</i>'); out({ id: m.id, error: { code: -32603, message: '额度用完了' } }); return; }
     if (fix && item.includes('不同意')) return built({ disagree: '这是方案里要求的' });
     if (fix && !item.includes('修不好')) { edit('index.html', (s) => s.replace(' data-bug', '')); return built(); }
@@ -33,7 +60,11 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   }
   if (all.includes('请判断用户这句话属于哪一种')) {
     if (t.includes('多少')) { say('现在有 3 门课。', { kind: 'question' }); return done(); }
-    const kind = /标题|绿色/.test(t) ? 'small' : /方案/.test(t) ? 'replan' : /另外/.test(t) ? 'feature' : 'adjust'; say(kind === 'replan' ? '第一个任务要重做。' : '', { kind }); return done();
+    const kind = /第.步/.test(t) && all.includes('- steps（') ? 'steps' : /标题|绿色/.test(t) ? 'small' : /方案/.test(t) ? 'replan' : /另外/.test(t) ? 'feature' : 'adjust'; say(kind === 'replan' ? '第一个任务要重做。' : '', { kind }); return done();
+  }
+  if (all.includes('刚新建的空项目') && /约课/.test(t)) {
+    const names = t.match(/：(.*)/)?.[1].split('、') ?? ['能报名'];
+    say('先这样安排：', { kind: 'plan', plan: { title: '约课网页', do: ['客人能自己报名'], not: ['不收款'], rules: ['名单只存在这台电脑的浏览器里'], look: true, items: names.map((x) => ({ title: x, do: [x], try: `看“${x}”` })) } }); return done();
   }
   if (all.includes('这一步只看不改') && /候补|做功能/.test(t) || all.startsWith('这是一个新功能')) {
     if (all.includes('现在正在做“')) { say('这是另一个新功能。', { kind: 'feature', title: '候补' }); return done(); }

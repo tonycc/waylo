@@ -14,13 +14,13 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   useLayoutEffect(() => { const el = log.current!, o = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; }); o.observe(el); o.observe(el.firstElementChild!); return () => o.disconnect(); }, []);
   return (
     <div className="log" ref={log} onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) stick.current = true; else if (el.scrollTop < top.current) stick.current = false; top.current = el.scrollTop; }}>
-      <div className="col">{s.messages.map((m) => <div className="item" key={m.id}><One m={m} live={view.live} web={view.project.kind === 'web'} /></div>)}
+      <div className="col">{s.messages.map((m) => <div className="item" key={m.id}><One m={m} live={view.live} web={view.project.kind === 'web'} fresh={view.fresh} /></div>)}
         {task.talking ? <div className="item"><div className="acth"><Mark name="Waylo" /><strong>Waylo</strong><span className="mu">正在看你说的话</span><span className="spin" /></div></div> : task.status === 'running' && !s.messages.some((m) => m.kind === 'act' && m.live) && <div className="item"><div className="acth"><Mark name={task.agent} /><strong>{task.agent}</strong><span className="mu">正在看</span><span className="spin" /></div></div>}</div>
     </div>
   );
 }
 
-function One({ m, live, web }: { m: Message; live: string[]; web: boolean }) {
+function One({ m, live, web, fresh }: { m: Message; live: string[]; web: boolean; fresh: boolean }) {
   const [busy, setBusy] = useState(false);
   const act = (fn: () => Promise<unknown>) => { setBusy(true); void attempt(fn).finally(() => setBusy(false)); };
   if (m.kind === 'me') return <div className="me">{m.picked && <><span className="chip"><Icon name="pick" />{m.picked}</span><br /></>}{m.files && <><span className="atts">{m.files.map((f) => <span className="chip" key={f.path}><Icon name="clip" />{f.name}</span>)}</span><br /></>}{m.text}</div>;
@@ -29,7 +29,8 @@ function One({ m, live, web }: { m: Message; live: string[]; web: boolean }) {
   if (m.kind === 'act') return <Act m={m} />;
   if (m.kind === 'ask') return (
     <div className={`card${m.picked ? ' used' : ''}`}><h2>{m.title}</h2><p className="pre">{m.text}</p>
-      {m.side && web && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel({ side: m.side })}>打开预览，看改之后的样子</button></p>}
+      {m.steps && <ol className="steps">{m.steps.map((x, i) => <li key={i}><i>{i + 1}</i><span className="grow">{x.text}{x.self && <small>会真的付款或发消息，不操作，留给你自己试</small>}</span></li>)}</ol>}
+      {m.side && (m.side === 'new' ? fresh : web) && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel({ side: m.side })}>打开预览，看新的样子</button></p>}
       <div className="opts last">{m.choices.map((c) => <button type="button" className="opt" key={c.id} aria-pressed={m.picked === c.id} disabled={!!m.picked || busy} onClick={() => act(() => call('answer', m.taskId, m.id, c.id))}><i /><span>{c.name}<small>{c.sub}</small></span></button>)}</div></div>
   );
   if (m.kind === 'plan') return <PlanCard m={m} />;
@@ -51,6 +52,8 @@ function PlanCard({ m }: { m: Extract<Message, { kind: 'plan' }> }) {
     <div className={`card plan${open ? '' : ' used'}`}><h2>方案：{m.plan.title}</h2>
       {m.plan.do.length > 0 && <><h3>做什么</h3><ul className="facts">{m.plan.do.map((x) => <li key={x}>{x}</li>)}</ul></>}
       {m.plan.not.length > 0 && <><h3>这次不做</h3><ul className="facts">{m.plan.not.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      {!!m.plan.rules?.length && <><h3>数据规则</h3><ul className="facts">{m.plan.rules.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      {m.plan.look && <><h3>先看样子</h3><ul className="facts"><li>开始后先做一个能点开看的原型，你确认了再写真实的功能</li></ul></>}
       <h3>{list.length > 1 ? `分 ${list.length} 个任务，做完一个试一个` : '一次做完'}</h3>
       <ol>{list.map((i, at) => { const item = m.plan.items[i]!; return (
         <li key={i}><i>{at + 1}</i><span className="grow"><strong>{item.title}</strong><small>{item.do.join('；')}</small></span>
