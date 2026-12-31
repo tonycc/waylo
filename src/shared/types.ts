@@ -21,6 +21,15 @@ export interface Project {
   removed?: boolean;
 }
 
+/** 项目在电脑上的位置和现在的代码分支 */
+export interface Where {
+  /** 个人文件夹写成 ~ */
+  folder: string;
+  /** none：还没有用 Git；loose：没有停在任何分支上 */
+  state: 'branch' | 'none' | 'loose';
+  branch?: string;
+}
+
 export type TaskStatus = 'running' | 'waiting' | 'stopped' | 'done';
 /** 开发流程里的一步 */
 export interface Stage { id: string; name: string; who: string }
@@ -69,15 +78,6 @@ export type MessageBody =
   | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
   | { kind: 'done'; title: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
-
-/** 项目在电脑上的位置和现在的代码分支 */
-export interface Where {
-  /** 个人文件夹写成 ~ */
-  folder: string;
-  /** none：还没有用 Git；loose：没有停在任何分支上 */
-  state: 'branch' | 'none' | 'loose';
-  branch?: string;
-}
 
 export interface Version { id: number; commit: string; name: string; at: number }
 export interface Later { id: number; text: string }
