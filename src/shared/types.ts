@@ -74,12 +74,11 @@ export type MessageBody =
   | { kind: 'say'; text: string; aside?: boolean }
   | { kind: 'act'; who: AgentName | 'Waylo'; title: string; live: boolean; rows: Row[]; files: string[]; bad?: string }
   | { kind: 'note'; text: string }
-  | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 准备操作的步骤；self 表示留给用户自己试 */ steps?: { text: string; self?: boolean }[]; /** 存好后要撤销或恢复的那条消息 */ flip?: string }
+  | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 准备操作的步骤；self 表示留给用户自己试 */ steps?: { text: string; self?: boolean }[]; /** 请用户确认回退时，要回退的那条消息 */ back?: string }
   | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
-  | { kind: 'done'; title: string; commit: string; rows: string[]; before?: string; after?: string };
+  | { kind: 'done'; title: string; /** 这次改动的名字 */ name?: string; commit: string; rows: string[]; before?: string; after?: string };
 export type Message = MessageBody & { id: string; taskId: string };
 
-export interface Version { id: number; commit: string; name: string; at: number }
 export interface Later { id: number; text: string }
 
 export type Side = 'now' | 'new';
@@ -89,7 +88,6 @@ export interface ProjectView {
   project: Project;
   tasks: Task[];
   later: Later[];
-  versions: Version[];
   /** 目前正在用的改动（提交号） */
   live: string[];
   previews: PreviewState[];
@@ -139,8 +137,8 @@ export interface EngineApi {
   /** 放弃正在走的流程，会先请用户确认 */
   drop(taskId: string): void;
   answer(taskId: string, messageId: string, choice: string): void;
-  toggle(taskId: string, messageId: string): void;
-  restore(projectId: string, versionId: number): void;
+  /** 整个项目回到这次改动之前 */
+  goBack(taskId: string, messageId: string): void;
   diff(taskId: string): DiffFile[];
   /** 打开预览窗口。again 表示重新启动 */
   openPreview(projectId: string, side: Side, again?: boolean): void;

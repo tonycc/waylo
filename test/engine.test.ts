@@ -34,7 +34,7 @@ async function say(view: ProjectView, text: string, taskId?: string): Promise<{ 
 }
 const last = (m: Message[], kind: Message['kind']) => m.findLast((x) => x.kind === kind) as any;
 
-test('小改：改好、检查、合并、撤销、恢复', async () => {
+test('小改：改好、检查、合并、回退', async () => {
   const v = await engine.openProject(path); expect(v.project.kind).toBe('web');
   const r = await say(v, '把按钮改成绿色');
   expect(r.task).toMatchObject({ status: 'done', title: '按钮改成绿色' });
@@ -42,12 +42,24 @@ test('小改：改好、检查、合并、撤销、恢复', async () => {
   expect(sh(path, 'branch', '--format=%(refname:short)')).toBe('main'); expect(sh(path, 'status', '--porcelain')).toBe(''); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('2');
   expect((await engine.diff(r.id))[0]).toMatchObject({ file: 'index.html' });
   const done = last(r.msgs, 'done');
-  // 之后又改了别的地方，撤销第一次改动时不影响它
-  await say(v, '改标题', r.id); expect(page()).toContain('青石巷约课');
-  await engine.toggle(r.id, done.id); expect(page()).toContain('#1f3c93'); expect(page()).toContain('青石巷约课');
-  await engine.toggle(r.id, done.id); expect(page()).toContain('#1f7a4d');
-  const w = await engine.openProject(path); expect(w.versions).toHaveLength(5); expect(w.live).toHaveLength(2);
-  await engine.restore(v.project.id, w.versions.at(-1)!.id); expect(page()).toContain('#1f3c93'); expect(page()).not.toContain('青石巷'); expect((await engine.openProject(path)).live).toEqual([]);
+  // 之后又改了别的地方，回退第一次改动时先列出来，同意后一起去掉
+  const b = await say(v, '改标题', r.id), second = last(b.msgs, 'done'); expect(page()).toContain('青石巷约课');
+  await engine.goBack(r.id, done.id); let ask = last(await engine.messages(r.id), 'ask'); expect(ask.text).toContain('改标题'); expect(page()).toContain('#1f7a4d');
+  await engine.answer(r.id, ask.id, 'cancel'); expect(page()).toContain('青石巷约课');
+  await engine.goBack(r.id, done.id); ask = last(await engine.messages(r.id), 'ask');
+  // 问完以后又有新改动，要重新问
+  writeFileSync(join(path, 'about.html'), 'x'); await engine.answer(r.id, ask.id, 'back'); expect(page()).toContain('#1f7a4d');
+  ask = last(await engine.messages(r.id), 'ask'); expect(ask.text).toContain('about.html'); await engine.answer(r.id, ask.id, 'back');
+  expect(page()).toContain('#1f3c93'); expect(page()).not.toContain('青石巷'); expect(existsSync(join(path, 'about.html'))).toBe(false); expect(sh(path, 'show', 'HEAD^:about.html')).toBe('x');
+  expect((await engine.openProject(path)).live).toEqual([]); expect(sh(path, 'status', '--porcelain')).toBe('');
+  const head = sh(path, 'rev-parse', 'HEAD'); await engine.goBack(r.id, second.id); expect(sh(path, 'rev-parse', 'HEAD')).toBe(head);
+});
+test('没有后来的改动时直接回退，之前的改动还在用', async () => {
+  const v = await engine.openProject(path), a = await say(v, '把按钮改成绿色'), b = await say(v, '改标题');
+  await engine.goBack(b.id, last(b.msgs, 'done').id); expect(page()).toContain('#1f7a4d'); expect(page()).not.toContain('青石巷');
+  expect((await engine.openProject(path)).live).toEqual([last(a.msgs, 'done').commit]);
+  // 换到没有这次改动的代码后不能回退
+  sh(path, 'reset', '-q', '--hard', 'HEAD~3'); await expect(engine.goBack(a.id, last(a.msgs, 'done').id)).rejects.toThrow('没有这次改动');
 });
 test('项目的位置和代码分支跟着实际情况走', async () => {
   const { project: { id } } = await engine.openProject(path);
@@ -143,9 +155,6 @@ test('有没存档的改动时在对话里问，同意后才存', async () => {
   await engine.answer(a.id, ask.id, 'cancel'); expect(tasks.get(a.id)?.status).toBe('done'); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('1');
   const b = await say(v, '把按钮改成绿色'); await engine.answer(b.id, last(b.msgs, 'ask').id, 'keep'); await until(() => tasks.get(b.id)?.status === 'done');
   expect(page()).toContain('#1f7a4d'); expect(sh(path, 'log', '--format=%s').split('\n').slice(1)).toEqual(['保存之前的改动', 'init']); expect(sh(path, 'ls-files')).not.toContain('.env');
-  // 撤销时也一样，存好后接着撤销
-  writeFileSync(join(path, 'about.html'), 'y'); const done = last(await engine.messages(b.id), 'done'); await engine.toggle(b.id, done.id); expect(page()).toContain('#1f7a4d');
-  await engine.answer(b.id, last(await engine.messages(b.id), 'ask').id, 'keep'); expect(page()).toContain('#1f3c93'); expect(readFileSync(join(path, 'about.html'), 'utf8')).toBe('y');
 });
 test('缺少组件时自动安装，装不上时在对话里说明', async () => {
   mkdirSync(join(root, 'dep')); writeFileSync(join(root, 'dep/package.json'), '{"name":"dep","version":"1.0.0"}');

@@ -2,14 +2,14 @@ import type { WebviewTag } from 'electron';
 import { useEffect, useRef, useState } from 'react';
 import type { DiffFile, Picked, PreviewState, ProjectView, Side, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
-import { KINDS, when } from './Projects.tsx';
+import { KINDS } from './Projects.tsx';
 import { attempt, call, closePanel, openPanel, seen, set, useStore } from './state.ts';
 
 export function Preview({ view, task, width }: { view: ProjectView; task?: Task; width: number }) {
   const s = useStore(), [phone, setPhone] = useState(false), [again, setAgain] = useState(0);
   const pane = s.panel?.pane, close = () => openPanel();
   const both = view.fresh && (task?.status === 'running' || task?.status === 'waiting' || !!task?.flow), side: Side = both ? s.side : 'now', now = view.previews.find((p) => p.side === side)!;
-  const web = side === 'new' || view.project.kind === 'web', tab = (x: 'hist' | 'tech') => openPanel({ pane: pane === x ? undefined : x });
+  const web = side === 'new' || view.project.kind === 'web';
   // 打开窗口后才启动应用，平时不占内存
   useEffect(() => { if (web && now.status === 'off') void attempt(() => call('openPreview', view.project.id, side)); }, [web, side, now.status, view.project.id]);
   useEffect(() => { void attempt(() => call('openPreview', view.project.id, side)); }, []);
@@ -19,8 +19,7 @@ export function Preview({ view, task, width }: { view: ProjectView; task?: Task;
         {both ? <div className="seg"><button type="button" aria-pressed={side === 'now'} onClick={() => set({ side: 'now' })}>现在的版本</button><button type="button" aria-pressed={side === 'new'} onClick={() => set({ side: 'new' })}>改之后</button></div> : <h1 className="cut">应用预览</h1>}
         <span className="grow" />
         {web && <><button type="button" className="ib opt1" aria-label="电脑宽度" title="电脑宽度" aria-pressed={!phone} onClick={() => setPhone(false)}><Icon name="desk" /></button><button type="button" className="ib opt1" aria-label="手机宽度" title="手机宽度" aria-pressed={phone} onClick={() => setPhone(true)}><Icon name="phone" /></button><span className="sep opt1" /></>}
-        <button type="button" className="tb" aria-label="历史版本" title="历史版本" aria-pressed={pane === 'hist'} onClick={() => tab('hist')}><Icon name="hist" /><span>历史版本</span></button>
-        <button type="button" className="tb" aria-label="技术详情" title="技术详情" aria-pressed={pane === 'tech'} onClick={() => tab('tech')}><Icon name="code" /><span>技术详情</span></button>
+        <button type="button" className="tb" aria-label="技术详情" title="技术详情" aria-pressed={pane === 'tech'} onClick={() => openPanel({ pane: pane === 'tech' ? undefined : 'tech' })}><Icon name="code" /><span>技术详情</span></button>
         <span className="sep" /><button type="button" className="ib" aria-label="关闭预览" title="关闭预览" onClick={closePanel}><Icon name="x" /></button>
       </div>
       {web && <div className="addr"><button type="button" className="ib" aria-label="刷新" title="刷新" disabled={now.status !== 'up'} onClick={() => setAgain(again + 1)}><Icon name="reload" /></button><span className="wh cut">{view.project.name}</span><span className={`pv0${side === 'new' ? ' draft' : now.status === 'up' ? '' : ' past'}`}>{side === 'new' ? '新版本，还没用上' : now.status === 'up' ? '正在使用' : '没有启动'}</span></div>}
@@ -28,7 +27,6 @@ export function Preview({ view, task, width }: { view: ProjectView; task?: Task;
         {view.previews.map((p) => p.status === 'up' && <Site key={p.url} view={view} preview={p} on={p.side === side} reload={s.reload[p.side] + again} />)}
         {now.status !== 'up' && <Empty view={view} preview={now} web={web} />}
       </div>
-      {pane === 'hist' && <History view={view} close={close} />}
       {pane === 'tech' && <Tech task={task} close={close} />}
     </section>
   );
@@ -73,17 +71,6 @@ function Site({ view, preview, on, reload }: { view: ProjectView; preview: Previ
     return () => { alive = false; el.executeJavaScript('window.__waylo?.()').catch(() => {}); };
   }, [s.picking, on]);
   return <webview ref={ref} src={src} partition={`persist:app-${view.project.id}`} allowpopups={'true' as unknown as boolean} className={`site${on ? '' : ' off'}`} />;
-}
-
-function History({ view, close }: { view: ProjectView; close: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const back = (id: number) => { setBusy(true); void attempt(() => call('restore', view.project.id, id)).finally(() => { setBusy(false); set({ side: 'now' }); }); };
-  return (
-    <aside className="pane" aria-label="历史版本"><div className="bar"><h1>历史版本</h1><span className="grow" /><button type="button" className="ib" aria-label="关闭" onClick={close}><Icon name="x" /></button></div>
-      <div className="in"><p className="mu">{view.versions.length ? '可以退回到任何一个版本。退回的是项目本身，已经存下的数据不会变。如果有没存档的改动，会先存成一个版本。' : '第一次改动用上以后，这里会有可以退回的版本。'}</p>
-        {view.versions.map((v, i) => <div className="ver flat" key={v.id}><div><strong>{v.name}</strong><p>{when(v.at)} {new Date(v.at).toTimeString().slice(0, 5)}</p>{i === 0 ? <p className="ok">正在使用</p> : <button type="button" className="lk go" disabled={busy} onClick={() => back(v.id)}>退回到这个版本</button>}</div></div>)}
-      </div></aside>
-  );
 }
 
 function Tech({ task, close }: { task?: Task; close: () => void }) {

@@ -36,7 +36,7 @@ try {
   used = await say('把报名按钮改成绿色，再大一点');
   const done = await page.getByText('改好了，已经用上').count(); note('界面小改', done === 1 && !css().includes('#1f3c93') && sh(path, 'status', '--porcelain') === '', used); console.log(await log());
   await page.screenshot({ path: join(root, 'done.png') });
-  if (done) { await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); note('撤销', css() === files['src/app.css']); }
+  if (done) { await page.getByRole('button', { name: '回退到这次改动之前' }).click(); await page.getByText('这次改动已经回退').waitFor(); note('回退', css() === files['src/app.css']); }
 
   const head = sh(path, 'rev-parse', 'HEAD');
   await fresh(); used = await say('现在有几门课？'); note('提问', sh(path, 'rev-parse', 'HEAD') === head && /3|三/.test(await log()), used + '；' + (await log()).slice(-200));

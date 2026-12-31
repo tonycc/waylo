@@ -1,8 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Flow } from './flow.ts';
-import type { Later, Message, Project, Task, Version } from '../shared/types.ts';
+import type { Later, Message, Project, Task } from '../shared/types.ts';
 
-/** 本地数据：项目、任务、聊天记录、历史版本和“以后再说”。 */
+/** 存过的提交，live 是当时正在用的改动。回退靠它判断。 */
+interface Version { id: number; commit: string; name: string; at: number; live: string[] }
+
+/** 本地数据：项目、任务、聊天记录、存档和“以后再说”。 */
 export class Store {
   private db: DatabaseSync;
   constructor(file: string) {
@@ -46,7 +49,7 @@ export class Store {
   flows(projectId?: string): Flow[] { return projectId ? this.data('SELECT data FROM flows WHERE project_id = ?', projectId) : this.data('SELECT data FROM flows'); }
   saveFlow(f: Flow): void { this.db.prepare('INSERT INTO flows VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET data = excluded.data').run(f.taskId, f.projectId, JSON.stringify(f)); }
 
-  versions(projectId: string): (Version & { live: string[] })[] {
+  versions(projectId: string): Version[] {
     return this.rows<{ id: number; commit_id: string; name: string; at: number; live: string }>('SELECT * FROM versions WHERE project_id = ? ORDER BY id DESC', projectId)
       .map((r) => ({ id: r.id, commit: r.commit_id, name: r.name, at: r.at, live: JSON.parse(r.live) as string[] }));
   }
