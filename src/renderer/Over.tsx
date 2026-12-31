@@ -7,8 +7,9 @@ import { EDITORS } from './Settings.tsx';
 import { attempt, call, closePanel, get, goTo, openPanel, set, toast, useStore } from './state.ts';
 
 const mac = window.waylo.platform === 'darwin', win = window.waylo.platform === 'win32', mod = mac ? '⌘' : 'Ctrl+', shift = mac ? '⇧' : 'Shift+', both = mac ? '⇧⌘' : 'Ctrl+Shift+';
+export const SIDE_KEY = `${both}B`;
 /** 全部快捷键。新加的也要写在这里 */
-export const KEYS: [string, string][] = [['新会话', `${mod}N`], ['停下', 'Esc'], ['上一个会话', `${both}[`], ['下一个会话', `${both}]`], ['打开或关闭预览', `${both}B`], ['收起或显示左侧', `${mod}B`], ['看快捷键', `${mod}/`], ['发送', mac ? '↩' : 'Enter'], ['换行', `${shift}${mac ? '↩' : 'Enter'}`]];
+export const KEYS: [string, string][] = [['新会话', `${mod}N`], ['停下', 'Esc'], ['上一个会话', `${both}[`], ['下一个会话', `${both}]`], ['展开或收起侧面板', SIDE_KEY], ['收起或显示左侧', `${mod}B`], ['看快捷键', `${mod}/`], ['发送', mac ? '↩' : 'Enter'], ['换行', `${shift}${mac ? '↩' : 'Enter'}`]];
 
 /** 停下选中的会话。正在排队的就不再排 */
 export function stopNow(): boolean {
@@ -50,7 +51,7 @@ export function Over() {
   }, []);
   if (o?.kind === 'file') return <FileMenu key={`${o.projectId}:${o.file}`} o={o} close={close} />;
   if (o?.kind === 'keys') return <div className="dim"><button type="button" className="veil" tabIndex={-1} aria-label="关闭快捷键" onClick={close} /><div className="keys" role="dialog" aria-label="快捷键"><div className="bar"><h1>快捷键</h1><span className="grow" /><button type="button" className="ib" autoFocus aria-label="关闭" onClick={close}><Icon name="x" /></button></div><ul>{KEYS.map(([n, k]) => <li key={n}>{n}<kbd>{k}</kbd></li>)}</ul></div></div>;
-  if (o?.kind === 'delete') return <div className="dim"><button type="button" className="veil" tabIndex={-1} aria-label="取消" onClick={close} /><div className="keys ask1" role="alertdialog" aria-label="删除会话"><h1>删除“{o.task.title}”吗？</h1><p>只删除对话记录，代码不受影响。删除后找不回来，也不能再从这个会话里回退它做过的改动。</p><div><button type="button" className="btn" autoFocus onClick={close}>取消</button><button type="button" className="btn bad" onClick={() => { close(); void attempt(() => call('removeTask', o.task.id)); }}>删除</button></div></div></div>;
+  if (o?.kind === 'delete') return <div className="dim"><button type="button" className="veil" tabIndex={-1} aria-label="取消" onClick={close} /><div className="keys ask1" role="alertdialog" aria-label="删除会话"><h1>删除“{o.task.title}”吗？</h1><p>会删除对话记录，以及在这个会话里做的方案和原型，代码不受影响。删除后找不回来，也不能再从这个会话里回退它做过的改动。</p><div><button type="button" className="btn" autoFocus onClick={close}>取消</button><button type="button" className="btn bad" onClick={() => { close(); void attempt(() => call('removeTask', o.task.id)); }}>删除</button></div></div></div>;
   return null;
 }
 

@@ -107,6 +107,18 @@ export interface ProjectView {
   fresh: boolean;
 }
 
+/** 侧面板里的一个原型或一篇文档。id：task: 是 Waylo 做的原型，plan: 是方案，file: 是项目里的文件 */
+export interface Item {
+  id: string; name: string; at: number;
+  /** 哪个会话里做的；项目里的文件没有 */
+  taskId?: string;
+  /** 项目里的文件在哪里 */
+  file?: string;
+  /** 还在等用户确认 */
+  open?: boolean;
+}
+export interface Library { looks: Item[]; docs: Item[] }
+
 /** 流程里可以调整的内容，存在项目的 .waylo/flows 里。who 没有写时由 Waylo 安排 */
 export interface FlowDef {
   name: string;
@@ -198,6 +210,12 @@ export interface EngineApi {
   /** 打开预览窗口。again 表示重新启动 */
   openPreview(projectId: string, side: Side, again?: boolean): void;
   closePreview(projectId: string): void;
+  /** 项目里的原型和文档，新的在前 */
+  library(projectId: string): Library;
+  /** 打开一个原型，返回它的地址。关闭侧面板后停掉 */
+  openLook(projectId: string, id: string): string;
+  /** 一篇文档的内容，Markdown 格式 */
+  readDoc(projectId: string, id: string): string;
   removeLater(projectId: string, id: number): void;
   /** 每次都重新读，用户可能在别的工具里换了分支 */
   where(projectId: string): Where;

@@ -3,9 +3,9 @@ import { FREE } from '../shared/types.ts';
 import type { AgentName, ProjectView, Task, Where as Place } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
 import { Messages } from './Messages.tsx';
-import { Preview } from './Preview.tsx';
+import { Panel } from './Panel.tsx';
 import { Begin, busyNow, FreeList, NoAgent, ProjectItem, Rename, STATUS } from './Projects.tsx';
-import { stopNow } from './Over.tsx';
+import { SIDE_KEY, stopNow } from './Over.tsx';
 import { addFiles, attempt, call, closePanel, fileMenu, goTo, openPanel, openTask, pickFolder, send, set, toast, usable, useStore } from './state.ts';
 
 /** 主界面：左边是全部项目和会话，右边是选中的会话 */
@@ -18,14 +18,14 @@ export function Work() {
     </div>
   );
 }
-function Bar({ title, show, task }: { title: string; show?: () => void; task?: Task }) {
+function Bar({ title, show, task, side }: { title: string; show?: () => void; task?: Task; /** 可以展开侧面板 */ side?: boolean }) {
   const [menu, setMenu] = useState(false), [name, setName] = useState(false); useAway(menu, () => setMenu(false));
   return (
     <div className={`bar${show ? ' edge' : ''}`}>{show && <button type="button" className="ib" aria-label="显示侧栏" title="显示侧栏" onClick={show}><Icon name="panelL" /></button>}
       {task && name ? <Rename t={task} done={() => setName(false)} /> : <h1 className="cut">{title}</h1>}
       {task && !name && <div className="pop"><button type="button" className="ib" aria-label="会话操作" title="会话操作" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
         {menu && <div className="menu" role="menu"><button type="button" role="menuitem" onClick={() => { setMenu(false); setName(true); }}>重命名</button><button type="button" role="menuitem" disabled={busyNow(task)} title={busyNow(task) ? '停下或做完后才能删除' : '删除对话记录，不影响代码'} onClick={() => { setMenu(false); set({ over: { kind: 'delete', task } }); }}>删除会话</button></div>}</div>}
-      <span className="grow" /></div>
+      <span className="grow" />{side && <button type="button" className="ib" aria-label="展开侧面板" title={`展开侧面板（${SIDE_KEY}）`} aria-expanded="false" onClick={() => openPanel()}><Icon name="panelR" /></button>}</div>
   );
 }
 /** 菜单打开时，点别处或按 Esc 关闭 */
@@ -47,7 +47,7 @@ function Session({ view, show }: { view: ProjectView; show?: () => void }) {
       <section className={`chat${task ? '' : ' home'}`} aria-label="聊天" onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
         onDrop={(e) => { e.preventDefault(); setOver(false); const list = [...e.dataTransfer.items].flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : i.getAsFile() ?? [])); if (list.length < e.dataTransfer.items.length) toast('不能加文件夹，请选里面的文件'); addFiles(list); }}>
         {over && <div className="drop">松开后加到这句话里</div>}
-        <Bar title={task?.title ?? (free ? '新会话' : `在“${view.project.name}”里开始新会话`)} show={show} task={task} key={task?.id} />
+        <Bar title={task?.title ?? (free ? '新会话' : `在“${view.project.name}”里开始新会话`)} show={show} task={task} side={!free && !s.panel} key={task?.id} />
         {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>{view.blank ? '想做一个什么？' : '这次想做什么？'}</h2></div></div>}
         <Composer view={view} task={task} />
         {!task && <div className="col sugs"><p className="tip">{free ? <>这个会话不带项目，可以先聊想法、问问题。要动手做的时候，会请你选一个项目，或者新建一个。</> : view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>。</>}</>}</p><NoAgent /></div>}
@@ -58,7 +58,7 @@ function Session({ view, show }: { view: ProjectView; show?: () => void }) {
           onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX); }}
           onLostPointerCapture={() => document.body.classList.remove('drags')}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft') setWidth((w) => Math.min(72, w + 2)); if (e.key === 'ArrowRight') setWidth((w) => Math.max(30, w - 2)); }} />
-        <Preview view={view} task={task} width={width} />
+        <Panel view={view} task={task} width={width} />
       </>}
     </div>
   );

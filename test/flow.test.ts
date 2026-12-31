@@ -197,6 +197,8 @@ test('从零做新项目：方案、原型、逐个任务做完，再接着改',
   // 空项目里说“把……”也先给方案，不会当成小改
   const id = await send('把我的想法做成约课网页：能报名、看名单'); await idle(id, 'waiting'); const plan = last(await engine.messages(id), 'plan'); expect(plan.plan).toMatchObject({ look: true, rules: ['名单只存在这台电脑的浏览器里'] });
   await engine.answer(id, plan.id, 'start:0,1'); await asked(id, '看看样子'); expect(tasks.get(id)!.stages.map((s) => s.name)).toEqual(['原型', '开发', '检查', '试用', '用上']);
+  const lib = () => engine.library(view.project.id), get = async (id: string) => (await fetch(await engine.openLook(view.project.id, id))).text(); expect(await lib()).toMatchObject({ looks: [{ id: `task:${id}`, name: '约课网页', open: true }], docs: [{ id: `plan:${plan.id}`, name: '约课网页' }] });
+  expect(await get(`task:${id}`)).toContain('原型：约课'); expect(await engine.readDoc(view.project.id, `plan:${plan.id}`)).toContain('## 数据规则\n\n- 名单只存在这台电脑的浏览器里'); for (const bad of ['file:../x.md', 'file:.gitignore', 'plan:x']) await expect(engine.readDoc(view.project.id, bad)).rejects.toThrow(); for (const bad of ['file:index.html', 'file:../原型.html', 'task:x']) await expect(engine.openLook(view.project.id, bad)).rejects.toThrow();
   let v = await engine.openProject(path); expect(v.fresh).toBe(true); await engine.openPreview(v.project.id, 'new'); const site = async (side: 'now' | 'new') => { let url = ''; await until(side, async () => { const p = (await engine.openProject(path)).previews.find((x) => x.side === side)!; url = p.url; if (p.status === 'off') await engine.openPreview(v.project.id, side); return p.status === 'up'; }); return (await fetch(url)).text(); };
   expect(await site('new')).toContain('原型：约课'); await send('标题再大一点', id); await until('改原型', async () => (await acts(id)).includes('原型改好了')); await asked(id, '看看样子'); expect(await site('new')).toContain('标题再大一点');
   await pick(id, '看看样子', 'ok'); await pick(id, '先操作一遍', 'go'); const t = await asked(id, '请你试一试'); expect(t.text).toContain('原型在'); expect(t.side).toBe('new'); expect(await site('new')).toContain('拉坯入门');
@@ -204,6 +206,7 @@ test('从零做新项目：方案、原型、逐个任务做完，再接着改',
   await pick(id, '请你试一试', 'use'); await until('第二个', async () => tasks.get(id)!.flow?.at === 1 && !!await find(id, '先操作一遍')); expect(tasks.get(id)!.stages.map((s) => s.name)).toEqual(['开发', '检查', '试用', '用上']);
   await pick(id, '先操作一遍', 'go'); await pick(id, '看名单', 'use'); await idle(id, 'done');
   v = await engine.openProject(path); expect(v).toMatchObject({ blank: false, fresh: false, project: { kind: 'web' } }); expect(sh(path, 'rev-list', '--count', 'HEAD')).toBe('3'); expect(readdirSync(path).filter((f) => !f.startsWith('.')).sort()).toEqual(['app.js', 'index.html']); expect(sh(path, 'status', '--porcelain')).toBe('');
+  const done = await lib(); expect(done).toMatchObject({ looks: [{ id: `task:${id}` }], docs: [{ id: `plan:${plan.id}` }] }); expect(done.looks[0]!.open).toBeUndefined(); expect(await get(`task:${id}`)).toContain('标题再大一点'); const url = await engine.openLook(view.project.id, `task:${id}`); await engine.closePreview(view.project.id); await until('原型停掉', () => fetch(url).then(() => false, () => true));
   // 做完以后，小改不再走流程
   await send('把标题改一下', id); await until('小改', async () => (await engine.messages(id)).filter((m) => m.kind === 'done').length === 3); await idle(id, 'done'); expect(page()).toContain('青石巷约课');
 });

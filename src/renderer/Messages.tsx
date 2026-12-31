@@ -3,7 +3,7 @@ import type { FlowInfo, Message, ProjectView, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
 import type { MarkName } from './Icon.tsx';
 import { FileLink, Rich } from './Rich.tsx';
-import { attempt, call, openPanel, pickFolder, placeTask, set, useStore } from './state.ts';
+import { attempt, call, drawing, openPanel, pickFolder, placeTask, set, useStore } from './state.ts';
 
 export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   const s = useStore(), log = useRef<HTMLDivElement>(null), stick = useRef(true), top = useRef(0);
@@ -37,7 +37,7 @@ function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: 
   if (m.kind === 'ask') return (
     <div className={`card${m.picked ? ' used' : ''}`}><h2>{m.title}</h2><Rich text={m.text} />
       {m.steps && <ol className="steps">{m.steps.map((x, i) => <li key={i}><i>{i + 1}</i><span className="grow">{x.text}{x.self && <small>会真的付款或发消息，不操作，留给你自己试</small>}</span></li>)}</ol>}
-      {m.side && (m.side === 'new' ? fresh : web) && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel({ side: m.side })}>打开预览，看新的样子</button></p>}
+      {m.side && (m.side === 'new' ? fresh : web) && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel(drawing(task) ? { tab: 'look', look: `task:${task.id}` } : { side: m.side })}>{drawing(task) ? '打开原型' : '打开预览，看新的样子'}</button></p>}
       <div className="opts last">{m.choices.map((c) => <button type="button" className="opt" key={c.id} aria-pressed={m.picked === c.id} disabled={!!m.picked || busy} onClick={() => act(() => call('answer', m.taskId, m.id, c.id))}><i /><span>{c.name}<small>{c.sub}</small></span></button>)}</div></div>
   );
   if (m.kind === 'plan') return <PlanCard m={m} task={task} />;

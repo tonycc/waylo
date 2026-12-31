@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { FREE } from '../shared/types.ts';
-import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, ModelInfo, PreviewState, Project, ProjectView, Row, SendInput, Settings, Side, FlowDef, FlowInfo, Task, WalkCheck, WalkResult, WalkStep, Where } from '../shared/types.ts';
+import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Item, Library, Message, MessageBody, PageCheck, PageResult, ModelInfo, PreviewState, Project, ProjectView, Row, SendInput, Settings, Side, FlowDef, FlowInfo, Task, WalkCheck, WalkResult, WalkStep, Where } from '../shared/types.ts';
 import { NeedLogin, type Agent, type AgentProvider, type ToolCall } from './agent.ts';
 import { copyDef, listDefs, readDef, resetDef, writeDef } from './defs.ts';
 import { detect, installArgs, scriptArgs, type Recipe } from './detect.ts';
 import { branchOf, git, GitError, here, setupGit } from './git.ts';
+import { changedAt, isDoc, isLook, planText, scan } from './library.ts';
 import { startPreview, type Preview } from './preview.ts';
 import { run } from './proc.ts';
 import { keepFiles, pictures, place } from './files.ts';
@@ -87,6 +88,8 @@ export class Engine implements Async<EngineApi> {
   /** 正在删的副本。删完之前不能在同一个位置建新的 */
   private dropping = new Map<string, Promise<void>>();
   private shown = new Map<string, Shown>();
+  /** 侧面板里打开的原型 */
+  private looks = new Map<string, Promise<Preview>>();
   /** 正在进行的会话。不同项目、只看不改的可以同时有 */
   runs = new Map<string, Run>();
   private queue: Waiting[] = [];
@@ -148,6 +151,7 @@ export class Engine implements Async<EngineApi> {
   /** 换到另一个项目：别的项目的预览没有人看了 */
   private enter(projectId: string): Promise<ProjectView> {
     for (const key of [...this.shown.keys()]) if (!key.startsWith(projectId) && !this.at(key.split(':')[0]!)) void this.hide(key);
+    for (const key of [...this.looks.keys()]) if (!key.startsWith(projectId)) void this.shut(key);
     this.watching.clear(); return this.view(projectId);
   }
 
@@ -232,7 +236,7 @@ export class Engine implements Async<EngineApi> {
     if (again) await this.hide(`${projectId}:${side}`);
     void this.show(projectId, side);
   }
-  async closePreview(projectId: string) { this.watching.delete(projectId); this.relax(projectId); }
+  async closePreview(projectId: string) { this.watching.delete(projectId); this.relax(projectId); for (const key of [...this.looks.keys()]) if (key.startsWith(projectId)) void this.shut(key); }
   /** 没有人看、也没有任务要用时，关掉预览，省下内存 */
   relax(projectId: string) {
     if (this.watching.has(projectId) || this.busy(projectId).length) return;
@@ -275,6 +279,41 @@ export class Engine implements Async<EngineApi> {
   }
   /** 原型放在副本之外，不会进入项目 */
   protoDir(taskId: string): string { return join(this.dataDir, 'files', taskId, 'prototype'); }
+
+  // ---------- 原型和文档 ----------
+  async library(projectId: string): Promise<Library> {
+    if (projectId === FREE) return { looks: [], docs: [] };
+    const looks: Item[] = [], docs: Item[] = [], { path } = this.project(projectId);
+    for (const t of this.store.tasks(projectId)) {
+      const plans = this.store.messages(t.id).flatMap((m) => (m.kind === 'plan' && (!m.picked || m.picked === 'start') ? [m] : [])), at = changedAt(join(this.protoDir(t.id), 'index.html'));
+      // 定过新方案的，旧方案做到一半就不用了，但已经用上的部分还是照它做的，所以都留着
+      for (const m of plans) docs.push({ id: `plan:${m.id}`, name: m.plan.title, at: m.at ?? t.updatedAt, taskId: t.id, ...(!m.picked && { open: true }) });
+      if (at) looks.push({ id: `task:${t.id}`, name: plans.findLast((m) => m.picked)?.plan.title ?? t.title, at, taskId: t.id, ...(this.flows.of(t.id)?.step === 'proto' && { open: true }) });
+    }
+    const newer = (a: Item, b: Item) => b.at - a.at, found = existsSync(path) ? scan(path) : { looks: [], docs: [] };
+    const own = (file: string): Item => ({ id: `file:${file}`, name: basename(file), at: changedAt(join(path, file)), file });
+    return { looks: [...looks.sort(newer), ...found.looks.map(own)], docs: [...docs.sort(newer), ...found.docs.map(own)] };
+  }
+  async openLook(projectId: string, id: string): Promise<string> {
+    const p = this.project(projectId), [kind, name] = cut(id); let dir = p.path, page = '/', key = `${projectId}:file`;
+    if (this.closing) throw new Stopped();
+    if (kind === 'task') {
+      if (this.task(name).projectId !== projectId) throw new Error('没有找到这个原型');
+      dir = this.protoDir(name); key = `${projectId}:${name}`; if (!existsSync(join(dir, 'index.html'))) throw new Error('这个原型已经不在了');
+    } else { if (!isLook(name)) throw new Error('没有找到这个原型'); await this.fileAt(projectId, name); page = `/${name.split('/').map(encodeURIComponent).join('/')}`; }
+    let on = this.looks.get(key);
+    // 每个原型用自己的地址，不和应用共用数据
+    if (!on) { on = startPreview(dir, { ...detect(dir), dev: 'static' }, `${key}:原型`, 0, this.quit.signal); this.looks.set(key, on); on.catch(() => this.looks.delete(key)); }
+    return (await on).url + page;
+  }
+  private async shut(key: string) { const on = this.looks.get(key); this.looks.delete(key); await (await on?.catch(() => undefined))?.stop(); }
+  async readDoc(projectId: string, id: string): Promise<string> {
+    const [kind, name] = cut(id);
+    if (kind === 'plan') { const m = this.store.message(name); if (m?.kind !== 'plan' || this.task(m.taskId).projectId !== projectId) throw new Error('这个方案已经不在了'); return planText(m.plan); }
+    if (!isDoc(name)) throw new Error('这种文件不能在这里看');
+    const path = await this.fileAt(projectId, name); if (statSync(path).size > 1024 * 1024) throw new Error('这个文件太大了，请用别的软件打开');
+    return readFileSync(path, 'utf8');
+  }
 
   // ---------- 任务和消息 ----------
   /** 正在改这个项目的会话 */
@@ -329,7 +368,7 @@ export class Engine implements Async<EngineApi> {
     if (this.flows.of(taskId)) throw new Error('它的开发流程还没有结束，做完或放弃后再删除');
     if (this.runs.has(taskId) || t.status === 'running' || t.status === 'queued') throw new Error('还在进行，停下后再删除');
     if (this.held.has(taskId)) throw new Error('有一处改动在等你决定，处理完再删除');
-    await this.dropDesk(taskId); this.store.removeTask(taskId); rmSync(join(this.dataDir, 'files', taskId), { recursive: true, force: true });
+    await this.dropDesk(taskId); await this.shut(`${t.projectId}:${taskId}`); this.store.removeTask(taskId); rmSync(join(this.dataDir, 'files', taskId), { recursive: true, force: true });
     this.host.emit({ type: 'gone', taskId });
   }
 
@@ -812,12 +851,14 @@ export class Engine implements Async<EngineApi> {
 
   async close() {
     this.closing = true; this.quit.abort(); const runs = [...this.runs.values()]; for (const r of runs) r.stop.abort(new Stopped());
-    await Promise.all([this.flows.close(), ...runs.map((r) => r.chat?.close()), ...[...this.desks.values()].map((d) => d.agent?.close()), ...[...this.shown.keys()].map((k) => this.hide(k)), ...[...this.installs.values()].map((x) => x.catch(() => {}))]);
+    await Promise.all([this.flows.close(), ...runs.map((r) => r.chat?.close()), ...[...this.desks.values()].map((d) => d.agent?.close()), ...[...this.shown.keys()].map((k) => this.hide(k)), ...[...this.looks.keys()].map((k) => this.shut(k)), ...[...this.installs.values()].map((x) => x.catch(() => {}))]);
     this.store.close();
   }
 }
 
 const joined = (input: SendInput, m: More): SendInput => ({ ...input, text: `${input.text}\n另外：${m.text}` });
+/** 分开编号里的种类和名字 */
+const cut = (id: string): [string, string] => { const i = id.indexOf(':'); return [id.slice(0, i), id.slice(i + 1)]; };
 const empty = (dir: string) => { try { return !readdirSync(dir).length; } catch { return false; } };
 export const partition = (projectId: string) => `persist:app-${projectId}`;
 /** 设置 WAYLO_TIMES 时，把每一步的用时写到终端 */
