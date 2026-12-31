@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Flow } from './flow.ts';
 import type { Later, Message, Project, Task } from '../shared/types.ts';
 
-/** 存过的提交，live 是当时正在用的改动。撤销和恢复靠它判断。 */
+/** 存过的提交，live 是当时正在用的改动。回退靠它判断。 */
 interface Version { id: number; commit: string; name: string; at: number; live: string[] }
 
 /** 本地数据：项目、任务、聊天记录、存档和“以后再说”。 */

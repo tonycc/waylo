@@ -372,7 +372,7 @@ export class Flows {
     const w = f.walk, mine = w && !w.self ? w.steps.filter((s) => s.self).map((s) => `· ${s.text}`) : [];
     const walked = `${w?.done ? '\n\nWaylo 已经按确认过的步骤操作过一遍，都通过了。' : w?.unsure ? `\n\n这一步 Waylo 没能操作成，请你重点试一下：\n· ${w.unsure}` : ''}${mine.length ? `\n\n这些会真的付款或发消息，Waylo 没有操作，留给你决定：\n${mine.join('\n')}` : ''}`;
     const left = f.issues.length ? `\n\n还没解决的问题：\n${f.issues.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : '';
-    this.ask(id, 'try', { title: `“${item.title}”做好了，请你试一试`, text: `${f.how || item.try || '打开应用，看看和你想的是不是一样。'}${walked}${left}${f.rare?.length ? `\n\n检查时还留意到少见的情况，不影响正常使用，要处理就说一声：\n${f.rare.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : ''}${risk ? `\n\n请留意：${risk}。` : ''}\n\n哪里不满意，直接在下面说。`, side: web ? 'new' : undefined, choices: [{ id: 'use', name: '可以，用上', sub: f.at + 1 < f.plan.items.length ? `存成一个版本，接着做“${f.plan.items[f.at + 1]!.title}”` : '存成一个版本，随时能撤销' }] });
+    this.ask(id, 'try', { title: `“${item.title}”做好了，请你试一试`, text: `${f.how || item.try || '打开应用，看看和你想的是不是一样。'}${walked}${left}${f.rare?.length ? `\n\n检查时还留意到少见的情况，不影响正常使用，要处理就说一声：\n${f.rare.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : ''}${risk ? `\n\n请留意：${risk}。` : ''}\n\n哪里不满意，直接在下面说。`, side: web ? 'new' : undefined, choices: [{ id: 'use', name: '可以，用上', sub: f.at + 1 < f.plan.items.length ? `存成一个版本，接着做“${f.plan.items[f.at + 1]!.title}”` : '存成一个版本，随时能回退' }] });
     return false;
   }
 

@@ -37,7 +37,7 @@ try {
   await say('把按钮改成绿色'); await page.locator('.log .spin').first().waitFor(); assert.equal(await page.locator('.flow').count(), 0, '小改不应该显示流程'); await shot('running');
   await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); await page.getByRole('button', { name: '关闭预览' }).click(); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
   await page.locator('.acts').getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '关闭预览' }).click();
-  await page.getByRole('button', { name: '撤销这次改动' }).click(); await page.getByText('这次改动现在没有在用').waitFor(); assert.match(html(), /#1f3c93/);
+  await page.getByRole('button', { name: '回退到这次改动之前' }).click(); await page.getByText('这次改动已经回退').waitFor(); assert.match(html(), /#1f3c93/);
 
   await page.getByRole('button', { name: '新会话', exact: true }).click(); await say('改坏它');
   await page.getByText('改好了，已经用上').waitFor(); await page.locator('.acth').click(); await page.getByText('检查发现 2 个问题').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');

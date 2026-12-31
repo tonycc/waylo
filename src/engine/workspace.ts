@@ -61,7 +61,7 @@ export const FLOW_NEVER = NEVER.filter((f) => !/lock|bun\./.test(f));
 /** 动到这些地方时，不能当作小改动直接用上 */
 const CAREFUL = /(^|[/._-])(auth|login|signin|signup|session|password|permission|payment|pay|checkout|billing|order|migrations?|schema|database|db|prisma|supabase|security|middleware)([/._-]|$)|(^|\/)(package\.json|Dockerfile|[^/]+\.config\.[cm]?[jt]s)$/i;
 
-/** 新增的代码里有删除数据的操作。数据删掉后，撤销改动也找不回来。 */
+/** 新增的代码里有删除数据的操作。数据删掉后，回退也找不回来。 */
 const DELETES = /\b(DROP\s+(TABLE|COLUMN|DATABASE)|TRUNCATE\s+TABLE|DELETE\s+FROM|deleteMany|deleteAll|dropDatabase|localStorage\.clear|deleteDatabase)\b/i;
 
 /**
@@ -167,7 +167,7 @@ export class Workspace {
     const lines = stat.reduce((n, s) => n + (Number(s[0]) || 0) + (Number(s[1]) || 0), 0);
     if (careful.length) return `动到了比较重要的文件：${careful.slice(0, 3).join('、')}`;
     const added = (await this.eng('diff', '-U0', '--no-ext-diff', '--no-renames', this.base, this.saved)).split('\n').filter((l) => /^\+(?!\+\+ )/.test(l));
-    if (added.some((l) => DELETES.test(l))) return '新代码里有删除数据的操作，数据删掉后不能靠撤销找回';
+    if (added.some((l) => DELETES.test(l))) return '新代码里有删除数据的操作，数据删掉后不能靠回退找回';
     if (!anySize && (stat.length > 8 || lines > 300)) return `一共动了 ${stat.length} 个文件、${lines} 行代码`;
     return undefined;
   }
@@ -213,11 +213,15 @@ async function advance(project: string, head: string, tree: string, title: strin
   return commit;
 }
 
-/** 单独撤销或恢复一次改动，不影响之后的其他改动 */
-export async function flip(project: string, commit: string, undo: boolean, title: string): Promise<string> {
-  const head = await clean(project), before = await git(project, 'rev-parse', commit + '^');
-  const tree = undo ? await mergeTree(project, commit, head, before) : await mergeTree(project, before, head, commit);
-  return advance(project, head, tree, title);
+/** 某次改动之后又有哪些改动，新的在前 */
+export async function since(project: string, commit: string): Promise<string[]> {
+  if (!(await tryGit(project, 'merge-base', '--is-ancestor', commit, 'HEAD')).ok) throw new GitError('项目现在的代码里没有这次改动，不能从这里回退。');
+  return (await git(project, 'log', '--format=%s', `${commit}..HEAD`)).split('\n').filter(Boolean);
+}
+/** 回到某次改动之前的样子，存成一个新版本，不改写历史 */
+export async function goBack(project: string, commit: string, title: string): Promise<string> {
+  const head = await clean(project);
+  return advance(project, head, await git(project, 'rev-parse', commit + '^^{tree}'), title);
 }
 
 export async function diffOf(dir: string, from: string, to: string): Promise<DiffFile[]> {

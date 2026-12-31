@@ -12,7 +12,7 @@ import { keepFiles, pictures, place } from './files.ts';
 import { Flows } from './flow.ts';
 import { ANSWER, PLAN_AGAIN, chatPrompt, firstPrompt, fixPrompt, nextPrompt, parse, type Answer } from './prompts.ts';
 import { Store } from './store.ts';
-import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, flip, needsOf } from './workspace.ts';
+import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, goBack, needsOf, since } from './workspace.ts';
 
 export interface Host {
   emit(event: EngineEvent): void;
@@ -93,7 +93,7 @@ export class Engine implements Async<EngineApi> {
     if (existsSync(work)) for (const d of readdirSync(work)) if (!keep.includes(d)) rmSync(join(work, d), { recursive: true, force: true });
     // 上次退出时没做完的任务：副本已经清掉，正式项目没有动过，可以重新开始
     for (const t of this.store.allTasks()) if (!keep.includes(t.id) && (t.status === 'running' || t.status === 'waiting')) {
-      const all = this.store.messages(t.id), ask = all.findLast((m) => m.kind === 'ask' && !m.picked && !m.flip);
+      const all = this.store.messages(t.id), ask = all.findLast((m) => m.kind === 'ask' && !m.picked && !m.back);
       for (const m of all) if (m.kind === 'act' && m.live) this.store.saveMessage({ ...m, live: false, title: '没有做完' });
       if (t.status === 'waiting' && !ask) continue; // 只是在等用户回答问题
       if (ask?.kind === 'ask') this.store.saveMessage({ ...ask, picked: '-' });
@@ -536,7 +536,7 @@ export class Engine implements Async<EngineApi> {
   /** 实际改动比小改大时，先问用户 */
   private weigh(run: Run, risk?: string): Step | 'wait' {
     if (!risk || run.agreed) return 'save';
-    return this.hold(run, { title: '这次的改动比较大，要用上吗？', text: `${risk}。检查都通过了，可以先打开预览看看改之后的样子。`, side: 'new', choices: [{ id: 'use', name: '用上', sub: '保存成新版本，随时能撤销' }, { id: 'drop', name: '不要这次改动', sub: '项目保持原样' }] });
+    return this.hold(run, { title: '这次的改动比较大，要用上吗？', text: `${risk}。检查都通过了，可以先打开预览看看改之后的样子。`, side: 'new', choices: [{ id: 'use', name: '用上', sub: '保存成新版本，随时能回退' }, { id: 'drop', name: '不要这次改动', sub: '项目保持原样' }] });
   }
 
   private hold(run: Run, ask: Ask): 'wait' {
@@ -550,9 +550,9 @@ export class Engine implements Async<EngineApi> {
     if (plan?.kind === 'plan') { if (!plan.picked && choice.startsWith('start:')) await this.flows.start(this.task(taskId), plan, choice.slice(6).split(',').map(Number)); return; }
     if (await this.flows.answer(taskId, messageId, choice)) return;
     const run = this.held.get(taskId), m = this.store.messages(taskId).find((x) => x.id === messageId);
-    if (m?.kind === 'ask' && !m.picked && m.flip) {
-      this.put({ ...m, picked: choice }); if (choice !== 'keep') return;
-      const p = this.project(this.task(taskId).projectId); await this.lock(p.id, () => this.keep(p)); return this.toggle(taskId, m.flip);
+    if (m?.kind === 'ask' && !m.picked && m.back) {
+      if (choice === 'back') await this.goBack(taskId, m.back, m.text);
+      this.put({ ...m, picked: choice }); return;
     }
     if (!run || m?.kind !== 'ask' || m.picked || !m.choices.some((c) => c.id === choice)) return;
     if (this.current) throw new Error(`“${this.current.task.title}”还在进行`);
@@ -583,7 +583,7 @@ export class Engine implements Async<EngineApi> {
     });
     this.finish(run, '改好了');
     const before = await run.before;
-    this.post(task.id, { kind: 'done', title: done, commit, rows: [...run.did, '不满意可以撤销这次改动'], before: before?.shot, after: run.after });
+    this.post(task.id, { kind: 'done', title: done, name: title, commit, rows: [...run.did, '不满意可以回退到这次改动之前'], before: before?.shot, after: run.after });
     this.refresh(p.id);
   }
   private async stageSave(run: Run): Promise<'end' | 'wait'> {
@@ -609,7 +609,7 @@ export class Engine implements Async<EngineApi> {
     this.hold({ ...run, before: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${own ? 'Waylo' : task.agent} 没有做完`, text: `${text}${own ? '' : '\n你的项目没有受影响。'}`, choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup || own ? [] : others).map((o) => ({ id: `agent:${o.name}`, name: `换 ${o.name} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
   }
 
-  // ---------- 收尾、撤销和历史 ----------
+  // ---------- 收尾和回退 ----------
   private rest(run: Run) {
     const d = this.desks.get(run.key), t = run.task; if (!d) return;
     // 追问时保留现场；其他情况下副本已经没有用，马上清掉
@@ -626,31 +626,26 @@ export class Engine implements Async<EngineApi> {
     this.dropping.set(key, go); await go;
   }
 
-  async toggle(taskId: string, messageId: string) {
+  /** 整个项目回到这次改动之前。后来还有别的改动时，先列出来请用户确认。 */
+  async goBack(taskId: string, messageId: string, seen?: string) {
     const m = this.store.messages(taskId).find((x) => x.id === messageId), t = this.task(taskId), p = this.project(t.projectId);
-    if (m?.kind !== 'done') return;
-    const { unsaved } = await needsOf(p.path, detect(p.path));
-    if (unsaved.length) {
-      this.post(t.id, { kind: 'ask', title: `你有 ${unsaved.length} 处改动还没有存档`, text: `先存好才能继续，这样你自己的改动不会丢：\n${listed(unsaved)}`, flip: m.id, choices: [{ id: 'keep', name: '存好并继续', sub: KEEP }, { id: 'cancel', name: '先不动', sub: '项目保持现在的样子' }] });
-      return;
-    }
-    await this.write(p, async () => {
-      const live = this.live(p.id), undo = live.includes(m.commit), name = `${undo ? '撤销' : '恢复'}：${t.title}`;
-      const c = await flip(p.path, m.commit, undo, name);
-      this.addVersion(p.id, c, name, undo ? live.filter((x) => x !== m.commit) : [...live, m.commit]);
+    if (m?.kind !== 'done' || !this.live(p.id).includes(m.commit)) return;
+    if (this.current?.task.projectId === p.id) throw new Error(`“${this.current.task.title}”还在进行，等它结束再回退`);
+    let ask: string | undefined;
+    await this.lock(p.id, async () => {
+      const unsaved = (await needsOf(p.path, detect(p.path))).unsaved, later = await since(p.path, m.commit);
+      const text = [later.length && `这些后来的改动也会一起去掉：\n${listed(later)}`, unsaved.length && `你还没存档的改动会先存好，再一起去掉：\n${listed(unsaved)}`].filter(Boolean).join('\n\n');
+      if (text && text !== seen) { ask = text; return; }
+      if (unsaved.length) await this.keep(p);
+      // 这次改动之前正在用哪些改动，按当时的记录算
+      const all = this.store.versions(p.id), live = all[all.findIndex((v) => v.commit === m.commit) + 1]?.live ?? [], name = `回退到“${m.name ?? t.title}”之前`;
+      this.addVersion(p.id, await goBack(p.path, m.commit, name), name, live);
     });
+    if (ask) { this.post(t.id, { kind: 'ask', title: '要回退到这次改动之前吗？', text: ask, back: m.id, choices: [{ id: 'back', name: '回退', sub: '整个项目回到这次改动之前的样子' }, { id: 'cancel', name: '先不动', sub: '项目保持现在的样子' }] }); return; }
+    this.refresh(p.id); await this.pushView(p.id);
   }
   /** 合并后等一下再刷新预览：马上刷新时，开发服务器可能还没发现文件变了，会给出旧内容 */
   private refresh(projectId: string) { setTimeout(() => { if (!this.closing) this.host.emit({ type: 'reload', projectId, side: 'now' }); }, 800).unref(); }
-
-  private async write(p: Project, fn: () => Promise<void>) {
-    try { await this.lock(p.id, fn); } catch (e) {
-      if (e instanceof Unsaved) throw new Error('项目里有还没有存档的改动，请先存好再试');
-      if (e instanceof Conflict) throw new Error('后来的改动也动了同样的地方，不能直接撤销或恢复。可以先撤销后来的改动，或者在对话里说想改成什么样');
-      throw e;
-    }
-    this.refresh(p.id); await this.pushView(p.id);
-  }
 
   async diff(taskId: string): Promise<DiffFile[]> {
     const d = this.desks.get(taskId), t = this.task(taskId);
