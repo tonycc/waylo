@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
-import { project, temp } from './fixture.ts';
+import { project, sh, temp } from './fixture.ts';
 
 const root = temp(), path = project(root), shots = process.env.SHOTS;
 const launch = (user) => _electron.launch({
@@ -25,6 +25,11 @@ try {
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
   await page.getByRole('button', { name: '打开文件夹' }).click(); await page.getByLabel('想做什么、改什么').waitFor(); await shot('home');
   assert.equal(await page.locator('.view').count(), 0, '预览应该默认关闭');
+  // 输入框下面显示文件夹和分支；在别的工具里换了分支，回到窗口时更新
+  await page.getByLabel(`项目文件夹：${path}`).waitFor(); await page.getByLabel('代码分支：main', { exact: true }).waitFor();
+  sh(path, 'switch', '-qc', 'try-a-very-long-branch-name/for-the-waiting-list-on-the-booking-page'); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByLabel(/^代码分支：try-a/).waitFor(); await shot('branch');
+  assert.ok(await page.locator('.where').evaluate((el) => el.scrollWidth <= el.clientWidth && el.lastElementChild.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1), '分支名太长时不应该超出');
+  sh(path, 'switch', '-q', 'main'); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.getByLabel('代码分支：main', { exact: true }).waitFor();
   await page.getByRole('button', { name: '打开预览' }).click(); await page.getByText('正在使用').waitFor(); await shot('preview');
 
   const sizes = await app.evaluate(async ({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview').executeJavaScript('innerWidth'));

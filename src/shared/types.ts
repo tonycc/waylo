@@ -21,6 +21,15 @@ export interface Project {
   removed?: boolean;
 }
 
+/** 项目在电脑上的位置和现在的代码分支 */
+export interface Where {
+  /** 个人文件夹写成 ~ */
+  folder: string;
+  /** none：还没有用 Git；loose：没有停在任何分支上 */
+  state: 'branch' | 'none' | 'loose';
+  branch?: string;
+}
+
 export type TaskStatus = 'running' | 'waiting' | 'stopped' | 'done';
 /** 开发流程里的一步 */
 export interface Stage { id: string; name: string; who: string }
@@ -135,6 +144,8 @@ export interface EngineApi {
   openPreview(projectId: string, side: Side, again?: boolean): void;
   closePreview(projectId: string): void;
   removeLater(projectId: string, id: number): void;
+  /** 每次都重新读，用户可能在别的工具里换了分支 */
+  where(projectId: string): Where;
 }
 
 /** 引擎请主进程打开一个看不见的页面做检查 */

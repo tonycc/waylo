@@ -1,6 +1,7 @@
 import { exec } from 'dugite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import type { Where } from '../shared/types.ts';
 
 let noHooks = '';
 /** 引擎的 Git 操作不触发用户项目里的 hooks */
@@ -26,3 +27,9 @@ export async function git(cwd: string, ...args: string[]): Promise<string> {
 }
 /** 用 -z 输出的文件列表 */
 export const names = (out: string): string[] => out.split('\0').filter(Boolean);
+/** 现在在哪个分支上。刚建好、还没有版本的分支也算 */
+export async function branchOf(dir: string): Promise<Pick<Where, 'state' | 'branch'>> {
+  if (!existsSync(dir) || !(await tryGit(dir, 'rev-parse', '--git-dir')).ok) return { state: 'none' };
+  const r = await tryGit(dir, 'symbolic-ref', '--short', '-q', 'HEAD');
+  return r.ok ? { state: 'branch', branch: r.out.trim() } : { state: 'loose' };
+}

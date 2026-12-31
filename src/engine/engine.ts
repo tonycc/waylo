@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, relative } from 'node:path';
-import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, PreviewState, Project, ProjectView, Row, SendInput, Side, Task, WalkCheck, WalkResult, WalkStep } from '../shared/types.ts';
+import { basename, dirname, join, relative, sep } from 'node:path';
+import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, PreviewState, Project, ProjectView, Row, SendInput, Side, Task, WalkCheck, WalkResult, WalkStep, Where } from '../shared/types.ts';
 import { NeedLogin, type Agent, type AgentProvider, type ToolCall } from './agent.ts';
 import { detect, installArgs, scriptArgs, type Recipe } from './detect.ts';
-import { git, GitError, here, setupGit } from './git.ts';
+import { branchOf, git, GitError, here, setupGit } from './git.ts';
 import { startPreview, type Preview } from './preview.ts';
 import { run } from './proc.ts';
 import { keepFiles, pictures, place } from './files.ts';
@@ -177,6 +177,10 @@ export class Engine implements Async<EngineApi> {
   }
 
   project(id: string): Project { const p = this.store.project(id); if (!p) throw new Error('没有找到这个项目'); return p; }
+  async where(projectId: string): Promise<Where> {
+    const { path } = this.project(projectId), home = homedir(), folder = process.platform !== 'win32' && path.startsWith(home + sep) ? '~' + path.slice(home.length) : path;
+    return { folder, ...await branchOf(path) };
+  }
   private live(projectId: string): string[] { return this.store.versions(projectId)[0]?.live ?? []; }
 
   private async view(projectId: string): Promise<ProjectView> {
