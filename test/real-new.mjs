@@ -13,7 +13,7 @@ let page, shots = 0;
 try {
   page = await app.firstWindow(); page.setDefaultTimeout(30_000);
   const shot = async (what) => { await page.waitForTimeout(500); await page.screenshot({ path: join(root, `${++shots}-${what}.png`) }); };
-  const settle = async () => { let calm = 0; while (calm < 3) { if (Date.now() - began > LIMIT) throw new Error('总时间太长，停下'); await page.waitForTimeout(700); calm = await page.locator('.side [aria-current=true] em').innerText() === '进行中' || await page.locator('.log .spin').count() ? 0 : calm + 1; } };
+  const settle = async () => { let calm = 0; while (calm < 3) { if (Date.now() - began > LIMIT) throw new Error('总时间太长，停下'); await page.waitForTimeout(700); calm = await page.locator('.side [aria-current=true] em').innerText() === '进行中' || await page.locator('.log .dots').count() ? 0 : calm + 1; } };
   const say = async (text) => { const t = Date.now(); await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); await settle(); console.log(`    “${text}” ${secs(t)}`); };
   const card = (text) => page.locator('.card:not(.used)').filter({ hasText: text }), titles = async () => (await page.locator('.acth').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join('；');
   const press = async (name) => { const t = Date.now(); await page.getByRole('button', { name, disabled: false }).click(); await page.waitForTimeout(1500); await settle(); console.log(`    点“${name}” ${secs(t)}`); };

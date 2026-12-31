@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FlowInfo, Message, ProjectView, Task } from '../shared/types.ts';
-import { Icon, Mark } from './Icon.tsx';
+import { Icon } from './Icon.tsx';
+import type { MarkName } from './Icon.tsx';
 import { FileLink, Rich } from './Rich.tsx';
 import { attempt, call, openPanel, pickFolder, placeTask, set, useStore } from './state.ts';
 
@@ -10,10 +11,17 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   useLayoutEffect(() => { if (stick.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [s.messages, task.status, task.talking]);
   // 下面的进度展开、收起时，也保持在最后一条
   useLayoutEffect(() => { const el = log.current!, o = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; }); o.observe(el); o.observe(el.firstElementChild!); return () => o.disconnect(); }, []);
+  const [steps, setSteps] = useState(true), asked = s.messages.findLast((m) => m.kind === 'me')?.at;
+  const list = s.messages.filter((m) => (m.kind === 'queue' ? !m.over : s.settings.detail !== 'less' || m.kind !== 'act' || m.live || m.bad));
+  // 进度卡片放在正在做的那一步，或者等用户回答的那张卡片前面；都没有时放在最后
+  const now = list.findLastIndex((m) => (m.kind === 'act' && m.live) || (m.kind === 'ask' && !m.picked)), cut = now < 0 ? list.length : now;
+  const item = (m: Message) => <div className={`item ${m.kind}-i`} key={m.id}><One m={m} live={view.live} task={task} web={view.project.kind === 'web'} fresh={view.fresh} /></div>;
   return (
     <div className="log" ref={log} onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) stick.current = true; else if (el.scrollTop < top.current) stick.current = false; top.current = el.scrollTop; }}>
-      <div className="col">{s.messages.filter((m) => (m.kind === 'queue' ? !m.over : s.settings.detail !== 'less' || m.kind !== 'act' || m.live || m.bad)).map((m) => <div className="item" key={m.id}><One m={m} live={view.live} task={task} web={view.project.kind === 'web'} fresh={view.fresh} /></div>)}
-        {task.talking ? <div className="item"><div className="acth"><Mark name="Waylo" /><strong>Waylo</strong><span className="mu">正在看你说的话</span><span className="spin" /></div></div> : task.status === 'running' && !s.messages.some((m) => m.kind === 'act' && m.live) && <div className="item"><div className="acth"><Mark name={task.agent} /><strong>{task.agent}</strong><span className="mu">正在看</span><span className="spin" /></div></div>}</div>
+      <div className="col">{list.slice(0, cut).map(item)}
+        {task.flow && <Flow key="flow" task={task} open={steps} toggle={() => setSteps(!steps)} />}
+        {list.slice(cut).map(item)}
+        {task.talking ? <div className="item"><p className="acth"><Dots who="Waylo" /><span className="tt">正在看你说的话</span><Since at={asked} /></p></div> : task.status === 'running' && !s.messages.some((m) => m.kind === 'act' && m.live) && <div className="item"><p className="acth"><Dots who={task.agent} /><span className="tt">{task.agent} 正在看</span><Since at={asked} /></p></div>}</div>
     </div>
   );
 }
@@ -81,9 +89,35 @@ function PlanCard({ m, task }: { m: Extract<Message, { kind: 'plan' }>; task: Ta
 function Act({ m }: { m: Extract<Message, { kind: 'act' }> }) {
   const { detail } = useStore().settings, [pick, setPick] = useState<boolean>(), open = pick ?? (m.live || detail === 'more');
   return <>
-    <button type="button" className="acth" aria-expanded={open} onClick={() => setPick(!open)}><Mark name={m.who} /><strong>{m.who}</strong><span className="mu">{m.title}</span>{m.live ? <span className="spin" /> : m.rows.length > 0 && <Icon name="right" />}</button>
+    <button type="button" className="acth" aria-expanded={open} onClick={() => setPick(!open)}>{m.live && <Dots who={m.who} />}<span className="tt">{m.who} {m.title}</span>{m.live && <Since at={m.at} />}{m.rows.length > 0 && <Icon name="right" />}</button>
     {open && m.rows.length > 0 && <ul className="lines">{(m.live ? m.rows.slice(detail === 'less' ? -1 : detail === 'mid' ? -6 : 0) : m.rows).map((r) => <li key={r.text} className={r.state === 'run' ? 'on' : r.state === 'bad' ? 'bad' : ''}>{r.state === 'run' ? <span className="spin" /> : <Icon name={r.state === 'ok' ? 'check' : 'x'} />}<span>{r.text}</span></li>)}</ul>}
     {detail === 'more' && open && m.files.length > 0 && <p className="rich moved">动了这些文件：{m.files.map((f) => <FileLink key={f} file={f} />)}</p>}
     {m.bad && <p className="res bad"><Icon name="warn" /><span>{m.bad}</span></p>}
   </>;
+}
+
+/** 正在做事：四个轮流变淡的点，颜色跟着是谁在做 */
+const Dots = ({ who }: { who: MarkName }) => <span className={`dots ${who}`} aria-hidden="true"><i /><i /><i /><i /></span>;
+/** 已经用了多久，每秒更新 */
+function Since({ at }: { at?: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  if (!at) return null;
+  const n = Math.max(0, Math.floor((now - at) / 1000));
+  return <span className="since">{n < 60 ? `${n} 秒` : `${Math.floor(n / 60)} 分 ${n % 60} 秒`}</span>;
+}
+
+/** 流程进度：对话里的一张卡片，列出全部步骤，可以收起，也可以暂停或放弃。全部做完后消失 */
+function Flow({ task, open, toggle }: { task: Task; open: boolean; toggle: () => void }) {
+  const preparing = useStore().messages.some((m) => m.kind === 'act' && m.live && m.title === '正在准备'), f = task.flow!, now = task.stages[task.stage], who = now?.who ?? '', paused = f.state === 'paused';
+  const state = task.status === 'waiting' ? 'ask' : task.status === 'running' ? 'live' : '';
+  const text = task.status === 'queued' ? '排队中' : paused && task.status !== 'running' ? '已暂停' : task.status === 'waiting' ? (now?.id === 'try' ? '等你试用' : now?.id === 'proto' ? '等你看原型' : '等你决定') : preparing ? '正在准备' : now?.id === 'proto' ? `${who} 正在做原型` : now?.id === 'build' ? `${who} 正在开发` : now?.id === 'check' ? '正在检查' : now?.id === 'use' ? '正在用上' : now?.id === 'pr' ? '正在提交 PR' : '准备请你试用';
+  const cls = (i: number) => (i < task.stage ? 'done' : i === task.stage ? 'now' : 'next');
+  return (
+    <section className={`flow ${state}`} aria-label="进度">
+      <button type="button" className="fh" aria-expanded={open} onClick={toggle}><strong className="cut">{text}{f.name && `：${f.name}`}</strong><span className="grow" /><small>第 {f.at + 1} 个任务，共 {f.count} 个</small><Icon name="down" /></button>
+      {open && <ol>{task.stages.map((p, i) => <li key={p.id} className={cls(i)} aria-current={i === task.stage ? 'step' : undefined}>{i === task.stage && state === 'live' ? <span className="spin" /> : <i>{i < task.stage && <Icon name="check" />}</i>}<strong>{p.name}</strong><span>{p.who}</span></li>)}</ol>}
+      {(open || (paused && task.status === 'stopped')) && <div className="fa">{paused ? <button type="button" className="lk go" onClick={() => void attempt(() => call('resume', task.id))}>接着走</button> : <button type="button" className="lk" onClick={() => void attempt(() => call('stop', task.id))}>暂停</button>}<button type="button" className="lk" onClick={() => void attempt(() => call('drop', task.id))}>放弃</button></div>}
+    </section>
+  );
 }

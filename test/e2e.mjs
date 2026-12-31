@@ -40,7 +40,7 @@ try {
   await app.evaluate(async ({ webContents }) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); await v.executeJavaScript(`document.querySelector('#a').click()`); });
   await page.getByRole('button', { name: '取消选中' }).waitFor(); assert.match(await page.getByRole('button', { name: '取消选中' }).innerText(), /按钮“报名”/); await shot('picked');
 
-  await say('把按钮改成绿色'); await page.locator('.log .spin').first().waitFor(); assert.equal(await page.locator('.flow').count(), 0, '小改不应该显示流程'); await shot('running');
+  await say('把按钮改成绿色'); await page.locator('.log .dots').first().waitFor(); assert.equal(await page.locator('.flow').count(), 0, '小改不应该显示流程'); await shot('running');
   await page.getByText('改好了，已经用上').waitFor(); assert.match(html(), /#1f7a4d/); await page.getByRole('button', { name: '关闭预览' }).click(); assert.equal(await page.locator('.ba img').count(), 2); await shot('done');
   await page.locator('.acts').getByRole('button', { name: '技术详情' }).click(); await page.locator('.diff').waitFor(); await shot('tech'); await page.getByRole('button', { name: '关闭预览' }).click();
   await page.getByRole('button', { name: '回退到这次改动之前' }).click(); await page.getByText('这次改动已经回退').waitFor(); assert.match(html(), /#1f3c93/);
@@ -55,7 +55,7 @@ try {
   await page.getByRole('button', { name: '关闭预览' }).click(); await fresh(); await say('做功能：留错的候补按钮、慢慢做的人数、不要的'); await page.getByText('方案：候补').waitFor(); assert.equal(await page.locator('.flow').count(), 0, '确认前不应该显示流程'); await shot('plan');
   await page.getByRole('button', { name: '这次不做“不要的”' }).click(); await page.getByRole('button', { name: '按这个开始' }).click(); await page.locator('.flow').waitFor();
   await page.getByText('试用前，我先操作一遍').waitFor(); await page.getByRole('button', { name: '我自己试' }).click();
-  await page.getByText('“留错的候补按钮”做好了，请你试一试').waitFor(); await page.getByText('发现 1 个问题').waitFor(); assert.doesNotMatch(html(), /候补按钮/); await page.locator('.fh').click(); await shot('try');
+  await page.getByText('“留错的候补按钮”做好了，请你试一试').waitFor(); await page.getByText('发现 1 个问题').waitFor(); assert.doesNotMatch(html(), /候补按钮/); assert.equal(await page.locator('.flow li').count(), 4, '进度卡片默认列出全部步骤'); await shot('try');
   // 开着新版本的预览点“用上”，第二个任务要能正常开始。副本删除途中被重新打开的情况由 flow.test 稳定重现
   await page.getByRole('button', { name: '打开预览，看新的样子' }).last().click(); await page.getByText('新版本，还没用上').waitFor(); await page.locator('webview').first().waitFor();
   await page.getByRole('button', { name: '可以，用上' }).click(); await page.getByText('Claude 正在开发：慢慢做的人数').waitFor(); assert.match(html(), /候补按钮/); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); await shot('flow-talk'); await page.getByRole('button', { name: '关闭预览' }).click();

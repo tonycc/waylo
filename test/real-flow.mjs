@@ -23,7 +23,7 @@ try {
   page = await app.firstWindow(); page.setDefaultTimeout(30_000);
   const log = async () => (await page.locator('.item').allInnerTexts()).join('\n'), shot = async (what) => { await page.waitForTimeout(500); await page.screenshot({ path: join(root, `${++shots}-${what}.png`) }); };
   const state = () => page.locator('.side [aria-current=true] em').innerText();
-  const settle = async (max = 900_000) => { const t = Date.now(); let calm = 0; while (calm < 3) { if (Date.now() - t > max) throw new Error('等太久了'); await page.waitForTimeout(700); calm = await state() === '进行中' || await page.locator('.log .spin').count() ? 0 : calm + 1; } return secs(t); };
+  const settle = async (max = 900_000) => { const t = Date.now(); let calm = 0; while (calm < 3) { if (Date.now() - t > max) throw new Error('等太久了'); await page.waitForTimeout(700); calm = await state() === '进行中' || await page.locator('.log .dots').count() ? 0 : calm + 1; } return secs(t); };
   let rounds = 0;
   const say = async (text, wait = true) => { rounds++; const t = Date.now(); await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); if (wait) await settle(); console.log(`    “${text}” ${wait ? secs(t) : ''}`); };
   const tryCard = () => page.locator('.card:not(.used)').filter({ hasText: '请你试一试' }).count(), titles = async () => (await page.locator('.acth').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')).join('；');

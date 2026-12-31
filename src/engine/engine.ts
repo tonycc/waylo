@@ -310,7 +310,7 @@ export class Engine implements Async<EngineApi> {
   private sees(list: { id?: string }[], seen: 'seen' | 'queue' = 'seen') { for (const { id } of list) { const m = id && this.store.message(id); if (m && m.kind === 'me') this.put({ ...m, seen }); } }
 
   async messages(taskId: string) { return this.store.messages(taskId); }
-  post<K extends MessageBody['kind']>(taskId: string, body: Extract<MessageBody, { kind: K }>): Extract<Message, { kind: K }> { const m = { ...body, id: randomUUID(), taskId } as Message; this.put(m); return m as Extract<Message, { kind: K }>; }
+  post<K extends MessageBody['kind']>(taskId: string, body: Extract<MessageBody, { kind: K }>): Extract<Message, { kind: K }> { const m = { ...body, id: randomUUID(), taskId, at: Date.now() } as Message; this.put(m); return m as Extract<Message, { kind: K }>; }
   put(m: Message) { this.store.saveMessage(m); this.host.emit({ type: 'message', message: m }); }
   set(t: Task, change: Partial<Task>) { const now = this.store.task(t.id); if (now?.named && !change.named) delete change.title; Object.assign(t, now, change, { updatedAt: Date.now() }); this.store.saveTask(t); this.host.emit({ type: 'task', task: { ...t } }); }
   task(id: string): Task { const t = this.store.task(id); if (!t) throw new Error('没有找到这个会话'); return t; }

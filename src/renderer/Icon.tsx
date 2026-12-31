@@ -32,6 +32,8 @@ const PATHS = {
   tune: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
   keyb: 'M3.500 7h17v10h-17zM7 10.200h.1M10.300 10.200h.1M13.700 10.200h.1M17 10.200h.1M8.500 13.800h7',
   trash: 'M5 7h14M10 7V4.500h4V7M7 7l.800 12.500h8.400L17 7M10.200 10.500v5.500M13.800 10.500v5.500',
+  plus: 'M12 5v14M5 12h14',
+  more: 'M6 12h.1M12 12h.1M18 12h.1',
   code: 'M8.500 7L3.500 12l5 5M15.500 7l5 5-5 5',
 };
 export type IconName = keyof typeof PATHS | 'stop';

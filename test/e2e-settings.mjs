@@ -30,6 +30,10 @@ try {
   await list.first().hover(); await page.getByRole('button', { name: '删除会话：问课程' }).click(); await page.getByRole('alertdialog').waitFor(); await shot('delete'); await page.keyboard.press('Escape'); assert.equal(await list.count(), 1);
   await list.first().hover(); await page.getByRole('button', { name: '删除会话：问课程' }).click(); await page.getByRole('button', { name: '删除', exact: true }).click(); await page.getByText('还没有会话').waitFor(); await page.getByText('这次想做什么？').waitFor();
 
+  // 标题旁边的菜单也能重命名和删除
+  await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); const more = page.getByRole('button', { name: '会话操作' }); await more.click(); await shot('title-menu'); await page.keyboard.press('Escape'); assert.equal(await page.getByRole('menu').count(), 0); await more.click(); await page.getByRole('menuitem', { name: '重命名' }).click(); await page.getByLabel('会话的名字').fill('数一数'); await page.keyboard.press('Enter'); await page.locator('.bar h1', { hasText: '数一数' }).waitFor(); await list.first().getByText('数一数').waitFor();
+  await more.click(); await page.getByRole('menuitem', { name: '删除会话' }).click(); await page.getByRole('button', { name: '删除', exact: true }).click(); await page.getByText('还没有会话').waitFor();
+
   // 没有经验的人要能：增加一次检查、换一个 AI，再恢复默认
   await page.getByRole('button', { name: '设置', exact: true }).click(); await page.locator('.stg').first().waitFor(); await shot('way');
   await page.locator('.stg .nm', { hasText: '检查' }).click(); await page.getByLabel('发现问题后，最多退回几次').selectOption('3'); await page.locator('.stg .nm', { hasText: '开发' }).click(); await page.getByLabel('由谁来做').selectOption('Codex'); await page.getByLabel('特别要求').fill('保持配色'); await page.getByRole('switch', { name: '原型' }).click();
@@ -43,10 +47,10 @@ try {
 
   // 正在改时补充要求；同一个项目的第二个改动排队，自动开始
   await say('现在用的模型是什么'); await page.getByText('现在用 fast。').waitFor(); await fresh();
-  await say('把按钮等一会改成绿色'); await page.locator('.log .spin').first().waitFor(); await say('现在有多少门课'); await page.getByText('做完手上这一步就看').waitFor(); await shot('more');
+  await say('把按钮等一会改成绿色'); await page.locator('.log .dots').first().waitFor(); await say('现在有多少门课'); await page.getByText('做完手上这一步就看').waitFor(); await shot('more');
   await fresh(); await say('把标题改一下'); await page.getByText('排队中。').waitFor(); await shot('queue'); await page.getByText('改好了，已经用上').waitFor(); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /青石巷约课/);
   await page.getByText('动了这些文件').waitFor(); await page.keyboard.press(`${mod}+Shift+BracketRight`); await page.getByText('已经看到').waitFor(); await page.getByText('现在有 3 门课。').waitFor(); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /#1f7a4d/);
-  await fresh(); await say('改很久'); await page.locator('.log .spin').first().waitFor(); await page.keyboard.press('Escape'); await page.getByText('已经停下，项目没有受影响。').waitFor();
+  await fresh(); await say('改很久'); await page.locator('.log .dots').first().waitFor(); await page.keyboard.press('Escape'); await page.getByText('已经停下，项目没有受影响。').waitFor();
   // 停下后也只有“发送”；说“继续”就接着做刚才的事
   assert.equal(await page.getByRole('button', { name: '重新做' }).count(), 0); await page.getByRole('button', { name: '发送' }).waitFor(); assert.equal(await page.locator('.ses em', { hasText: /停下|完成/ }).count(), 0); await say('继续'); await page.locator('.log .acth', { hasText: '正在改' }).waitFor(); await page.keyboard.press('Escape'); await wait('又停下', async () => await page.getByText('已经停下，项目没有受影响。').count() === 2);
   // 确认方案时可以选自己的流程
@@ -65,7 +69,7 @@ try {
   await app.evaluate(({ webContents }, m) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); for (const type of ['keyDown', 'keyUp']) v.sendInputEvent({ type, keyCode: 'B', modifiers: [m] }); }, mod.toLowerCase()); await page.locator('.side').waitFor({ state: 'detached' }); await page.keyboard.press(`${mod}+b`);
   // 窗口最窄、预览开着时，输入框里的每个按钮都要看得到、点得到
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 520)); await wait('变窄', () => page.evaluate(() => innerWidth <= 760)); await page.locator('.toast').waitFor({ state: 'detached' }); await shot('narrow');
-  const seen = await page.evaluate(() => { const c = document.querySelector('.comp').getBoundingClientRect(); return { chat: document.querySelector('.chat').clientWidth, list: [...document.querySelectorAll('.tools>button')].filter((b) => b.offsetWidth).map((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [b.getAttribute('aria-label'), r.left >= c.left && r.right <= c.right && b.contains(document.elementFromPoint(x, y))]; }) }; });
+  const seen = await page.evaluate(() => { const c = document.querySelector('.comp').getBoundingClientRect(); return { chat: document.querySelector('.chat').clientWidth, list: [...document.querySelectorAll('.comp button')].filter((b) => b.offsetWidth).map((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [b.getAttribute('aria-label'), r.left >= c.left && r.right <= c.right && b.contains(document.elementFromPoint(x, y))]; }) }; });
   assert.deepEqual(seen.list.filter((x) => !x[1]), [], JSON.stringify(seen)); for (const b of ['加文件', '发送', '指给它看']) assert.ok(seen.list.some((x) => x[0] === b), `窄窗口里没有“${b}”`);
   assert.deepEqual(failures, []); console.log(`设置测试通过（最窄时对话宽 ${seen.chat}）`);
 } catch (e) { console.error(failures.join('\n')); await page?.screenshot({ path: '/tmp/waylo-set-error.png' }).catch(() => {}); throw e; } finally { await app.close(); }
