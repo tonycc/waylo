@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
@@ -221,4 +221,17 @@ test('从列表移除：文件和记录都在，重新打开就回来；正在�
   const slow = await begin('慢'); await until('开发', () => opened.includes('Claude改')); await expect(engine.removeProject(p)).rejects.toThrow('还在进行'); await asked(slow, '请你试一试');
   // 等用户试用的流程，移除再打开也还在
   await engine.removeProject(p); view = await engine.openProject(path); await pick(slow, '请你试一试', 'use'); await idle(slow, 'done'); expect(page()).toContain('做了一半');
+});
+
+/** 像真实界面那样：开着“改之后”的预览，一关掉就要求再打开 */
+const watch = () => { const push = events.push.bind(events); events.push = (...x) => { for (const e of x) if (e.type === 'preview' && e.preview.side === 'new' && e.preview.status === 'off') void engine.openPreview(e.projectId, 'new'); return push(...x); }; return engine.openPreview(view.project.id, 'new'); };
+test('一直开着新版本的预览，第一个任务用上后能接着做第二个', async () => {
+  const id = await begin(); await asked(id, '请你试一试'); await watch(); await until('预览', () => events.some((e) => e.type === 'preview' && e.preview.side === 'new' && e.preview.status === 'up'));
+  await pick(id, '加候补按钮', 'use'); await pick(id, '显示排队人数', 'use'); await idle(id, 'done'); expect(page()).toContain('显示排队人数'); expect(count()).toBe(3);
+});
+test('副本不见了会自己重新做这个任务；项目文件夹不见了用白话说明', async () => {
+  const id = await begin('一'); await asked(id, '请你试一试'); rmSync(join(root, 'data/work', id), { recursive: true });
+  await pick(id, '请你试一试', 'use'); await until('重新做', async () => (await engine.messages(id)).some((m) => m.kind === 'note' && m.text.includes('重新做'))); expect(count()).toBe(1); await asked(id, '请你试一试');
+  renameSync(path, path + '2'); await pick(id, '请你试一试', 'use'); const a = await asked(id, 'Waylo 没有做完'); expect(a.text).toContain('找不到文件夹'); expect(a.text).not.toMatch(/ENOENT|dugite/);
+  renameSync(path + '2', path); await engine.answer(id, a.id, a.choices[0]!.id); await idle(id, 'done'); expect(page()).toContain('<p>一</p>'); // 已经试用过，直接用上
 });

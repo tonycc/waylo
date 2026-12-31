@@ -5,6 +5,7 @@ import { NeedLogin, type Agent } from './agent.ts';
 import { detect, installArgs } from './detect.ts';
 import { PLACE, pictures, place, type Picture } from './files.ts';
 import { SetupError, Stopped, listed, watcher, type Ask, type Desk, type Engine, type Run } from './engine.ts';
+import { GitError, here } from './git.ts';
 import { run as exec } from './proc.ts';
 import { PROTO, STEPS_AGAIN, buildPrompt, flowChatPrompt, judgePrompt, parse, protoPrompt, reviewPrompt, stepsPrompt, type Answer } from './prompts.ts';
 import { Conflict, FLOW_NEVER, Unsaved } from './workspace.ts';
@@ -133,7 +134,14 @@ export class Flows {
 
   /** 建好副本，或者把项目里新的改动同步进来 */
   private async ready(run: Run, keep: boolean): Promise<Desk | undefined> {
-    const e = this.e, id = run.task.id, f = this.of(id)!, d = this.desk(f), signal = run.stop.signal;
+    const e = this.e, id = run.task.id, f = this.of(id)!, signal = run.stop.signal; let d = this.desk(f); here(e.project(f.projectId).path);
+    // 副本不在了（例如被清理软件删掉）：从项目现在的样子重新做这个任务
+    if ((d.ready || f.base) && !d.ws.exists()) {
+      if (d.ready) await e.dropDesk(id);
+      this.edit(id, (x) => { x.base = x.saved = undefined; if (x.step !== 'proto') x.step = 'build'; x.tries = 0; x.did = []; x.issues = []; x.asked = x.rare = x.walk = x.passed = undefined; });
+      if (f.step !== 'proto') e.post(id, { kind: 'note', text: '这个任务还没用上的改动不见了，要重新做一遍。你的项目没有受影响。' });
+      this.mark(this.of(id)!, 'running'); d = this.desk(this.of(id)!);
+    }
     if (d.ready) {
       // 上次可能停在一半，先收好已经写下的部分，再同步
       const p = e.project(f.projectId); if (keep) await e.lock(p.id, () => e.keep(p));
@@ -144,7 +152,7 @@ export class Flows {
     run.keep = keep;
     if (!await e.prepare(run, (ask) => this.ask(id, 'keep', ask))) return undefined;
     run.before ??= e.look(f.projectId, 'now', f.page);
-    await d.ws.create(); await d.ws.carry(signal); d.ready = true; this.keepDesk(id, d);
+    await e.cleared(id); await d.ws.create(); await d.ws.carry(signal); d.ready = true; this.keepDesk(id, d);
     return d;
   }
 
@@ -164,11 +172,10 @@ export class Flows {
         if (f.replan) { free(); this.askReplan(f); return; }
         if (f.small.length) { free(); await this.doSmall(f); return; }
         if (f.notes.length && f.step !== 'build' && f.step !== 'proto') this.edit(taskId, (x) => { x.step = 'build'; x.tries = 0; x.asked = undefined; });
-        const now = this.of(taskId)!;
-        this.mark(now, 'running');
+        this.mark(this.of(taskId)!, 'running');
         const d = await this.ready(run, keep); keep = false;
         if (!d) { free(); return; }
-        run.stop.signal.throwIfAborted();
+        run.stop.signal.throwIfAborted(); const now = this.of(taskId)!; // 准备时可能退回了上一步
         const go = now.step === 'proto' ? await this.proto(run, d) : now.step === 'build' ? await this.build(run, d) : now.step === 'walk' ? await this.walk(run, d) : now.step === 'check' ? await this.check(run, d) : now.step === 'try' ? await this.tryOut(run, d) : await this.use(run, d);
         if (!go) { free(); return; }
       }
@@ -386,9 +393,10 @@ export class Flows {
       e.put({ ...act, live: false, title: bad ? '新组件没有装好，打开预览时可能会出错' : '组件更新好了' });
       await e.hide(`${p.id}:now`);
     }
-    await e.dropDesk(id); run.before = undefined; run.after = undefined;
+    run.before = undefined; run.after = undefined;
+    // 先记下副本已经不用了，再删。反过来的话，开着的预览会在删除途中把它又登记回来
     const next = this.edit(id, (x) => { x.at++; x.step = 'build'; x.tries = 0; x.issues = []; x.did = []; x.how = undefined; x.asked = x.rare = x.walk = x.passed = undefined; x.base = x.saved = undefined; if (x.at >= x.plan.items.length) x.status = 'done'; });
-    await e.pushView(p.id);
+    await e.dropDesk(id); await e.pushView(p.id);
     if (next.status !== 'done') return true;
     const t = e.task(id), later = next.small.splice(0); this.save(next);
     if (f.plan.items.length > 1) e.post(id, { kind: 'say', text: `“${f.plan.title}”全部做完了，一共 ${f.plan.items.length} 个任务。` });
@@ -461,7 +469,7 @@ export class Flows {
     busy(true);
     let a: ReturnType<typeof parse> | undefined;
     try {
-      const d = this.desk(f), dir = d.ready ? d.ws.dir : e.project(f.projectId).path, names = [...new Set([f.who.build, f.who.check])];
+      const d = this.desk(f), dir = d.ready && d.ws.exists() ? d.ws.dir : e.project(f.projectId).path, names = [...new Set([f.who.build, f.who.check])];
       // 一个用不了时（例如额度用完），由另一个来回答
       for (const [i, name] of names.entries()) {
         let agent: Agent | undefined;
@@ -511,7 +519,7 @@ export class Flows {
   }
   private async replan(id: string) {
     const e = this.e, f = this.of(id)!, used = f.plan.items.slice(0, f.at).map((x) => x.title);
-    await e.dropDesk(id); this.edit(id, (x) => { x.status = 'dropped'; });
+    this.edit(id, (x) => { x.status = 'dropped'; }); await e.dropDesk(id);
     const t = e.task(id), last = e.store.messages(id).findLast((m) => m.kind === 'me');
     e.set(t, { status: 'done', stage: -1, stages: [], flow: undefined });
     e.beginPlan(t, { projectId: f.projectId, taskId: id, page: f.page, text: `请按我刚才说的重新给出方案：${last?.kind === 'me' ? last.text : f.replan}${used.length ? `\n已经做好并用上的任务：${used.join('、')}。新方案只写还要做的。` : ''}` });
@@ -552,9 +560,9 @@ export class Flows {
       e.post(id, { kind: 'say', text: '已经暂停，做好的部分都留着。想继续时，点“接着走”。' }); this.mark(f, 'stopped'); await this.sleep(f); return;
     }
     await this.sleep(f);
-    const role = f.step === 'check' || f.step === 'walk' ? 'check' : 'build', who = f.who[role], login = x instanceof NeedLogin, setup = x instanceof SetupError;
+    const role = f.step === 'check' || f.step === 'walk' ? 'check' : 'build', who = f.who[role], login = x instanceof NeedLogin, setup = x instanceof SetupError, own = x instanceof GitError;
     if (login) void e.refreshAgents();
-    this.ask(id, 'failed', { title: setup ? '应用需要的组件没有装好' : login ? `${who} 还没有登录` : `${who} 没有做完`, text: `${login ? '请先在终端里登录，再点“再试一次”。' : x instanceof Error ? x.message.slice(0, 400) : String(x)}\n已经做好的部分都留着，你的项目没有受影响。`, choices: this.others(f, role) });
+    this.ask(id, 'failed', { title: setup ? '应用需要的组件没有装好' : login ? `${who} 还没有登录` : `${own ? 'Waylo' : who} 没有做完`, text: `${login ? '请先在终端里登录，再点“再试一次”。' : x instanceof Error ? x.message.slice(0, 400) : String(x)}\n已经做好的部分都留着${own ? '' : '，你的项目没有受影响'}。`, choices: own ? [{ id: `agent:${who}`, name: '再试一次', sub: '从刚才的地方接着做' }, { id: 'pause', name: '先放一放', sub: '已经做好的部分会留着' }] : this.others(f, role) });
   }
 
   /** 重新打开 Waylo 时：正在做的变成暂停，等用户的照旧。返回还要保留的副本。 */

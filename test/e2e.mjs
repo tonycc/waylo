@@ -51,7 +51,9 @@ try {
   await page.getByRole('button', { name: '这次不做“不要的”' }).click(); await page.getByRole('button', { name: '按这个开始' }).click(); await page.locator('.flow').waitFor();
   await page.getByText('试用前，我先操作一遍').waitFor(); await page.getByRole('button', { name: '我自己试' }).click();
   await page.getByText('“留错的候补按钮”做好了，请你试一试').waitFor(); await page.getByText('发现 1 个问题').waitFor(); assert.doesNotMatch(html(), /候补按钮/); await page.locator('.fh').click(); await shot('try');
-  await page.getByRole('button', { name: '可以，用上' }).click(); await page.getByText('Claude 正在开发：慢慢做的人数').waitFor(); assert.match(html(), /候补按钮/); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); await shot('flow-talk');
+  // 开着新版本的预览点“用上”，第二个任务要能正常开始。副本删除途中被重新打开的情况由 flow.test 稳定重现
+  await page.getByRole('button', { name: '打开预览，看新的样子' }).last().click(); await page.getByText('新版本，还没用上').waitFor(); await page.locator('webview').first().waitFor();
+  await page.getByRole('button', { name: '可以，用上' }).click(); await page.getByText('Claude 正在开发：慢慢做的人数').waitFor(); assert.match(html(), /候补按钮/); await say('现在有多少门课'); await page.getByText('现在有 3 门课。').waitFor(); await shot('flow-talk'); await page.getByRole('button', { name: '关闭预览' }).click();
   await page.getByRole('button', { name: '我自己试', disabled: false }).click();
   await page.getByText('“慢慢做的人数”做好了，请你试一试').waitFor(); await page.getByRole('button', { name: '暂停', exact: true }).click(); await page.getByText('已暂停：').waitFor(); await shot('paused'); await page.locator('.flow').getByRole('button', { name: '接着走' }).click();
   await page.getByRole('button', { name: '可以，用上', disabled: false }).click(); await page.getByText('全部做完了').waitFor(); await page.locator('.flow').waitFor({ state: 'detached' }); await shot('flow-done');

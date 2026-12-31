@@ -5,7 +5,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Message, MessageBody, PageCheck, PageResult, PreviewState, Project, ProjectView, Row, SendInput, Side, Task, WalkCheck, WalkResult, WalkStep } from '../shared/types.ts';
 import { NeedLogin, type Agent, type AgentProvider, type ToolCall } from './agent.ts';
 import { detect, installArgs, scriptArgs, type Recipe } from './detect.ts';
-import { git, setupGit } from './git.ts';
+import { git, GitError, here, setupGit } from './git.ts';
 import { startPreview, type Preview } from './preview.ts';
 import { run } from './proc.ts';
 import { keepFiles, pictures, place } from './files.ts';
@@ -71,6 +71,8 @@ export class Engine implements Async<EngineApi> {
   private flows = new Flows(this);
   private agents: AgentInfo[] = AGENTS.map((name) => ({ name, status: 'checking' }));
   desks = new Map<string, Desk>();
+  /** 正在删的副本。删完之前不能在同一个位置建新的 */
+  private dropping = new Map<string, Promise<void>>();
   private shown = new Map<string, Shown>();
   current?: Run;
   /** 等用户决定的改动 */
@@ -240,7 +242,7 @@ export class Engine implements Async<EngineApi> {
     if (run && run.key !== f?.taskId) return this.desks.get(run.key)?.ws.dir;
     if (!f) return undefined;
     if (f.step === 'proto') return existsSync(join(this.protoDir(f.taskId), 'index.html')) ? this.protoDir(f.taskId) : undefined;
-    const d = this.flows.peek(f); return d?.ready ? d.ws.dir : undefined;
+    const d = this.flows.peek(f); return d?.ready && d.ws.exists() ? d.ws.dir : undefined;
   }
   /** 原型放在副本之外，不会进入项目 */
   protoDir(taskId: string): string { return join(this.dataDir, 'files', taskId, 'prototype'); }
@@ -333,6 +335,7 @@ export class Engine implements Async<EngineApi> {
   private async drive(run: Run) {
     const { task } = run; let issues: string[] = [], next: Step | 'end' | 'wait' = run.next;
     try {
+      here(this.project(task.projectId).path);
       while (next !== 'end' && next !== 'wait') {
         run.stop.signal.throwIfAborted(); run.next = next;
         if (next === 'chat') next = await this.stageChat(run);
@@ -417,7 +420,7 @@ export class Engine implements Async<EngineApi> {
     const { task, input } = run, signal = run.stop.signal, name = task.agent, d = this.deskOf(run), fix = issues.length > 0, lap = timer();
     if (!d.ready) {
       run.before ??= this.look(task.projectId, 'now', input.page);
-      await d.ws.create(); lap('建副本');
+      await this.cleared(run.key); await d.ws.create(); lap('建副本');
     }
     if (d.agent?.name !== name) { await d.agent?.close(); d.agent = undefined; }
     // 带上依赖的同时启动 AI，少等几秒。两边都结束后再处理出错，避免留下没关的 AI
@@ -599,10 +602,10 @@ export class Engine implements Async<EngineApi> {
     // 停下或出错时，半成品不保留；正式项目一直没有动过
     await this.dropDesk(run.key);
     if (stopped) { this.post(task.id, { kind: 'say', text: '已经停下，项目没有受影响。' }); this.set(task, { status: 'stopped' }); return; }
-    const setup = e instanceof SetupError, login = e instanceof NeedLogin, others = this.agents.filter((a) => a.status === 'ready' && a.name !== task.agent);
+    const setup = e instanceof SetupError, login = e instanceof NeedLogin, own = e instanceof GitError, others = this.agents.filter((a) => a.status === 'ready' && a.name !== task.agent);
     if (login) void this.refreshAgents();
     const text = login ? `请先在终端里登录 ${task.agent === 'Claude' ? 'Claude Code' : 'Codex'}，再点“再试一次”。` : (e instanceof Error ? e.message : String(e)).slice(0, 400);
-    this.hold({ ...run, before: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${task.agent} 没有做完`, text: `${text}\n你的项目没有受影响。`, choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup ? [] : others).map((o) => ({ id: `agent:${o.name}`, name: `换 ${o.name} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
+    this.hold({ ...run, before: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${own ? 'Waylo' : task.agent} 没有做完`, text: `${text}${own ? '' : '\n你的项目没有受影响。'}`, choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup || own ? [] : others).map((o) => ({ id: `agent:${o.name}`, name: `换 ${o.name} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
   }
 
   // ---------- 收尾、撤销和历史 ----------
@@ -610,13 +613,16 @@ export class Engine implements Async<EngineApi> {
     const d = this.desks.get(run.key), t = run.task; if (!d) return;
     // 追问时保留现场；其他情况下副本已经没有用，马上清掉
     if (t.status !== 'waiting') { void this.dropDesk(run.key); return; }
+    clearTimeout(d.idle);
     d.idle = setTimeout(() => void this.dropDesk(run.key), IDLE); d.idle.unref();
   }
+  /** 等这个位置的旧副本删完 */
+  async cleared(key: string) { await this.dropping.get(key); }
   async dropDesk(key: string) {
     const d = this.desks.get(key); if (!d) return;
     this.desks.delete(key); clearTimeout(d.idle);
-    await Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]);
-    try { d.ws.remove(); } catch { /* 下次启动时会再清一次 */ }
+    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]).catch(() => {}).then(() => { try { d.ws.remove(); } catch { /* 下次启动时会再清一次 */ } }).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
+    this.dropping.set(key, go); await go;
   }
 
   async toggle(taskId: string, messageId: string) {

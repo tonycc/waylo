@@ -94,9 +94,11 @@ export class Workspace {
     await this.eng('read-tree', this.base);
   }
 
+  exists(): boolean { return existsSync(this.dir) && existsSync(this.store); }
+
   /** 重新打开 Waylo 后，接上原来的副本。副本不在了就返回 false。 */
   attach(base: string, saved: string): boolean {
-    if (!existsSync(join(this.dir, '.git')) || !existsSync(this.store)) return false;
+    if (!this.exists()) return false;
     this.base = base; this.saved = saved; return true;
   }
 
