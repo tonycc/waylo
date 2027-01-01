@@ -2,7 +2,7 @@ import type { EngineEvent, PageCheck, PageResult, WalkCheck, WalkResult } from '
 
 /** 主进程和引擎进程之间的消息 */
 export type ToEngine =
-  | { type: 'start'; dataDir: string; bootFile: string }
+  | { type: 'start'; dataDir: string; /** Waylo 备用的 Node.js 等放在这里 */ toolsDir: string; bootFile: string }
   | { type: 'call'; id: number; method: string; args: unknown[] }
   | { type: 'page'; id: number; result?: PageResult | WalkResult; error?: string }
   | { type: 'close' };

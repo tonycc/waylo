@@ -1,0 +1,39 @@
+name: 测试
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: runner.os == 'Windows'
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force # 默认只有 1024 宽，窗口打不到平时的大小
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+        env: { WAYLO_TIMES: 1 }
+      - if: ${{ !cancelled() }}
+        run: npm run e2e
+      # 只检查能不能打包和启动。安装包不上传，公开发布前还有事项要确认
+      - name: 打包
+        id: pack
+        if: ${{ !cancelled() }}
+        # 让 macOS 在 PR 里也做 ad-hoc 签名，没有用到任何证书
+        env: { CSC_FOR_PULL_REQUEST: true }
+        run: npx electron-builder --config scripts/package.mjs --dir --publish never
+      - name: 在没有开发工具的环境里启动
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        shell: bash
+        run: CLAUDE_INSTALL=1 NODE_TOOL=1 node test/packed.mjs "$(ls -d dist/win-unpacked/Waylo.exe dist/mac*/Waylo.app/Contents/MacOS/Waylo 2>/dev/null | head -1)"
+      - name: 从旧版本更新到新版本
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.pack.outcome == 'success' }}
+        run: node test/update-win.mjs

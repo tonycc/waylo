@@ -4,13 +4,13 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
-import { sh, temp } from './fixture.ts';
+import { sh, temp, longer } from './fixture.ts';
 
 const root = temp(), place = join(root, '我的项目'), path = join(place, '约课小站'), shots = process.env.SHOTS; mkdirSync(place);
 const launch = () => _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), ...(shots ? ['--force-device-scale-factor=2'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') } });
 let app = await launch(); const failures = []; let n = 0, page;
 try {
-  page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => failures.push(e.message));
+  page = await app.firstWindow(); page.setDefaultTimeout(longer(20000)); page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `new-${++n}-${name}.png`) }); } };
   const say = async (text) => { await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); };
   /** 预览里正在显示的页面 */
@@ -54,10 +54,10 @@ try {
   await proj('约课小站').locator('ul .row').first().click(); await page.getByText('方案：约课网页').waitFor(); assert.equal(await page.getByText('现在有 3 门课。').count(), 0); assert.deepEqual(await side.locator('.pn').allInnerTexts().then((x) => x.map((t) => t.trim().split('\n').at(-1))), ['第二个', '约课小站'], '切换后顺序不变');
   await page.getByRole('button', { name: '收起：约课小站' }).click(); assert.equal(await proj('约课小站').locator('ul').count(), 0); await page.getByRole('button', { name: '展开：约课小站' }).click();
   // 重新打开时直接回到上次的项目
-  await app.close(); app = await launch(); page = await app.firstWindow(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => failures.push(e.message));
+  await app.close(); app = await launch(); page = await app.firstWindow(); page.setDefaultTimeout(longer(20000)); page.on('pageerror', (e) => failures.push(e.message));
   await page.getByText('在“约课小站”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 2); await shot('again');
   await page.locator('.pj', { hasText: '约课小站' }).locator('div.lat').hover(); await page.getByRole('button', { name: '从列表移除：约课小站' }).click(); await page.getByText('“约课小站”已从列表移除').waitFor(); await page.getByText('在“第二个”里开始新会话').waitFor(); assert.equal(await page.locator('.pj').count(), 1); assert.ok(existsSync(join(path, 'index.html')));
   await page.locator('.pj div.lat').hover(); await page.getByRole('button', { name: '从列表移除：第二个' }).click(); await page.getByText('还没有项目').waitFor(); await page.getByLabel('给项目起个名字').waitFor(); await shot('removed');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path); await page.getByRole('button', { name: '打开文件夹' }).click(); await page.locator('.pj ul .row').first().waitFor(); assert.equal(await page.locator('.pj ul .row em').count(), 1, '记录应该还在');
   assert.deepEqual(failures, []); console.log('新建项目测试通过');
-} catch (e) { console.error(failures.join('\n')); if (shots) await page?.screenshot({ path: join(shots, 'new-error.png') }).catch(() => {}); throw e; } finally { await app.close(); }
+} catch (e) { console.error('停在：', (await app.windows()[0]?.locator('.log').innerText({ timeout: 2000 }).catch(() => ''))?.slice(-800)); console.error(failures.join('\n')); if (shots) await page?.screenshot({ path: join(shots, 'new-error.png') }).catch(() => {}); throw e; } finally { await app.close(); }

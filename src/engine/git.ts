@@ -13,7 +13,7 @@ export class GitError extends Error {}
 export function here(dir: string): void { if (!existsSync(dir)) throw new GitError(`找不到文件夹“${basename(dir)}”，它可能被移动、重命名或删除了。放回原来的位置后，可以再试一次。`); }
 
 export async function tryGit(cwd: string, ...args: string[]): Promise<{ ok: boolean; out: string }> {
-  const base = ['-c', 'user.name=Waylo', '-c', 'user.email=waylo@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.quotepath=false', '-c', 'gc.auto=0', '-c', `core.hooksPath=${noHooks}`];
+  const base = ['-c', 'user.name=Waylo', '-c', 'user.email=waylo@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.quotepath=false', '-c', 'gc.auto=0', ...(process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : []), '-c', `core.hooksPath=${noHooks}`];
   const r = await exec([...base, ...args], cwd, { env: { GIT_TERMINAL_PROMPT: '0', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined } }).catch((e: Error) => {
     // 这里出错说明 Git 没能运行，原文是给开发者看的英文
     console.error('[git]', args[0], cwd, e.message); here(cwd); throw new GitError('Waylo 自带的存档工具没能运行。可以再试一次；还是不行的话，请重新安装 Waylo。');

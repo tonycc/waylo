@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { createServer as createSocket } from 'node:net';
+import { pipeline } from 'node:stream';
 import { extname, join, normalize, sep } from 'node:path';
 import { scriptArgs, type Recipe } from './detect.ts';
 import { childEnv } from './env.ts';
@@ -20,7 +21,7 @@ function serve(dir: string, port: number): Promise<Server> {
     const hit = inside ? [full, join(full, 'index.html'), full + '.html'].find(file) : undefined;
     if (!hit) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('没有这个页面'); return; }
     res.writeHead(200, { 'content-type': TYPES[extname(hit).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-    createReadStream(hit).on('error', () => res.destroy()).pipe(res);
+    pipeline(createReadStream(hit), res, () => {}); // 页面中途关掉时也要放开文件
   });
   return new Promise((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', () => done(server)));
 }
@@ -46,7 +47,7 @@ export async function startPreview(dir: string, recipe: Recipe, seed: string, of
     return { url: `http://127.0.0.1:${port}`, onExit: () => {}, stop: () => new Promise((r) => { server.close(() => r()); server.closeAllConnections(); }) };
   }
   const child: ChildProcess = start(recipe.manager, scriptArgs(recipe.manager, recipe.dev.script, recipe.dev.args(port)), {
-    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32',
+    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
     env: childEnv({ PORT: String(port), HOST: '127.0.0.1', BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1', NEXT_TELEMETRY_DISABLED: '1' }),
   });
   let out = '', dead = false; const exits: (() => void)[] = [];

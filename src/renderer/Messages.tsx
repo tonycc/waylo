@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { FlowInfo, Message, ProjectView, Task } from '../shared/types.ts';
+import type { AgentName, FlowInfo, Message, ProjectView, Task } from '../shared/types.ts';
 import { Icon } from './Icon.tsx';
 import type { MarkName } from './Icon.tsx';
+import { AgentSetup } from './Projects.tsx';
 import { FileLink, Rich } from './Rich.tsx';
 import { attempt, call, drawing, openPanel, pickFolder, placeTask, set, useStore } from './state.ts';
 
@@ -38,6 +39,7 @@ function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: 
     <div className={`card${m.picked ? ' used' : ''}`}><h2>{m.title}</h2><Rich text={m.text} />
       {m.steps && <ol className="steps">{m.steps.map((x, i) => <li key={i}><i>{i + 1}</i><span className="grow">{x.text}{x.self && <small>会真的付款或发消息，不操作，留给你自己试</small>}</span></li>)}</ol>}
       {m.side && (m.side === 'new' ? fresh : web) && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel(drawing(task) ? { tab: 'look', look: `task:${task.id}` } : { side: m.side })}>{drawing(task) ? '打开原型' : '打开预览，看新的样子'}</button></p>}
+      {m.login && !m.picked && <Login name={m.login} />}
       <div className="opts last">{m.choices.map((c) => <button type="button" className="opt" key={c.id} aria-pressed={m.picked === c.id} disabled={!!m.picked || busy} onClick={() => act(() => call('answer', m.taskId, m.id, c.id))}><i /><span>{c.name}<small>{c.sub}</small></span></button>)}</div></div>
   );
   if (m.kind === 'plan') return <PlanCard m={m} task={task} />;
@@ -49,6 +51,12 @@ function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: 
       <ul className="facts">{m.rows.map((r) => <li key={r}>{r}</li>)}</ul>
       <div className="acts">{on && <button type="button" className="btn" disabled={busy} onClick={() => act(() => call('goBack', m.taskId, m.id))}><Icon name="undo" />回退到这次改动之前</button>}<span className="grow" />{web && <button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
   );
+}
+
+/** 做到一半发现没有登录时，直接在对话里登录 */
+function Login({ name }: { name: AgentName }) {
+  const a = useStore().agents.find((x) => x.name === name); if (!a) return null;
+  return <p className="links login">{a.status === 'ready' && !a.doing ? <><Icon name="check" />{name} 已经登录，可以再试一次了</> : <>{a.said && <span>{a.said}</span>}<AgentSetup a={a} /></>}</p>;
 }
 
 /** 不带项目的会话要动手时，选放在哪个项目里做 */

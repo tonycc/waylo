@@ -46,6 +46,10 @@ export interface Agent {
 export interface AgentProvider {
   check(name: AgentName): Promise<AgentInfo['status']>;
   open(name: AgentName, cwd: string, o?: OpenAgent): Promise<Agent>;
+  /** 运行官方的安装程序 */
+  install(name: AgentName, signal: AbortSignal): Promise<void>;
+  /** 运行 AI 自己的登录命令，由它打开网页。Waylo 不经手账号和密码。key：用按量付费的 API 账号 */
+  login(name: AgentName, key: boolean, signal: AbortSignal): Promise<void>;
 }
 export interface OpenAgent {
   /** 只看不改，直接在用户的项目里使用 */
@@ -57,7 +61,7 @@ export interface OpenAgent {
 
 export class NeedLogin extends Error {}
 
-const TIMEOUT = 20 * 60_000, OPEN_TIMEOUT = 90_000;
+const TIMEOUT = 20 * 60_000, OPEN_TIMEOUT = 90_000, SETUP_TIMEOUT = 10 * 60_000;
 const within = <T>(p: Promise<T>, ms: number, what: string): Promise<T> => {
   let t: NodeJS.Timeout;
   return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error(what + '超时')), ms); })]).finally(() => clearTimeout(t));
@@ -198,6 +202,23 @@ export class LocalAgents implements AgentProvider {
     let file: string; try { file = this.codexBin(); } catch { return 'missing'; }
     const r = await run(file, ['login', 'status'], homedir(), { timeout: 15_000 });
     return r.ok && !/not logged in/i.test(r.out) ? 'ready' : /not logged in/i.test(r.out) ? 'login' : 'broken';
+  }
+
+  async install(name: AgentName, signal: AbortSignal): Promise<void> {
+    if (name !== 'Claude') throw new Error('Codex 是 Waylo 自带的，现在却找不到。请重新安装 Waylo。');
+    const r = process.platform === 'win32' ? await run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "$ErrorActionPreference='Stop'; irm https://claude.ai/install.ps1 | iex"], homedir(), { timeout: SETUP_TIMEOUT, signal })
+      : await run('/bin/bash', ['-c', 'set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash'], homedir(), { timeout: SETUP_TIMEOUT, signal });
+    signal.throwIfAborted();
+    if (await which('claude')) return;
+    console.error('[Claude] 安装', r.out.slice(-1500));
+    throw new Error('Claude Code 没有装好。请检查网络后再试一次；所在地区不在 Anthropic 支持范围内时，也会装不上。');
+  }
+  async login(name: AgentName, key: boolean, signal: AbortSignal): Promise<void> {
+    const r = name === 'Claude' ? await run(await which('claude'), ['auth', 'login', ...(key ? ['--console'] : [])], homedir(), { timeout: SETUP_TIMEOUT, signal, hold: true })
+      : await run(this.codexBin(), ['login'], homedir(), { timeout: SETUP_TIMEOUT, signal });
+    signal.throwIfAborted();
+    // 输出里可能有登录网址，不写进日志
+    if (!r.ok) throw new Error(r.stopped ? '等了太久，登录没有完成。可以再试一次。' : `${name} 登录没有完成，可以再试一次。`);
   }
 
   async open(name: AgentName, cwd: string, { readOnly = false, model, personal }: OpenAgent = {}): Promise<Agent> {

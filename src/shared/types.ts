@@ -7,6 +7,10 @@ export interface AgentInfo {
   name: AgentName;
   /** ready：可以用；login：装了但没有登录；missing：没有安装；broken：装了但启动不了 */
   status: 'checking' | 'ready' | 'login' | 'missing' | 'broken';
+  /** 正在帮用户安装，或者在等用户在网页上登录 */
+  doing?: 'install' | 'login';
+  /** 刚才没有装好或登录好的原因 */
+  said?: string;
 }
 
 /** 不带项目的会话归在这个编号下。它不是真的项目，不会出现在项目列表里 */
@@ -81,7 +85,7 @@ export type MessageBody =
   | { kind: 'note'; text: string }
   /** 在排队。name：在等哪个会话；over：已经开始或取消 */
   | { kind: 'queue'; name: string; over?: boolean }
-  | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 可以在预览里查看的版本 */ side?: Side; /** 准备操作的步骤；self 表示留给用户自己试 */ steps?: { text: string; self?: boolean }[]; /** 请用户确认回退时，要回退的那条消息 */ back?: string }
+  | { kind: 'ask'; title: string; text: string; choices: Choice[]; picked?: string; /** 要先登录这个 AI */ login?: AgentName; /** 可以在预览里查看的版本 */ side?: Side; /** 准备操作的步骤；self 表示留给用户自己试 */ steps?: { text: string; self?: boolean }[]; /** 请用户确认回退时，要回退的那条消息 */ back?: string }
   /** 不带项目的会话要动手时，请用户选一个项目。picked：选了哪个，- 表示不用选了 */
   | { kind: 'place'; agent?: AgentName; picked?: string }
   | { kind: 'plan'; plan: Plan; agent?: AgentName; picked?: string }
@@ -138,6 +142,9 @@ export type When = 'always' | 'auto' | 'never';
 /** 一套流程。id 是文件名；feature 和 new 是自带的，其他是用户复制出来的 */
 export interface FlowInfo { id: string; own: boolean; def: FlowDef; /** 和默认的不一样 */ changed: boolean; problem?: string }
 
+/** off：从代码运行，不更新；found：有新版本，要自己去下载；ready：已经下载好；waiting：等手上的事做完再重启 */
+export interface Update { state: 'off' | 'none' | 'checking' | 'found' | 'loading' | 'ready' | 'failed'; version?: string; percent?: number; waiting?: boolean }
+export type UpdateAct = 'look' | 'check' | 'install' | 'later' | 'page';
 export type Detail = 'less' | 'mid' | 'more';
 export type Editor = 'system' | 'vscode' | 'cursor';
 export interface Settings {
@@ -165,6 +172,7 @@ export type EngineEvent =
   | { type: 'gone'; taskId: string }
   | { type: 'settings'; settings: Settings }
   | { type: 'preview'; projectId: string; preview: PreviewState }
+  | { type: 'update'; update: Update }
   | { type: 'reload'; projectId: string; side: Side }
   /** 点了系统通知，打开对应的会话 */
   | { type: 'open'; projectId: string; taskId: string };
@@ -184,6 +192,9 @@ export interface EngineApi {
   /** projects 按最近打开排列；tasks 是这些项目的全部会话；place：新建项目时默认放在哪里 */
   init(): { projects: Project[]; tasks: Task[]; agents: AgentInfo[]; place: string; settings: Settings };
   refreshAgents(): void;
+  /** 安装或登录一个 AI。装好后直接接着登录。key：用按量付费的 API 账号登录 */
+  setupAgent(name: AgentName, key?: boolean): void;
+  cancelSetup(name: AgentName): void;
   openProject(path: string): ProjectView;
   /** 不带项目的会话 */
   openFree(): ProjectView;

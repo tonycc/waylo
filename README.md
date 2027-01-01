@@ -6,7 +6,7 @@ Waylo 是面向新手开发者的多 agent 协作平台，用来开发各类应�
 
 > *Waylo helps new developers build with AI agents, one clear step at a time.*
 
-**当前状态：正在开发第一版。** 目前可以从代码运行，在已有的网页项目里提问、做小改动、修小问题，走完整的流程加新功能，也可以从一个想法开始做新项目，流程和 AI 可以在设置里调整；还没有安装包。其他内容仍是计划。
+**当前状态：正在开发第一版。** 目前可以从代码运行，在已有的网页项目里提问、做小改动、修小问题，走完整的流程加新功能，也可以从一个想法开始做新项目，流程和 AI 可以在设置里调整。安装包已经能生成，但还没有公开发布。其他内容仍是计划。
 
 可以操作的产品原型在 [prototype/index.html](prototype/index.html)：下载后双击就能打开，不需要安装。里面的内容都是示例，没有接真实的 AI。
 
@@ -31,14 +31,19 @@ Waylo 是面向新手开发者的多 agent 协作平台，用来开发各类应�
 
 ## 从代码运行
 
-需要 Node.js 22.13 以上，以及已经登录的 Claude Code 或 Codex。目前只在 macOS 和 Linux 上开发，Windows 还没有测试。
+需要 Node.js 22.13 以上。还没有 Claude Code 或 Codex 时，打开 Waylo 后按提示安装和登录。
 
 ```bash
 npm install
 npm run dev        # 启动 Waylo，第一次会下载 Electron，需要等一会儿
 npm test           # 引擎测试
 npm run e2e        # 启动真实窗口，用模拟的 agent 走一遍
+npm run dist       # 生成这台电脑用的安装包，放在 dist/
 ```
+
+安装包自带 Git 和 Codex，不带 Claude Code，第一次使用时由你点一下安装。项目要用 Node.js 而电脑上没有时，Waylo 从 Node.js 官网下载一份放在自己的数据文件夹里，不改系统设置。签名要用的环境变量写在 `scripts/package.mjs` 里；没有签名时，macOS 会拦住第一次打开，需要到“系统设置 > 隐私与安全性”里选“仍要打开”，而且有新版本时只提示下载，不能自己更新。
+
+出错信息记在 Waylo 数据文件夹的 `logs` 里，只留在你的电脑上，可以在“设置 > 通用”里导出。
 
 | 目录 | 内容 |
 |---|---|

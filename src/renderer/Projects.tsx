@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { FREE } from '../shared/types.ts';
-import type { AgentInfo, AppKind, Project, Task } from '../shared/types.ts';
-import { Icon } from './Icon.tsx';
+import type { AgentInfo, AgentName, AppKind, Project, Task } from '../shared/types.ts';
+import { Icon, Mark } from './Icon.tsx';
 import { attempt, call, createProject, fileMenu, fold, goTo, pickFolder, removeProject, set, useStore } from './state.ts';
 
 export const KINDS: Record<AppKind, string> = { web: '网页应用', phone: '手机应用', desktop: '桌面应用', other: '应用' };
@@ -34,21 +34,32 @@ export function Begin() {
   const s = useStore(), first = !s.projects.length;
   return (
     <div className="log mid"><div className="col begin">
+      <NoAgent />
       <h2>{s.creating || first ? '从一个想法开始' : '从左边选一个项目'}</h2>
       {(s.creating || first) && <>
         <div className="group"><NewProject cancel={first && !s.carry ? undefined : () => set({ creating: false, carry: undefined })} /></div>
         {first && !s.carry && <p className="tip">电脑上已经有项目？<button type="button" className="lk go" disabled={!!s.opening} onClick={() => void pickFolder()}>打开它的文件夹</button></p>}
       </>}
-      <NoAgent />
     </div></div>
   );
 }
 
-/** 一个 AI 都不能用时，说明要做什么 */
+const ABOUT: Record<AgentName, string> = { Claude: '需要 Claude 的付费账号，或者按量付费的 API 账号', Codex: '需要 ChatGPT 账号' };
+/** 在这里就能装好和登录，不用打开终端。登录在 AI 官方的网页上完成 */
+export function AgentSetup({ a }: { a: AgentInfo }) {
+  const go = (key?: boolean) => void attempt(() => call('setupAgent', a.name, key));
+  if (a.doing) return <span className="doing"><span className="spin" />{a.doing === 'install' ? '正在安装，可能要几分钟' : '请在打开的网页上登录'}<button type="button" className="lk" onClick={() => void attempt(() => call('cancelSetup', a.name))}>取消</button></span>;
+  if (a.status === 'missing' || (a.status === 'broken' && a.name === 'Claude')) return <button type="button" className="btn" aria-label={`安装并登录 ${a.name}`} onClick={() => go()}>{a.status === 'broken' ? '重新安装' : '安装并登录'}</button>;
+  if (a.status !== 'login') return null;
+  return <>{a.name === 'Claude' && <button type="button" className="lk" title="用 Anthropic Console 账号，按用量付费" onClick={() => go(true)}>用 API 账号</button>}<button type="button" className="btn" aria-label={`登录 ${a.name}`} onClick={() => go()}>登录</button></>;
+}
+/** 一个 AI 都不能用时，在对话里带着装好、登录 */
 export function NoAgent() {
-  const s = useStore();
-  if (s.agents.some((a) => (a.status === 'ready' || a.status === 'checking') && !s.settings.off.includes(a.name))) return null;
-  return <div className="need"><p>至少要有一个 AI 能用。请先安装并在终端里登录 Claude Code 或 Codex。{s.settings.off.length > 0 && <>{s.settings.off.join('、')} 已经关掉，也可以<button type="button" className="lk go" onClick={() => set({ tab: 'ai' })}>在设置里打开</button>。</>}</p><p>{s.agents.map((a) => `${a.name}${STATUS[a.status]}`).join('，')}。<button type="button" className="lk go" onClick={() => void attempt(() => call('refreshAgents'))}>重新查看</button></p></div>;
+  const s = useStore(), { off } = s.settings;
+  if (s.agents.some((a) => (a.status === 'ready' || a.status === 'checking') && !off.includes(a.name))) return null;
+  return <div className="need first"><p><strong>先接上一个 AI</strong></p><p>Waylo 用你自己的账号来工作，有一个就能开始，以后随时可以再加。登录在它们官方的网页上完成，Waylo 看不到你的密码。</p>
+    <div className="group">{s.agents.map((a) => <div className="gr" key={a.name}><Mark name={a.name} /><span className="grow"><strong>{a.name}</strong><small>{off.includes(a.name) ? '已经关掉' : a.said ?? ABOUT[a.name]}</small></span>{off.includes(a.name) ? <button type="button" className="btn" onClick={() => set({ tab: 'ai' })}>在设置里打开</button> : <AgentSetup a={a} />}</div>)}</div>
+    <p>已经在别处装好或登录了？<button type="button" className="lk go" onClick={() => void attempt(() => call('refreshAgents'))}>重新查看</button></p></div>;
 }
 
 const FEW = 5;
