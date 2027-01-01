@@ -8,7 +8,7 @@ import { join } from 'node:path';
 export function modelsUsed(name, root, since = 0) {
   const dir = name === 'Claude' ? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects') : join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'sessions'); if (!existsSync(dir)) return [];
   return readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => f.endsWith('.jsonl') && statSync(f).mtimeMs >= since).sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs).flatMap((f) => {
-    const text = readFileSync(f, 'utf8'); if (!text.includes(root)) return [];
+    const text = readFileSync(f, 'utf8'); if (!text.includes(`"cwd":${JSON.stringify(root).slice(0, -1)}`)) return []; // 只认在测试目录里工作的，别的对话提到它时不算
     const answers = [], other = new Set();
     for (const line of text.split('\n')) {
       let j; try { j = JSON.parse(line); } catch { continue; }
