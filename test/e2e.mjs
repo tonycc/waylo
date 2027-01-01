@@ -20,7 +20,7 @@ try {
   const page = await app.firstWindow(); page.setDefaultTimeout(longer(20000));
   page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${++n}-${name}.png`) }); } };
-  const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
+  const fresh = async () => { for (let i = 0; ; i++) { /* 列表刚好在动时鼠标会移开，按钮又藏起来，再指一次 */ await page.locator('.pj div.lat').first().hover(); try { await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click({ timeout: 3000 }); break; } catch (e) { if (i > 3) throw e; } } await page.getByText('这次想做什么？').waitFor(); };
   const say = async (text) => { await page.getByLabel('想做什么、改什么').fill(text); await page.keyboard.press('Enter'); };
   await page.locator('.side .foot').getByText('可以用').waitFor(); await shot('start');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path);
