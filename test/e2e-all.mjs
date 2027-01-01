@@ -14,6 +14,7 @@ const jobs = [
   () => run('新建和移除项目', process.execPath, [join(here, 'e2e-new.mjs')]),
   () => run('设置、排队和快捷键', process.execPath, [join(here, 'e2e-settings.mjs')]),
   () => run('新电脑第一次使用', process.execPath, [join(here, 'e2e-start.mjs')]),
+  () => run('桌面应用', process.execPath, [join(here, 'e2e-desktop.mjs')]),
   () => run('按步骤操作', electron, [...box, join(here, 'walk.mjs')]),
 ];
 const all = [], line = async () => { for (let j; (j = jobs.shift());) all.push(await j()); };

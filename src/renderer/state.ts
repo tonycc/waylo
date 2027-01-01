@@ -153,8 +153,13 @@ export async function openTask(id?: string) {
 export const drawing = (t: Task) => !!t.flow && t.stages[t.stage]?.id === 'proto';
 /** 没有说看什么时，接着看上次的；第一次打开时，有原型要看就看原型，能预览的看应用，其他的看文档 */
 export function openPanel(o: { tab?: PanelTab; side?: Side; pane?: 'tech'; look?: string } = {}) {
-  const { project } = state.view!, tab = o.tab ?? (o.side || o.pane ? 'app' : state.last) ?? (state.tasks.some((t) => t.projectId === project.id && drawing(t)) ? 'look' : project.kind === 'web' ? 'app' : 'docs');
+  const { project } = state.view!, tab = o.tab ?? (o.side || o.pane ? 'app' : state.last) ?? (state.tasks.some((t) => t.projectId === project.id && drawing(t)) ? 'look' : state.view!.ways.now ? 'app' : 'docs');
   set({ panel: { tab, pane: o.pane }, last: tab, ...(o.side && { side: o.side }), ...(o.look && { look: o.look }) });
+}
+/** 打开应用：网页在侧面板里看，桌面应用打开它自己的窗口，侧面板里显示它的情况 */
+export function openSide(side: Side) {
+  const v = state.view!; openPanel({ side });
+  if (v.ways[side] === 'window') void attempt(() => call('openApp', v.project.id, side));
 }
 export function closePanel() { set({ panel: undefined }); void attempt(() => call('closePreview', state.view!.project.id)); }
 export function addFiles(list: File[]) {

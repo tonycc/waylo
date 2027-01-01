@@ -47,6 +47,8 @@ export interface Plan {
   rules?: string[];
   /** 先做一个能点开看的原型，确认后再写真实功能 */
   look?: boolean;
+  /** 从零开始做的是桌面应用 */
+  desktop?: boolean;
 }
 
 /** 左侧的一个会话。界面上叫“会话”；“任务”只指方案里分出来的一项 */
@@ -96,7 +98,9 @@ export type Message = MessageBody & { id: string; taskId: string; at?: number };
 export interface Later { id: number; text: string }
 
 export type Side = 'now' | 'new';
-export interface PreviewState { side: Side; status: 'off' | 'starting' | 'up' | 'failed'; url: string; detail?: string }
+export interface PreviewState { side: Side; status: 'off' | 'starting' | 'up' | 'failed'; url: string; detail?: string; /** 在应用自己的窗口里运行，不在侧面板里显示 */ own?: boolean; /** 运行的还是改动之前的样子，重新启动才能看到新的 */ stale?: boolean }
+/** 怎样试用：page 在侧面板里看，window 在应用自己的窗口里用。没有就是还不能在这里启动 */
+export type Way = 'page' | 'window';
 
 export interface ProjectView {
   project: Project;
@@ -105,6 +109,7 @@ export interface ProjectView {
   /** 目前正在用的改动（提交号） */
   live: string[];
   previews: PreviewState[];
+  ways: Partial<Record<Side, Way>>;
   /** 刚新建，里面还没有内容 */
   blank: boolean;
   /** 有还没用上的新版本可以预览 */
@@ -221,6 +226,9 @@ export interface EngineApi {
   /** 打开预览窗口。again 表示重新启动 */
   openPreview(projectId: string, side: Side, again?: boolean): void;
   closePreview(projectId: string): void;
+  /** 在应用自己的窗口里打开。已经开着就切到最前面；again 表示重新启动 */
+  openApp(projectId: string, side: Side, again?: boolean): void;
+  closeApp(projectId: string, side: Side): void;
   /** 项目里的原型和文档，新的在前 */
   library(projectId: string): Library;
   /** 打开一个原型，返回它的地址。关闭侧面板后停掉 */
@@ -252,6 +260,10 @@ export interface PageResult {
   /** 手机宽度下横向超出屏幕 */
   overflow: boolean;
   shot?: string;
+  /** 没打开的原因 */
+  detail?: string;
+  /** 这次没有检查，以及为什么 */
+  skip?: string;
 }
 
 /** 在页面上做的一个动作。at 是界面上看得到的名字，in 用来在重复的内容里指明是哪一个 */

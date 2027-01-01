@@ -66,7 +66,7 @@ const PLAN = `- plan（新功能，或其他更大的改动，例如增加页面
   {"kind":"plan","plan":{"title":"不超过 12 个字的功能名","do":["做什么，用户能看懂"],"not":["这次不做什么"],"rules":[],"look":false,"items":[{"title":"任务名","do":["这个任务具体要做到什么"],"try":"做好后怎么试：打开哪里、点什么、应该看到什么"}]}}`;
 const BLANK = `- plan（用户说出了想做什么）：这是一个刚新建的空项目，要从零开始做。
   还有会影响做法的关键问题时，先按 unclear 只问一个；已经清楚，或者用户让你来定时，给出方案。已经有方案、用户又提了意见时，给出改好的完整方案。
-  用户没有指明时，做成网页应用，用最简单可靠的做法，数据保存在用户自己的浏览器里，并在方案里说清楚这意味着什么（例如换一台电脑看不到）。用户要手机应用、桌面应用或命令行工具时照做，但在 not 里说明：现在还不能在 Waylo 里试用，要用平时的方式打开。
+  用户没有指明时，做成网页应用，用最简单可靠的做法，数据保存在用户自己的浏览器里，并在方案里说清楚这意味着什么（例如换一台电脑看不到）。用户要桌面应用（在电脑上有自己的窗口，不在浏览器里打开）时，用 Electron 做，数据保存在这台电脑上，并在 plan 里写 "desktop":true；做好后 Waylo 会启动它，让用户在它自己的窗口里试用。用户要手机应用或命令行工具时照做，但在 not 里说明：现在还不能在 Waylo 里试用，要用平时的方式打开。
   方案只写用户要的，不要自己加功能；你觉得有用但用户没提的，写进 not。
   分成 1 到 5 个任务。第一个任务做完就要能打开、能用上最核心的一件事，不要单独安排“搭建项目”这种用户看不到结果的任务；每个任务做完都能单独试用，后面的任务可以用到前面的。
   涉及账号、付款或保存数据时，rules 用大白话写一两条关键规则，挑用户自己想不到、做错了又很麻烦的，例如“同一个人换了邮箱，仍然算同一个账号”；不涉及就留空。
@@ -148,11 +148,12 @@ interface Doing { dir: string; agent: AgentName; plan: Plan; at: number; before:
 const SCRATCH = `
 项目还是空的，请从头建起来：
 - 网页应用用最简单可靠的做法：内容少就直接写 index.html；需要多个界面或较多交互时用 Vite，package.json 里要有 dev 脚本和准确的组件版本。
+- 桌面应用用 Electron：package.json 里要有 main、能打开窗口的 start 脚本和准确的 electron 版本；页面不要直接使用 Node.js，需要读写文件时通过 preload 交给主进程；数据存在 app.getPath('userData') 里。内容少就不用打包工具，也不用做安装包。
 - 自己写需要的文件，不要运行安装命令或创建项目的命令，Waylo 会安装组件。
-- 忽略清单已经写好了，不用改。电脑和手机上都要能正常使用。
+- 忽略清单已经写好了，不用改。网页应用在电脑和手机上都要能正常使用。
 `;
 
-export function protoPrompt(o: Doing & { first: boolean; issues: string[]; notes: string[]; blank: boolean }): string {
+export function protoPrompt(o: Doing & { first: boolean; issues: string[]; notes: string[]; blank: boolean; desktop?: boolean }): string {
   return `${o.first ? conventions(o.dir, o.agent) + history(o.before, false) : ''}用户已经确认的方案：${o.plan.title}
 做什么：
 ${list(o.plan.do)}
@@ -163,7 +164,7 @@ ${describe(o.files, true)}${o.issues.length ? `打开原型后发现这些问题
 - 只写一个文件：${PLACE}/${PROTO}。样式和脚本都写在里面，不引用别的文件和网上的内容。不要改其他任何文件。
 - 方案里的每个界面都要能看到，主要的按钮能点，点了能看到会变成什么样。内容用像真的一样的例子，不保存数据。
 - 只画方案里有的，不要加方案里没有的功能。
-- ${o.blank ? '样子简洁、好看、统一，' : '沿用项目现在的颜色、字体和写法，看起来是同一个应用，'}电脑和手机上都要能正常显示。
+- ${o.blank ? '样子简洁、好看、统一，' : '沿用项目现在的颜色、字体和写法，看起来是同一个应用，'}${o.desktop ? '按桌面应用的窗口来排，不用考虑手机。' : '电脑和手机上都要能正常显示。'}
 ${o.extra ? `\n用户对原型的特别要求：${o.extra}\n` : ''}
 用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
 回复的最后单独一行，只写 JSON：
@@ -298,7 +299,7 @@ function readPlan(x: unknown): Plan | undefined {
   const p = x as Record<string, unknown> | undefined, title = line(p?.title)?.slice(0, 24);
   const items = (Array.isArray(p?.items) ? p.items as (Record<string, unknown> | null)[] : []).flatMap((i): PlanItem[] => { const t = line(i?.title); return t ? [{ title: t.slice(0, 30), do: strings(i!.do, 12), try: line(i!.try) ?? '' }] : []; }).slice(0, 8);
   const rules = strings(p?.rules, 4);
-  return title && items.length ? { title, do: strings(p!.do, 12), not: strings(p!.not, 12), items, ...(rules.length && { rules }), ...(typeof p!.look === 'boolean' && { look: p!.look }) } : undefined;
+  return title && items.length ? { title, do: strings(p!.do, 12), not: strings(p!.not, 12), items, ...(rules.length && { rules }), ...(typeof p!.look === 'boolean' && { look: p!.look }), ...(p!.desktop === true && { desktop: true }) } : undefined;
 }
 function readAct(x: unknown): Act | undefined {
   const a = (x ?? {}) as Record<string, unknown>, at = line(a.at), text = typeof a.text === 'string' ? a.text.slice(0, 500) : undefined, near = line(a.in), more = near ? { in: near } : {};

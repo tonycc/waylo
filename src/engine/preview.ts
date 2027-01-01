@@ -36,7 +36,8 @@ async function pickPort(seed: string, offset: number): Promise<number> {
 }
 const answers = async (url: string) => { try { await (await fetch(url, { signal: AbortSignal.timeout(4000), redirect: 'manual' })).body?.cancel(); return true; } catch { return false; } };
 
-export interface Preview { url: string; stop(): Promise<void>; onExit(fn: () => void): void }
+/** front：把应用自己的窗口切到最前面，网页没有。onExit 的 bad 是出错的原因，正常关闭时没有 */
+export interface Preview { url: string; stop(): Promise<void>; front?(): void; onExit(fn: (bad?: string) => void): void }
 
 /** 启动网页预览。只监听本机地址。 */
 export async function startPreview(dir: string, recipe: Recipe, seed: string, offset: number, signal: AbortSignal): Promise<Preview> {
@@ -50,11 +51,11 @@ export async function startPreview(dir: string, recipe: Recipe, seed: string, of
     cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
     env: childEnv({ PORT: String(port), HOST: '127.0.0.1', BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1', NEXT_TELEMETRY_DISABLED: '1' }),
   });
-  let out = '', dead = false; const exits: (() => void)[] = [];
+  let out = '', dead = false; const exits: ((bad?: string) => void)[] = [];
   const add = (b: Buffer) => { out = (out + b).slice(-6000); };
   child.stdout?.on('data', add); child.stderr?.on('data', add);
   child.once('error', (e) => { out += e.message; dead = true; });
-  child.once('exit', () => { dead = true; exits.forEach((f) => f()); });
+  child.once('exit', () => { dead = true; exits.forEach((f) => f('应用自己停止了')); });
   const fixed = recipe.dev.args(port).length > 0, until = Date.now() + 60_000;
   while (Date.now() < until && !dead && !signal.aborted) {
     // 认不出启动工具时，以它自己打印的地址为准

@@ -4,6 +4,7 @@ import type { AgentName, Attached, FlowDef, Plan, Row, SendInput, Task, WalkResu
 import { NeedLogin, type Agent } from './agent.ts';
 import { readDef } from './defs.ts';
 import { detect, installArgs } from './detect.ts';
+import { fetchElectron } from './desktop.ts';
 import { needTool } from './tools.ts';
 import { PLACE, pictures, place, type Picture } from './files.ts';
 import { SetupError, Stopped, listed, watcher, type Ask, type Desk, type Engine, type Run } from './engine.ts';
@@ -115,6 +116,7 @@ export class Flows {
       this.mark(this.of(id)!, 'running'); d = this.desk(this.of(id)!);
     }
     if (d.ready) {
+      await e.tidy(d);
       // 上次可能停在一半，先收好已经写下的部分，再同步
       const p = e.project(f.projectId); if (keep) await e.lock(p.id, () => e.keep(p));
       const { kept } = await d.ws.enforce(true); if (kept.length) await d.ws.save('没有做完的部分');
@@ -170,7 +172,7 @@ export class Flows {
       if (existsSync(keep)) place([{ name: PROTO, path: keep }], d.ws.dir); else { mkdirSync(join(d.ws.dir, PLACE), { recursive: true }); rmSync(file, { force: true }); }
       const images = pictures(files); let issues: string[] = [], a: Answer | undefined;
       for (let n = 0; n < 2; n++) {
-        const r = await d.agent.prompt(protoPrompt({ files, dir: d.ws.dir, agent: name, first: first && !n, plan: f.plan, at: 0, issues, notes: n ? [] : notes, before: e.store.messages(id), blank: !!f.fresh, extra: f.def.proto?.note }), { text: () => {}, tool: () => {} }, images.splice(0));
+        const r = await d.agent.prompt(protoPrompt({ files, dir: d.ws.dir, agent: name, first: first && !n, plan: f.plan, at: 0, issues, notes: n ? [] : notes, before: e.store.messages(id), blank: !!f.fresh, desktop: f.plan.desktop || detect(e.project(f.projectId).path).kind === 'desktop', extra: f.def.proto?.note }), { text: () => {}, tool: () => {} }, images.splice(0));
         signal.throwIfAborted(); if (r.stopped) throw new Stopped();
         await d.ws.enforce(false); // 原型之外的改动都不要
         a = parse(r.text);
@@ -178,7 +180,7 @@ export class Flows {
         if (!existsSync(file)) { issues = [`没有找到 ${PLACE}/${PROTO}，请把原型写到这个文件里`]; continue; }
         mkdirSync(e.protoDir(id), { recursive: true }); copyFileSync(file, keep); e.host.emit({ type: 'reload', projectId: f.projectId, side: 'new' });
         const look = await e.look(f.projectId, 'new', '/'); signal.throwIfAborted();
-        issues = !look ? [] : [...(look.opened ? [] : ['页面打不开，或者是空白的']), ...look.errors.slice(0, 3), ...(look.overflow ? ['在 390 像素宽的手机屏幕上，内容横向超出了屏幕'] : [])];
+        issues = !look ? [] : [...(look.opened ? [] : ['页面打不开，或者是空白的']), ...look.errors.slice(0, 3), ...(look.overflow && !f.plan.desktop && detect(e.project(f.projectId).path).kind !== 'desktop' ? ['在 390 像素宽的手机屏幕上，内容横向超出了屏幕'] : [])];
         if (!issues.length) break;
       }
       if (!existsSync(keep)) throw new Error(`${name} 没有做出原型`);
@@ -237,7 +239,7 @@ export class Flows {
   /** 新加了组件时装上。成功时返回 undefined。 */
   private async deps(dir: string, signal?: AbortSignal): Promise<string | undefined> {
     const { manager } = detect(dir); await needTool(manager, signal); const r = await exec(manager, installArgs(dir, manager).at(-1)!, dir, { timeout: 10 * 60_000, signal });
-    signal?.throwIfAborted(); return r.ok ? undefined : r.out.trim().slice(-1200);
+    signal?.throwIfAborted(); return r.ok ? detect(dir).kind === 'desktop' ? fetchElectron(dir, signal) : undefined : r.out.trim().slice(-1200);
   }
 
   private async check(run: Run, d: Desk): Promise<boolean> {
@@ -344,14 +346,14 @@ export class Flows {
   }
 
   private async tryOut(run: Run, d: Desk): Promise<boolean> {
-    const id = run.task.id, f = this.of(id)!, item = f.plan.items[f.at]!, risk = await d.ws.risk(true), web = !!detect(d.ws.dir).dev;
+    const id = run.task.id, f = this.of(id)!, item = f.plan.items[f.at]!, risk = await d.ws.risk(true), { dev, app } = detect(d.ws.dir);
     // 全部做完才试一次时，前面的任务也要在这里一起试
     const all = f.def.try === 'end' && f.plan.items.length > 1 ? f.plan.items.map((x, i) => `${i + 1}. ${x.title}：${x.try || '看看和你想的是不是一样'}`).join('\n') : '';
     this.doze(d);
     const w = f.walk, mine = w && !w.self ? w.steps.filter((s) => s.self).map((s) => `· ${s.text}`) : [];
     const walked = `${w?.done ? '\n\nWaylo 已经按确认过的步骤操作过一遍，都通过了。' : w?.unsure ? `\n\n这一步 Waylo 没能操作成，请你重点试一下：\n· ${w.unsure}` : ''}${mine.length ? `\n\n这些会真的付款或发消息，Waylo 没有操作，留给你决定：\n${mine.join('\n')}` : ''}`;
     const left = f.issues.length ? `\n\n还没解决的问题：\n${f.issues.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : '';
-    this.ask(id, 'try', { title: all ? `“${f.plan.title}”全部做好了，请你试一试` : `“${item.title}”做好了，请你试一试`, text: `${all || f.how || item.try || '打开应用，看看和你想的是不是一样。'}${walked}${left}${f.rare?.length ? `\n\n检查时还留意到少见的情况，不影响正常使用，要处理就说一声：\n${f.rare.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : ''}${risk ? `\n\n请留意：${risk}。` : ''}\n\n哪里不满意，直接在下面说。`, side: web ? 'new' : undefined, choices: [{ id: 'use', name: '可以，用上', sub: f.at + 1 < f.plan.items.length ? `存成一个版本，接着做“${f.plan.items[f.at + 1]!.title}”` : '存成一个版本，随时能回退' }] });
+    this.ask(id, 'try', { title: all ? `“${f.plan.title}”全部做好了，请你试一试` : `“${item.title}”做好了，请你试一试`, text: `${all || f.how || item.try || '打开应用，看看和你想的是不是一样。'}${walked}${left}${f.rare?.length ? `\n\n检查时还留意到少见的情况，不影响正常使用，要处理就说一声：\n${f.rare.map((x) => `· ${x.slice(0, 300)}`).join('\n')}` : ''}${risk ? `\n\n请留意：${risk}。` : ''}${app ? '\n\n应用会在它自己的窗口里打开，用的是单独的一份数据，看不到你平时存的内容，也不会动到它们。' : ''}\n\n哪里不满意，直接在下面说。`, side: dev || app ? 'new' : undefined, choices: [{ id: 'use', name: '可以，用上', sub: f.at + 1 < f.plan.items.length ? `存成一个版本，接着做“${f.plan.items[f.at + 1]!.title}”` : '存成一个版本，随时能回退' }] });
     return false;
   }
 
