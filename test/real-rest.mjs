@@ -1,21 +1,18 @@
 // 用电脑上真实的 AI 检查：不带项目的会话、换模型、改“工作方式”后走完整流程。会消耗额度。
 // 用法：node test/real-rest.mjs [测试目录] [只做哪几部分，例如 free,model,way]
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
 import { PAGE, sh } from './fixture.ts';
+import { modelsUsed } from './models-used.mjs';
 
 const [base = tmpdir(), only = 'free,model,way'] = process.argv.slice(2), root = realpathSync(mkdtempSync(join(base, 'waylo-rest-'))), began = Date.now(), parts = only.split(',');
 const make = (name) => { const p = join(root, name); mkdirSync(p); writeFileSync(join(p, 'index.html'), PAGE); return p; }, read = (p) => readFileSync(join(p, 'index.html'), 'utf8');
 const note = (what, ok, more = '') => { console.log(`${ok ? '通过' : '未通过'} | ${what} | ${more}`); if (!ok) process.exitCode = 1; }, short = (s = '') => s.replace(/\s+/g, ' ').slice(0, 160);
-/** AI 自己的记录里写着真正用了哪个模型。只看这次测试留下的记录，只取模型名 */
-const used = (name, since) => {
-  const dir = name === 'Claude' ? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects') : join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'sessions'); if (!existsSync(dir)) return [];
-  const files = readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => f.endsWith('.jsonl') && statSync(f).mtimeMs >= since).map((f) => readFileSync(f, 'utf8')).filter((s) => s.includes(root));
-  return [...new Set(files.flatMap((s) => [...s.matchAll(/"model":"([^"<]+)"/g)].map((m) => m[1])))];
-};
+/** 每条回答真正用了哪个模型 */
+const used = (name, since) => [...new Set(modelsUsed(name, root, since).flatMap((r) => r.answers))];
 const app = await _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user') } });
 let page;
 try {
