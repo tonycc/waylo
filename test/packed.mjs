@@ -12,7 +12,7 @@ const exe = resolve(process.argv[2]), win = process.platform === 'win32', root =
 const env = win ? { ...process.env, PATH: [process.env.SystemRoot + '\\System32', process.env.SystemRoot, process.env.SystemRoot + '\\System32\\WindowsPowerShell\\v1.0'].join(';'), USERPROFILE: home, CODEX_HOME: join(home, '.codex') } : { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: home, SHELL: join(root, 'sh'), DISPLAY: process.env.DISPLAY, XAUTHORITY: process.env.XAUTHORITY, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /_proxy$|CA_CERTS|SSL_CERT|ENV_PROXY/i.test(k))), LANG: 'en_US.UTF-8' };
 if (win) { for (const k of Object.keys(env)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete env[k]; } if (env.CODEX_HOME) mkdirSync(env.CODEX_HOME);
 if (!win) writeFileSync(join(root, 'sh'), '#!/bin/sh\nexec /bin/sh -c "$2"\n', { mode: 0o755 }); // 代替登录 shell，不读 /etc/profile
-const open = () => _electron.launch({ executablePath: exe, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${data}`], env, timeout: 60000 });
+let now; const open = async () => now = await _electron.launch({ executablePath: exe, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${data}`], env, timeout: 60000 });
 
 /** 所有进程真正占用的内存，单位 MB。Linux 上用不重复计算的 PSS */
 async function memory(app) {
@@ -54,4 +54,4 @@ try {
     assert.equal(p?.status, 'up', p?.detail); console.log('自动备好的 Node.js：', await (await fetch(p.url)).text()); assert.ok(existsSync(join(data, 'tools', 'node')));
   }
   await app.close(); const log = join(data, 'logs', 'waylo.log'); if (existsSync(log)) console.log('日志：\n' + readFileSync(log, 'utf8').slice(0, 3000));
-} finally { rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
+} catch (e) { console.error(e); process.exitCode = 1; const log = join(data, 'logs', 'waylo.log'); if (existsSync(log)) console.log('日志：\n' + readFileSync(log, 'utf8').slice(-4000)); } finally { await now?.close().catch(() => {}); try { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch (e) { console.log('临时文件夹没有删掉：', e.code); } }

@@ -30,7 +30,8 @@ export default {
     // Codex 保留 OpenAI 自己的签名
     signIgnore: ['/@openai/codex-darwin-[^/]+/'],
   },
-  win: { target: ['nsis'] },
+  // 只签 Waylo 自己的程序，自带的 Codex 保留 OpenAI 原来的签名
+  win: { target: ['nsis'], signExts: ['!codex.exe', '!codex-command-runner.exe', '!codex-windows-sandbox-setup.exe', '!codex-voice-host.exe', '!codex-code-mode-host.exe', '!rg.exe'] },
   // 只装给当前用户，不需要管理员密码
   nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, artifactName: 'Waylo-${version}-win-${arch}-setup.${ext}', shortcutName: 'Waylo' },
   linux: { target: ['dir'] },

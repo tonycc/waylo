@@ -27,7 +27,7 @@ async function handle(m: ToEngine) {
     // 端到端测试用假 agent 代替真实的 agent；打包后的程序会忽略这个变量
     const fake = process.env.WAYLO_TEST_AGENT, state: Record<string, 'ready' | 'login' | 'missing'> = { Claude: process.env.WAYLO_TEST_NEW ? 'missing' : 'ready', Codex: process.env.WAYLO_TEST_NEW ? 'login' : process.env.WAYLO_TEST_BOTH ? 'ready' : 'missing' };
     const provider: AgentProvider = fake
-      ? { check: async (n) => state[n]!, install: async (n) => { await pause(600); state[n] = 'login'; }, login: async (n, _key, signal) => { await pause(600); signal.throwIfAborted(); if (n === 'Codex') throw new Error('Codex 登录没有完成，可以再试一次。'); state[n] = 'ready'; }, open: (n, cwd, o) => AcpAgent.open(n, cwd, { command: 'node', args: [fake], env: {}, modes: [], ...o }) }
+      ? { check: async (n) => state[n]!, install: async (n) => { await pause(2500); state[n] = 'login'; }, login: async (n, _key, signal) => { await pause(2500); signal.throwIfAborted(); if (n === 'Codex') throw new Error('Codex 登录没有完成，可以再试一次。'); state[n] = 'ready'; }, open: (n, cwd, o) => AcpAgent.open(n, cwd, { command: 'node', args: [fake], env: {}, modes: [], ...o }) }
       : new LocalAgents(m.bootFile);
     // 命令的位置找齐以后再用
     const after = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A) => { await toolsFound(); return fn(...a); };
