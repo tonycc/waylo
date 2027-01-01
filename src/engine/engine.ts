@@ -35,7 +35,9 @@ const DIRECT = /直接(?:做|改)|只是小改|^(?:请|麻烦|帮我|给我)*(?:
 const TALK = /[?？]|吗|呢|什么|怎么|为何|多少|几[个门条页种]|哪|能不能|可不可以|是不是|别动|别改|不要动|先不|讨论|建议|觉得|想法|方案/;
 /** 停下后说“继续”：接着做刚才的事 */
 const AGAIN = /^(?:请|麻烦)?你?(?:继续|接着|重新|再)(?:做|改|走|来|试)?(?:一?[次遍下])?吧?[。.！!]?$/;
-const direct = (text: string) => DIRECT.test(text) && !TALK.test(text);
+/** “其他的都不要动”是在说改动的范围，不是先别动手 */
+const SCOPE = /(?:其他|其它|其余|别的|剩下|另外)[^，。,.；;！!？?\n]{0,10}?(?:不要|别|不用|不能|不)(?:再|去|乱)?(?:动|改|变)[^，。,.；;！!？?\n]{0,4}/g;
+const direct = (text: string) => { const t = text.replace(SCOPE, ''); return DIRECT.test(t) && !TALK.test(t); };
 const AGENTS: AgentName[] = ['Claude', 'Codex'];
 
 type Step = 'chat' | 'do' | 'auto' | 'save';

@@ -110,6 +110,8 @@ test('说得明白的小改直接改，说得含糊的先看再改', async () =>
   const v = await engine.openProject(path); const a = await say(v, '把按钮改成绿色'); expect(opened).toEqual(['改']); expect(a.task.stage).toBe(-1);
   await say(v, '改标题'); expect(opened).toEqual(['改', '看', '改']);
   opened = []; await say(v, '把按钮改成绿色好不好？现在多少'); expect(opened).toEqual(['看']);
+  opened = []; await say(v, '把按钮改成绿色，其他都不要动'); expect(opened).toEqual(['改']);
+  opened = []; await say(v, '把按钮改成绿色会怎样，先不要动手'); expect(opened).toEqual(['看']);
 });
 test('修小问题走小改，会删除数据时先问', async () => {
   const r = await say(await engine.openProject(path), '按钮点了没反应'); expect(r.task.status).toBe('waiting'); expect(last(r.msgs, 'ask').text).toContain('删除数据'); expect(page()).not.toContain('reset');
