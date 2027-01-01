@@ -15,6 +15,7 @@ import { keepFiles, pictures, place } from './files.ts';
 import { Flows } from './flow.ts';
 import { ANSWER, PLAN_AGAIN, chatPrompt, firstPrompt, fixPrompt, freePrompt, morePrompt, nextPrompt, parse, type Answer } from './prompts.ts';
 import { Store } from './store.ts';
+import { needTool } from './tools.ts';
 import { Conflict, Unsaved, Workspace, archive, begin, blank, diffOf, goBack, needsOf, since } from './workspace.ts';
 
 export interface Host {
@@ -34,12 +35,14 @@ const DIRECT = /直接(?:做|改)|只是小改|^(?:请|麻烦|帮我|给我)*(?:
 const TALK = /[?？]|吗|呢|什么|怎么|为何|多少|几[个门条页种]|哪|能不能|可不可以|是不是|别动|别改|不要动|先不|讨论|建议|觉得|想法|方案/;
 /** 停下后说“继续”：接着做刚才的事 */
 const AGAIN = /^(?:请|麻烦)?你?(?:继续|接着|重新|再)(?:做|改|走|来|试)?(?:一?[次遍下])?吧?[。.！!]?$/;
-const direct = (text: string) => DIRECT.test(text) && !TALK.test(text);
+/** “其他的都不要动”是在说改动的范围，不是先别动手 */
+const SCOPE = /(?:其他|其它|其余|别的|剩下|另外)[^，。,.；;！!？?\n]{0,10}?(?:不要|别|不用|不能|不)(?:再|去|乱)?(?:动|改|变)[^，。,.；;！!？?\n]{0,4}/g;
+const direct = (text: string) => { const t = text.replace(SCOPE, ''); return DIRECT.test(t) && !TALK.test(t); };
 const AGENTS: AgentName[] = ['Claude', 'Codex'];
 
 type Step = 'chat' | 'do' | 'auto' | 'save';
 type Act = Extract<Message, { kind: 'act' }>;
-export type Ask = { title: string; text: string; side?: Side; steps?: { text: string; self?: boolean }[]; choices: Choice[] };
+export type Ask = { title: string; text: string; login?: AgentName; side?: Side; steps?: { text: string; self?: boolean }[]; choices: Choice[] };
 
 /** 正在处理的一句话：先看是不是要改，要改时再动手、检查、合并 */
 export interface Run {
@@ -111,7 +114,7 @@ export class Engine implements Async<EngineApi> {
     this.store.saveProject({ id: FREE, path: free, name: '', kind: 'other', openedAt: 0 });
     // 开发流程的副本要留着接着用，其他的都清掉
     const work = join(dataDir, 'work'), keep = this.flows.restore();
-    if (existsSync(work)) for (const d of readdirSync(work)) if (!keep.includes(d)) rmSync(join(work, d), { recursive: true, force: true });
+    if (existsSync(work)) for (const d of readdirSync(work)) if (!keep.includes(d)) { try { rmSync(join(work, d), { recursive: true, force: true }); } catch (e) { console.error('[副本] 没有删掉', e); } } // 删不掉也要能打开
     // 上次退出时没做完的任务：副本已经清掉，正式项目没有动过，可以重新开始
     for (const t of this.store.allTasks()) if (!keep.includes(t.id) && ['running', 'waiting', 'queued'].includes(t.status)) {
       const all = this.store.messages(t.id), ask = all.findLast((m) => m.kind === 'ask' && !m.picked && !m.back);
@@ -135,10 +138,23 @@ export class Engine implements Async<EngineApi> {
   async refreshAgents() {
     await Promise.all(AGENTS.map(async (name) => {
       const status = await this.provider.check(name).catch(() => 'broken' as const);
-      this.agents = this.agents.map((a) => (a.name === name ? { name, status } : a));
-      this.host.emit({ type: 'agents', agents: this.agents });
+      this.agent(name, { status, ...(status === 'ready' && { said: undefined }) });
     }));
   }
+  private agent(name: AgentName, change: Partial<AgentInfo>) { this.agents = this.agents.map((a) => (a.name === name ? { ...a, ...change } : a)); this.host.emit({ type: 'agents', agents: this.agents }); }
+  private setups = new Map<AgentName, AbortController>();
+  async setupAgent(name: AgentName, key = false): Promise<void> {
+    if (!AGENTS.includes(name) || this.setups.has(name)) return;
+    const stop = new AbortController(), look = () => this.provider.check(name).catch(() => 'broken' as const); this.setups.set(name, stop);
+    try {
+      let status = await look();
+      if (status === 'missing' || status === 'broken') { this.agent(name, { status, doing: 'install', said: undefined }); await this.provider.install(name, stop.signal); status = await look(); }
+      if (status === 'login') { this.agent(name, { status, doing: 'login', said: undefined }); await this.provider.login(name, key, stop.signal); status = await look(); }
+      this.agent(name, { status, said: status === 'ready' ? undefined : status === 'login' ? '还没有登录成功，可以再试一次。' : '装好了，但是启动不了。可以重新打开 Waylo 再试。' });
+    } catch (e) { if (!stop.signal.aborted) this.agent(name, { said: e instanceof Error ? e.message : String(e) }); }
+    finally { this.setups.delete(name); if (!this.closing) { this.agent(name, { doing: undefined }); } }
+  }
+  async cancelSetup(name: AgentName): Promise<void> { this.setups.get(name)?.abort(); }
 
   async openProject(path: string): Promise<ProjectView> {
     const dir = realpathSync(path), recipe = detect(dir), old = this.store.projectAt(dir);
@@ -185,7 +201,7 @@ export class Engine implements Async<EngineApi> {
     const old = this.installs.get(p.id); if (old) return old;
     const go = this.lock(p.id, async () => {
       const recipe = detect(p.path), before = await needsOf(p.path, recipe); if (!before.install) return;
-      let out = '';
+      let out = ''; await needTool(recipe.manager, this.quit.signal).catch((e: Error) => { throw new SetupError(e.message); });
       for (const args of installArgs(p.path, recipe.manager)) {
         const r = await run(recipe.manager, args, p.path, { timeout: 10 * 60_000, signal: this.quit.signal });
         out = r.out; if (this.closing) break;
@@ -255,7 +271,7 @@ export class Engine implements Async<EngineApi> {
     const s: Shown = { dir, state: { side, status: 'starting', url: '' }, stop: new AbortController() };
     const set = (state: PreviewState) => { s.state = state; if (this.shown.get(key) === s) this.host.emit({ type: 'preview', projectId, preview: state }); };
     this.shown.set(key, s); set(s.state);
-    s.starting = (side === 'now' ? this.install(project) : Promise.resolve()).then(() => startPreview(dir, recipe, seed, side === 'now' ? 0 : 1, s.stop.signal)).then((p) => {
+    s.starting = (recipe.dev === 'static' ? Promise.resolve() : needTool(recipe.manager, s.stop.signal)).then(() => (side === 'now' ? this.install(project) : undefined)).then(() => startPreview(dir, recipe, seed, side === 'now' ? 0 : 1, s.stop.signal)).then((p) => {
       s.preview = p; s.starting = undefined;
       p.onExit(() => { if (s.preview) { s.preview = undefined; set({ side, status: 'failed', url: '', detail: '应用自己停止了' }); } });
       set({ side, status: 'up', url: p.url }); return p;
@@ -776,8 +792,8 @@ export class Engine implements Async<EngineApi> {
     if (stopped) { this.post(task.id, { kind: 'say', text: '已经停下，项目没有受影响。' }); this.set(task, { status: 'stopped' }); return; }
     const setup = e instanceof SetupError, login = e instanceof NeedLogin, own = e instanceof GitError, others = this.ready().filter((a) => a !== task.agent);
     if (login) void this.refreshAgents();
-    const text = login ? `请先在终端里登录 ${task.agent === 'Claude' ? 'Claude Code' : 'Codex'}，再点“再试一次”。` : (e instanceof Error ? e.message : String(e)).slice(0, 400);
-    this.hold({ ...run, before: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${own ? 'Waylo' : task.agent} 没有做完`, text: `${text}${own ? '' : '\n你的项目没有受影响。'}`, choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup || own ? [] : others).map((o) => ({ id: `agent:${o}`, name: `换 ${o} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
+    const text = login ? '先点“登录”，在打开的网页上完成，再点“再试一次”。' : (e instanceof Error ? e.message : String(e)).slice(0, 400);
+    this.hold({ ...run, before: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${own ? 'Waylo' : task.agent} 没有做完`, text: `${text}${own ? '' : '\n你的项目没有受影响。'}`, ...(login && { login: task.agent }), choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup || own ? [] : others).map((o) => ({ id: `agent:${o}`, name: `换 ${o} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
   }
 
   // ---------- 收尾和回退 ----------
@@ -793,7 +809,7 @@ export class Engine implements Async<EngineApi> {
   async dropDesk(key: string) {
     const d = this.desks.get(key); if (!d) return;
     this.desks.delete(key); clearTimeout(d.idle);
-    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]).catch(() => {}).then(() => { try { d.ws.remove(); } catch { /* 下次启动时会再清一次 */ } }).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
+    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]).catch(() => {}).then(() => d.ws.remove()).catch((e) => console.error('[副本] 没有删掉，下次启动时再清', e)).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
     this.dropping.set(key, go); await go;
   }
 
@@ -850,7 +866,7 @@ export class Engine implements Async<EngineApi> {
   }
 
   async close() {
-    this.closing = true; this.quit.abort(); const runs = [...this.runs.values()]; for (const r of runs) r.stop.abort(new Stopped());
+    this.closing = true; this.quit.abort(); for (const s of this.setups.values()) s.abort(); const runs = [...this.runs.values()]; for (const r of runs) r.stop.abort(new Stopped());
     await Promise.all([this.flows.close(), ...runs.map((r) => r.chat?.close()), ...[...this.desks.values()].map((d) => d.agent?.close()), ...[...this.shown.keys()].map((k) => this.hide(k)), ...[...this.looks.keys()].map((k) => this.shut(k)), ...[...this.installs.values()].map((x) => x.catch(() => {}))]);
     this.store.close();
   }

@@ -1,17 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
 import { portArgs, scriptArgs } from '../src/engine/detect.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { parse } from '../src/engine/prompts.ts';
 import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task } from '../src/shared/types.ts';
-import { project, sh, temp } from './fixture.ts';
+import { project, sh, temp, setup } from './fixture.ts';
 
+vi.setConfig({ testTimeout: 20_000 }); // Windows 上启动进程慢
 forgetLauncher(process.env); // npm test 会带上 npm 的设置，和真实启动时一样去掉
 const launch = { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: {}, modes: [] };
-const provider: AgentProvider = { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, o) => { opened.push(o?.readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, ...o }); } };
+const provider: AgentProvider = { ...setup, check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, o) => { opened.push(o?.readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, ...o }); } };
 let opened: string[] = [];
 /** 用页面内容模拟浏览器检查 */
 const checkPage = async (c: PageCheck): Promise<PageResult> => {
@@ -109,6 +110,8 @@ test('说得明白的小改直接改，说得含糊的先看再改', async () =>
   const v = await engine.openProject(path); const a = await say(v, '把按钮改成绿色'); expect(opened).toEqual(['改']); expect(a.task.stage).toBe(-1);
   await say(v, '改标题'); expect(opened).toEqual(['改', '看', '改']);
   opened = []; await say(v, '把按钮改成绿色好不好？现在多少'); expect(opened).toEqual(['看']);
+  opened = []; await say(v, '把按钮改成绿色，其他都不要动'); expect(opened).toEqual(['改']);
+  opened = []; await say(v, '把按钮改成绿色会怎样，先不要动手'); expect(opened[0]).toBe('看');
 });
 test('修小问题走小改，会删除数据时先问', async () => {
   const r = await say(await engine.openProject(path), '按钮点了没反应'); expect(r.task.status).toBe('waiting'); expect(last(r.msgs, 'ask').text).toContain('删除数据'); expect(page()).not.toContain('reset');

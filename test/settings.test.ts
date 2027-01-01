@@ -8,11 +8,11 @@ import { Engine } from '../src/engine/engine.ts';
 import { repoOf } from '../src/engine/github.ts';
 import { FREE } from '../src/shared/types.ts';
 import type { AgentName, EngineEvent, FlowDef, Message, PageCheck, ProjectView, Task } from '../src/shared/types.ts';
-import { project, sh, temp } from './fixture.ts';
+import { project, sh, temp, setup } from './fixture.ts';
 
 forgetLauncher(process.env); vi.setConfig({ testTimeout: 20_000 });
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: { name: AgentName; o?: OpenAgent; asks: string[] }[], view: ProjectView;
-const provider: AgentProvider = { check: async () => 'ready', open: async (name, cwd, o) => {
+const provider: AgentProvider = { ...setup, check: async () => 'ready', open: async (name, cwd, o) => {
   const it = { name, o, asks: [] as string[] }; opened.push(it);
   const a = await AcpAgent.open(name, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: name }, modes: [], ...o }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { it.asks.push(t); return say(t, ...x); }; return a;
 } };
@@ -127,7 +127,8 @@ test('提交 PR：先问，推到新分支；没有连 GitHub 时说明', async 
   await tune((d) => { d.pr = true; d.check.walk = false; }); let id = await plan('一'); await go(id); expect((await asked(id, '请你试一试'), tasks.get(id)!).stages.map((s) => s.name)).toEqual(['开发', '检查', '试用', '用上', '提交 PR']);
   await pick(id, '请你试一试', 'use'); await idle(id, 'done'); expect((await last(id, 'note')).text).toContain('还没有和 GitHub');
   const far = join(root, 'far'), bin = join(root, 'bin'), gh = join(bin, 'gh'); sh(root, 'init', '-q', '--bare', '-b', 'main', far); sh(path, 'push', '-q', far, 'main'); sh(path, 'config', `url.${far}.insteadOf`, 'https://github.com/a/b.git'); sh(path, 'remote', 'add', 'origin', 'https://github.com/a/b.git'); sh(path, 'fetch', '-q', 'origin');
-  mkdirSync(bin); writeFileSync(gh, `#!/bin/sh\nprintf '%s\\n' "$@" > ${join(root, 'gh.txt')}\necho https://github.com/a/b/pull/7\n`); chmodSync(gh, 0o755); const old = process.env.PATH; process.env.PATH = bin + delimiter + old;
+  mkdirSync(bin); writeFileSync(join(bin, 'gh.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(join(root, 'gh.txt'))}, process.argv.slice(2).join('\\n')); console.log('https://github.com/a/b/pull/7');`);
+  writeFileSync(gh, '#!/bin/sh\nexec node "$(dirname "$0")/gh.mjs" "$@"\n'); writeFileSync(gh + '.cmd', '@node "%~dp0gh.mjs" %*\r\n'); chmodSync(gh, 0o755); const old = process.env.PATH; process.env.PATH = bin + delimiter + old;
   try {
     id = await plan('二'); await go(id); await pick(id, '请你试一试', 'use'); const a = await asked(id, '交到 GitHub'); expect(a.text).toContain('· 二'); expect(a.text).not.toContain('· 一'); expect(sh(far, 'branch', '--format=%(refname:short)')).toBe('main');
     await engine.answer(id, a.id, 'send'); await idle(id, 'done'); expect((await engine.messages(id)).some((m) => m.kind === 'say' && m.text.includes('https://github.com/a/b/pull/7'))).toBe(true);
