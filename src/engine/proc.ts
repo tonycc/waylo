@@ -1,11 +1,12 @@
-import { execFile, spawn, spawnSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
+import spawn from 'cross-spawn';
+import { execFile, spawnSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { childEnv } from './env.ts';
 
 const win = process.platform === 'win32';
 const groups = new Set<ChildProcess>();
 let over = false;
 
-/** 启动一个子进程，并保证它和它的子进程都能一起结束。 */
+/** 启动一个子进程，并保证它和它的子进程都能一起结束。cross-spawn 让 Windows 上的 npm.cmd 等命令也能直接启动，参数不经过 shell。 */
 export function start(command: string, args: string[], options: SpawnOptions): ChildProcess {
   if (over) throw new Error('Waylo 正在退出');
   const child = spawn(command, args, { detached: !win, windowsHide: true, ...options });
@@ -37,9 +38,9 @@ export function endAll(): void {
 export interface RunResult { ok: boolean; out: string; stopped: boolean }
 
 /** 运行一条命令到结束。输出只保留末尾。 */
-export function run(command: string, args: string[], cwd: string, o: { timeout?: number; signal?: AbortSignal; env?: Record<string, string> } = {}): Promise<RunResult> {
+export function run(command: string, args: string[], cwd: string, o: { timeout?: number; signal?: AbortSignal; env?: Record<string, string>; /** 让输入一直开着。有的登录命令读到结尾就退出 */ hold?: boolean } = {}): Promise<RunResult> {
   return new Promise((done) => {
-    const child = start(command, args, { cwd, env: childEnv(o.env), stdio: ['ignore', 'pipe', 'pipe'], shell: win });
+    const child = start(command, args, { cwd, env: childEnv(o.env), stdio: [o.hold ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
     let out = '', stopped = false;
     const add = (b: Buffer) => { out = (out + b).slice(-8000); };
     child.stdout?.on('data', add); child.stderr?.on('data', add);
@@ -53,5 +54,9 @@ export function run(command: string, args: string[], cwd: string, o: { timeout?:
 }
 
 export function which(name: string): Promise<string> {
-  return new Promise((done) => execFile(win ? 'where' : 'which', [name], (_e, out) => done(String(out ?? '').split(/\r?\n/)[0]?.trim() ?? '')));
+  return new Promise((done) => execFile(win ? 'where' : 'which', [name], { windowsHide: true }, (_e, out) => {
+    const all = String(out ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    // npm 在 Windows 上会同时放一个没有扩展名的脚本，它不能直接启动
+    done((win && (all.find((f) => /\.exe$/i.test(f)) ?? all.find((f) => /\.(cmd|bat)$/i.test(f)))) || all[0] || '');
+  }));
 }

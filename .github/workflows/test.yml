@@ -1,0 +1,31 @@
+name: 测试
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run e2e
+      # 只检查能不能打包和启动。安装包不上传，公开发布前还有事项要确认
+      - name: 打包
+        run: npx electron-builder --config scripts/package.mjs --dir --publish never
+      - name: 在没有开发工具的环境里启动
+        if: always()
+        shell: bash
+        run: NODE_TOOL=1 node test/packed.mjs "$(ls -d dist/win-unpacked/Waylo.exe dist/mac*/Waylo.app/Contents/MacOS/Waylo 2>/dev/null | head -1)"
+      - name: 从旧版本更新到新版本
+        if: runner.os == 'Windows'
+        run: node test/update-win.mjs

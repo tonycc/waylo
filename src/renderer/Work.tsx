@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FREE } from '../shared/types.ts';
 import type { AgentName, ProjectView, Task, Where as Place } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
+import { UpdateButton } from './Settings.tsx';
 import { Messages } from './Messages.tsx';
 import { Panel } from './Panel.tsx';
 import { Begin, busyNow, FreeList, NoAgent, ProjectItem, Rename, STATUS } from './Projects.tsx';
@@ -81,7 +82,7 @@ function Side({ hide }: { hide: () => void }) {
           <li key={l.id} className="lat"><button type="button" className="row" title={l.text} onClick={() => { void openTask(); setTimeout(() => window.dispatchEvent(new CustomEvent('fill', { detail: l.text })), 50); }}><Icon name="clock" /><span className="cut">{l.text}</span></button>
             <button type="button" className="ib" aria-label={`删除：${l.text}`} title="删除" onClick={() => void attempt(() => call('removeLater', view.project.id, l.id))}><Icon name="x" /></button></li>))}</ul> : <p className="none">随口提到的想法会记在这里</p>}
       </>}
-      <div className="foot"><button type="button" className="row" title={`${s.agents.map((a) => `${a.name}：${off.includes(a.name) ? '已经关掉' : STATUS[a.status]}`).join('\n')}\n点一下重新查看`} onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用${s.agents.filter((a) => !off.includes(a.name) && a.status !== 'ready' && a.status !== 'checking').map((a) => `，${a.name} ${STATUS[a.status]}`).join('')}` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button>
+      <div className="foot">{(s.update.state === 'ready' || s.update.state === 'found') && <div className="fresh" role="status"><span className="grow">{s.update.waiting ? '做完手上的事就更新' : `新版本 ${s.update.version}`}</span><UpdateButton u={s.update} /></div>}<button type="button" className="row" title={`${s.agents.map((a) => `${a.name}：${off.includes(a.name) ? '已经关掉' : STATUS[a.status]}`).join('\n')}\n点一下重新查看`} onClick={() => void attempt(() => call('refreshAgents'))}><span className="duo">{ready.map((a) => <Mark key={a.name} name={a.name} />)}</span><span className="cut">{ready.length ? `${ready.map((a) => a.name).join('、')} 可以用${s.agents.filter((a) => !off.includes(a.name) && a.status !== 'ready' && a.status !== 'checking').map((a) => `，${a.name} ${STATUS[a.status]}`).join('')}` : s.agents.some((a) => a.status === 'checking') ? '正在查看 AI' : '没有可以用的 AI'}</span></button>
         <div className="f2"><button type="button" className="row" onClick={() => set({ tab: 'way' })}><Icon name="tune" />设置</button><button type="button" className="ib" aria-label="快捷键" title="快捷键" onClick={() => set({ over: { kind: 'keys' } })}><Icon name="keyb" /></button></div></div>
     </nav>
   );

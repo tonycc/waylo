@@ -4,6 +4,7 @@ import type { AgentName, Attached, FlowDef, Plan, Row, SendInput, Task, WalkResu
 import { NeedLogin, type Agent } from './agent.ts';
 import { readDef } from './defs.ts';
 import { detect, installArgs } from './detect.ts';
+import { needTool } from './tools.ts';
 import { PLACE, pictures, place, type Picture } from './files.ts';
 import { SetupError, Stopped, listed, watcher, type Ask, type Desk, type Engine, type Run } from './engine.ts';
 import { GitError, here } from './git.ts';
@@ -196,6 +197,8 @@ export class Flows {
     const act = e.post(id, { kind: 'act', who: name, title: f.issues.length ? '正在修' : '正在开发', live: true, rows: [], files: [] });
     const end = (title: string, rows = act.rows) => e.put({ ...act, live: false, title, rows: rows.map((r) => (r.state === 'run' ? { ...r, state: 'ok' } : r)) });
     try {
+      // 从零做的项目多半要用 Node.js。AI 启动后就看不到新装的命令了，所以先备好；没装成也照样做
+      if (f.fresh) { const t = setTimeout(() => { act.rows = [{ text: '准备 Node.js，第一次可能要几分钟', state: 'run' }]; e.put({ ...act }); }, 1000); await needTool('npm', signal).catch(() => signal.throwIfAborted()).finally(() => clearTimeout(t)); }
       if (d.agent?.name !== name) { await d.agent?.close(); d.agent = undefined; }
       const first = !d.agent; d.agent ??= await e.openAgent(name, d.ws.dir, { taskId: id }); signal.throwIfAborted();
       const notes = [...f.notes], was = d.ws.saved, seen = watcher(d.ws, (rows) => { act.rows = rows; e.put({ ...act }); });
@@ -232,7 +235,7 @@ export class Flows {
 
   /** 新加了组件时装上。成功时返回 undefined。 */
   private async deps(dir: string, signal?: AbortSignal): Promise<string | undefined> {
-    const { manager } = detect(dir), r = await exec(manager, installArgs(dir, manager).at(-1)!, dir, { timeout: 10 * 60_000, signal });
+    const { manager } = detect(dir); await needTool(manager, signal); const r = await exec(manager, installArgs(dir, manager).at(-1)!, dir, { timeout: 10 * 60_000, signal });
     signal?.throwIfAborted(); return r.ok ? undefined : r.out.trim().slice(-1200);
   }
 
@@ -572,7 +575,7 @@ export class Flows {
     await this.sleep(f);
     const role = this.role(f), who = f.who[role] ?? f.who.build, login = x instanceof NeedLogin, setup = x instanceof SetupError, own = x instanceof GitError;
     if (login) void e.refreshAgents();
-    this.ask(id, 'failed', { title: setup ? '应用需要的组件没有装好' : login ? `${who} 还没有登录` : `${own ? 'Waylo' : who} 没有做完`, text: `${login ? '请先在终端里登录，再点“再试一次”。' : x instanceof Error ? x.message.slice(0, 400) : String(x)}\n已经做好的部分都留着${own ? '' : '，你的项目没有受影响'}。`, choices: own ? [{ id: `agent:${who}`, name: '再试一次', sub: '从刚才的地方接着做' }, { id: 'pause', name: '先放一放', sub: '已经做好的部分会留着' }] : this.others(f, role) });
+    this.ask(id, 'failed', { title: setup ? '应用需要的组件没有装好' : login ? `${who} 还没有登录` : `${own ? 'Waylo' : who} 没有做完`, text: `${login ? '先点“登录”，在打开的网页上完成，再点“再试一次”。' : x instanceof Error ? x.message.slice(0, 400) : String(x)}\n已经做好的部分都留着${own ? '' : '，你的项目没有受影响'}。`, ...(login && { login: who }), choices: own ? [{ id: `agent:${who}`, name: '再试一次', sub: '从刚才的地方接着做' }, { id: 'pause', name: '先放一放', sub: '已经做好的部分会留着' }] : this.others(f, role) });
   }
 
   /** 重新打开 Waylo 时：正在做的变成暂停，等用户的照旧。返回还要保留的副本。 */

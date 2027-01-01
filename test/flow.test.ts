@@ -7,11 +7,11 @@ import { forgetLauncher } from '../src/engine/env.ts';
 import { readDef } from '../src/engine/defs.ts';
 import { parse } from '../src/engine/prompts.ts';
 import type { AgentName, EngineEvent, Message, PageCheck, ProjectView, Task, WalkCheck, WalkResult } from '../src/shared/types.ts';
-import { project, sh, temp } from './fixture.ts';
+import { project, sh, temp, setup } from './fixture.ts';
 
 forgetLauncher(process.env); vi.setConfig({ testTimeout: 20_000 });
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: string[], ready: AgentName[], view: ProjectView, asks: string[], walks: WalkCheck[], walk: (c: WalkCheck) => Promise<WalkResult>;
-const provider: AgentProvider = {
+const provider: AgentProvider = { ...setup,
   check: async (n) => (ready.includes(n) ? 'ready' : 'missing'),
   open: async (n, cwd, o) => { const readOnly = o?.readOnly; opened.push(`${n}${readOnly ? '看' : '改'}`); const a = await AcpAgent.open(n, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: n }, modes: [], ...o }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { if (!readOnly) asks.push(t); return say(t, ...x); }; return a; },
 };

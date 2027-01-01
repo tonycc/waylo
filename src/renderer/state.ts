@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Bridge } from '../preload/index.ts';
 import { FREE } from '../shared/types.ts';
-import type { AgentInfo, AgentName, EngineApi, Message, Project, ProjectView, SendInput, Settings, Side, Task } from '../shared/types.ts';
+import type { AgentInfo, AgentName, EngineApi, Message, Project, ProjectView, SendInput, Settings, Side, Task, Update } from '../shared/types.ts';
 
 declare global { interface Window { waylo: Bridge } }
 
@@ -38,6 +38,8 @@ export interface State {
   files: File[];
   toast?: string;
   settings: Settings;
+  /** 有没有新版本 */
+  update: Update;
   /** 左侧栏是不是显示 */
   nav: boolean;
   /** 打开的设置页 */
@@ -47,7 +49,7 @@ export interface State {
 }
 export type PanelTab = 'app' | 'look' | 'docs';
 export type Tab = 'way' | 'ai' | 'look';
-let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, files: [], nav: true, settings: { off: [], personal: false, models: {}, detail: 'mid', theme: 'auto', notify: true, editor: 'system' } };
+let state: State = { loaded: false, projects: [], tasks: [], unfold: [], place: '', agents: [], messages: [], side: 'now', reload: { now: 0, new: 0 }, files: [], nav: true, update: { state: 'off' }, settings: { off: [], personal: false, models: {}, detail: 'mid', theme: 'auto', notify: true, editor: 'system' } };
 const subs = new Set<() => void>();
 export const get = () => state;
 export function set(change: Partial<State>) { state = { ...state, ...change }; subs.forEach((f) => f()); }
@@ -79,6 +81,7 @@ window.waylo.onEvent((e) => {
   const v = state.view;
   if (e.type === 'agents') set({ agents: e.agents });
   else if (e.type === 'settings') set({ settings: e.settings });
+  else if (e.type === 'update') set({ update: e.update });
   else if (e.type === 'gone') set({ tasks: state.tasks.filter((t) => t.id !== e.taskId), ...(state.taskId === e.taskId && { taskId: undefined, messages: [], side: 'now' as const }) });
   else if (e.type === 'view') { if (e.view.project.id === v?.project.id) set({ view: e.view }); }
   else if (e.type === 'task') {
@@ -97,6 +100,7 @@ window.waylo.onEvent((e) => {
 });
 
 export async function start() {
+  void window.waylo.update('look').then((update) => set({ update }));
   const r = await attempt(() => call('init'));
   if (r) set(r);
   // 接着上次用的项目

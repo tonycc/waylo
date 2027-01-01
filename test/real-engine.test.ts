@@ -25,7 +25,7 @@ async function go(text: string, wrap: (a: Agent, cwd: string) => Agent, onAsk: (
   const root = temp(), path = join(root, 'booking'); for (const [f, s] of Object.entries(files)) { mkdirSync(join(path, f, '..'), { recursive: true }); writeFileSync(join(path, f), s); }
   if (def) { sh(path, 'init', '-q', '-b', 'main'); mkdirSync(join(path, '.waylo/flows'), { recursive: true }); writeFileSync(join(path, '.waylo/flows/feature.json'), JSON.stringify(def)); appendFileSync(join(path, '.git/info/exclude'), '.waylo\n'); }
   const real = new LocalAgents(join(import.meta.dirname, '../out/main/agent-boot.js')), tasks = new Map<string, Task>();
-  const engine = new Engine(join(root, 'data'), { check: (n) => real.check(n), open: async (n: AgentName, cwd, readOnly) => { const a = await real.open(n, cwd, readOnly); return readOnly ? a : wrap(a, cwd); } }, {
+  const engine = new Engine(join(root, 'data'), { check: (n) => real.check(n), install: (...a) => real.install(...a), login: (...a) => real.login(...a), open: async (n: AgentName, cwd, readOnly) => { const a = await real.open(n, cwd, readOnly); return readOnly ? a : wrap(a, cwd); } }, {
     emit: (e) => { if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage: async (c) => { await fetch(c.url); return { opened: true, errors: [], overflow: false }; }, walkPage: (c) => walkPage(root, c),
   });
   try {

@@ -8,11 +8,11 @@ import { Engine } from '../src/engine/engine.ts';
 import { repoOf } from '../src/engine/github.ts';
 import { FREE } from '../src/shared/types.ts';
 import type { AgentName, EngineEvent, FlowDef, Message, PageCheck, ProjectView, Task } from '../src/shared/types.ts';
-import { project, sh, temp } from './fixture.ts';
+import { project, sh, temp, setup } from './fixture.ts';
 
 forgetLauncher(process.env); vi.setConfig({ testTimeout: 20_000 });
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: { name: AgentName; o?: OpenAgent; asks: string[] }[], view: ProjectView;
-const provider: AgentProvider = { check: async () => 'ready', open: async (name, cwd, o) => {
+const provider: AgentProvider = { ...setup, check: async () => 'ready', open: async (name, cwd, o) => {
   const it = { name, o, asks: [] as string[] }; opened.push(it);
   const a = await AcpAgent.open(name, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: name }, modes: [], ...o }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { it.asks.push(t); return say(t, ...x); }; return a;
 } };

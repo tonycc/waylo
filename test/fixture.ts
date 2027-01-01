@@ -16,3 +16,5 @@ export function project(root: string, commit = true): string {
   if (commit) { sh(p, 'init', '-q', '-b', 'main'); sh(p, 'add', '-A'); sh(p, 'commit', '-qm', 'init'); }
   return p;
 }
+/** 测试里的 AI 都装好了 */
+export const setup = { install: async () => {}, login: async () => {} };

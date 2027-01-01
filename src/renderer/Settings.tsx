@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FREE } from '../shared/types.ts';
-import type { AgentName, Detail, Editor, FlowDef, FlowInfo, ModelInfo, Settings as All, When } from '../shared/types.ts';
+import type { AgentName, Detail, Editor, FlowDef, FlowInfo, ModelInfo, Settings as All, Update, When } from '../shared/types.ts';
 import { Icon, Mark } from './Icon.tsx';
-import { STATUS } from './Projects.tsx';
-import { attempt, call, change, set, usable, useStore, type Tab } from './state.ts';
+import { AgentSetup, STATUS } from './Projects.tsx';
+import { attempt, call, change, set, toast, usable, useStore, type Tab } from './state.ts';
 
 const TABS: [Tab, string][] = [['way', '工作方式'], ['ai', 'AI 工具'], ['look', '通用']];
 export function Settings({ tab }: { tab: Tab }) {
@@ -97,10 +97,10 @@ function Text({ value, save, max, long, hint }: { value: string; save: (v: strin
 function Ai() {
   const s = useStore(), { off, personal, models } = s.settings;
   return <>
-    <h1>AI 工具</h1><p className="lead">Waylo 使用你电脑上已经登录的 AI，不会要你的密码。关掉其中一个，剩下的那个会用两次独立的对话分别开发和检查。</p>
-    <div className="group">{s.agents.map((a) => { const on = !off.includes(a.name); return <div className="gr" key={a.name}><Mark name={a.name} /><span className="grow"><strong>{a.name}</strong><small>{on ? STATUS[a.status] : '已经关掉，不会用它'}</small></span>{on && a.status === 'ready' && <Model name={a.name} value={models[a.name]} pick={(id) => { const next = { ...models }; if (id) next[a.name] = id; else delete next[a.name]; change({ models: next }); }} />}<Switch name={a.name} on={on} flip={() => change({ off: on ? [...off, a.name] : off.filter((x) => x !== a.name) })} /></div>; })}
+    <h1>AI 工具</h1><p className="lead">Waylo 使用你电脑上已经登录的 AI，不会要你的密码。还没装好或登录的，在这里点一下就行。关掉其中一个，剩下的那个会用两次独立的对话分别开发和检查。</p>
+    <div className="group">{s.agents.map((a) => { const on = !off.includes(a.name); return <div className="gr" key={a.name}><Mark name={a.name} /><span className="grow"><strong>{a.name}</strong><small>{on ? a.said ?? STATUS[a.status] : '已经关掉，不会用它'}</small></span>{on && <AgentSetup a={a} />}{on && a.status === 'ready' && <Model name={a.name} value={models[a.name]} pick={(id) => { const next = { ...models }; if (id) next[a.name] = id; else delete next[a.name]; change({ models: next }); }} />}<Switch name={a.name} on={on} flip={() => change({ off: on ? [...off, a.name] : off.filter((x) => x !== a.name) })} /></div>; })}
       <div className="gr soon"><span className="ag none" aria-hidden="true" /><span className="grow"><strong>Antigravity</strong><small>以后会支持</small></span></div></div>
-    <p className="tip">模型默认沿用 AI 自己的设置。装好或登录以后，<button type="button" className="lk go" onClick={() => void attempt(() => call('refreshAgents'))}>重新查看</button>就能用。</p>
+    <p className="tip">模型默认沿用 AI 自己的设置。在别处装好或登录以后，<button type="button" className="lk go" onClick={() => void attempt(() => call('refreshAgents'))}>重新查看</button>就能用。</p>
     <div className="group gap"><div className="gr"><span className="grow"><strong>沿用 Claude 的个人全局设置</strong><small>包括你给 Claude Code 写的全局说明和偏好。关掉时只用项目里的说明，结果更稳定。Codex 没有这个开关，一直会用它自己的全局设置。</small></span><Switch name="沿用 Claude 的个人全局设置" on={personal} flip={() => change({ personal: !personal })} /></div></div>
   </>;
 }
@@ -118,12 +118,23 @@ export const EDITORS: Record<Editor, string> = { system: '系统默认', vscode:
 function Look() {
   const { settings: v } = useStore(), row = (name: string, about: string, control: ReactNode) => <div className="gr"><span className="grow"><strong>{name}</strong><small>{about}</small></span>{control}</div>;
   return <>
-    <h1>通用</h1><p className="lead">这些设置只影响你看到的样子，不影响 AI 怎么做。</p>
+    <h1>通用</h1><p className="lead">这些设置不影响 AI 怎么做。</p>
     <div className="group">
       {row('显示多少过程', ABOUT[v.detail], <Seg name="显示多少过程" value={v.detail} list={[['less', '简洁'], ['mid', '适中'], ['more', '详细']]} pick={(detail) => change({ detail })} />)}
       {row('外观', '浅色或深色界面', <Seg<All['theme']> name="外观" value={v.theme} list={[['auto', '跟随系统'], ['light', '浅色'], ['dark', '深色']]} pick={(theme) => change({ theme })} />)}
       {row('打开文件用', '从 Waylo 打开项目文件时，用哪个软件', <Seg name="打开文件用" value={v.editor} list={Object.entries(EDITORS) as [Editor, string][]} pick={(editor) => change({ editor })} />)}
       {row('系统通知', 'Waylo 不在最前面时，做完了或需要你决定就提醒', <Switch name="系统通知" on={v.notify} flip={() => change({ notify: !v.notify })} />)}
     </div>
+    <h2 className="sub">版本和反馈</h2>
+    <div className="group">
+      <Version />
+      {row('遇到问题', '日志只存在这台电脑上，记的是版本、系统和出错信息，不记对话。里面可能有文件名，发给别人之前可以先看一眼。', <><button type="button" className="btn" onClick={() => void attempt(window.waylo.saveLog).then((t) => { if (t) toast(t); })}>导出日志</button><button type="button" className="lk go" onClick={() => void window.waylo.feedback()}>去 GitHub 反馈</button></>)}
+    </div>
   </>;
 }
+const NEWS: Record<Update['state'], (u: Update) => string> = { off: () => '从代码运行，不会自动更新', none: () => '有新版本时会自动下载，不打断正在做的事', checking: () => '正在查看有没有新版本', found: (u) => `有新版本 ${u.version}，需要自己下载安装`, loading: (u) => `正在下载新版本 ${u.version}，已完成 ${u.percent ?? 0}%`, ready: (u) => (u.waiting ? `等手上的事做完，就更新到 ${u.version}` : `新版本 ${u.version} 已经下载好，重启后就能用`), failed: () => '没有连上更新服务，以后会自动再试' };
+function Version() {
+  const { update: u } = useStore(), [v, setV] = useState(''); useEffect(() => { void window.waylo.version().then(setV); }, []);
+  return <div className="gr"><span className="grow"><strong>Waylo {v}</strong><small>{NEWS[u.state](u)}</small></span>{u.state === 'ready' || u.state === 'found' ? <UpdateButton u={u} /> : u.state !== 'off' && <button type="button" className="btn" disabled={u.state === 'checking' || u.state === 'loading'} onClick={() => void window.waylo.update('check')}>检查更新</button>}</div>;
+}
+export function UpdateButton({ u }: { u: Update }) { return <button type="button" className="btn" onClick={() => void window.waylo.update(u.state === 'found' ? 'page' : u.waiting ? 'later' : 'install')}>{u.state === 'found' ? '去下载' : u.waiting ? '先不更新' : '重启更新'}</button>; }

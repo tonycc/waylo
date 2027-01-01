@@ -4,6 +4,8 @@
   "description": "Multi-agent coding workspace for new developers",
   "license": "MIT",
   "private": true,
+  "author": "tonycc",
+  "homepage": "https://github.com/tonycc/waylo",
   "type": "module",
   "main": "out/main/index.js",
   "engines": {
@@ -14,24 +16,29 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "electron-vite build && node test/e2e-all.mjs"
+    "e2e": "electron-vite build && node test/e2e-all.mjs",
+    "dist": "electron-vite build && electron-builder --config scripts/package.mjs --publish never"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.120.1",
     "@agentclientprotocol/codex-acp": "2.18.0",
     "@agentclientprotocol/sdk": "2.16.1",
+    "cross-spawn": "7.1.2",
     "dugite": "3.3.4",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
+    "@types/cross-spawn": "6.0.6",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "electron": "45.8.3",
+    "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
     "playwright-core": "1.63.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"

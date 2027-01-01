@@ -46,7 +46,7 @@ export async function startPreview(dir: string, recipe: Recipe, seed: string, of
     return { url: `http://127.0.0.1:${port}`, onExit: () => {}, stop: () => new Promise((r) => { server.close(() => r()); server.closeAllConnections(); }) };
   }
   const child: ChildProcess = start(recipe.manager, scriptArgs(recipe.manager, recipe.dev.script, recipe.dev.args(port)), {
-    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32',
+    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
     env: childEnv({ PORT: String(port), HOST: '127.0.0.1', BROWSER: 'none', FORCE_COLOR: '0', NO_COLOR: '1', NEXT_TELEMETRY_DISABLED: '1' }),
   });
   let out = '', dead = false; const exits: (() => void)[] = [];

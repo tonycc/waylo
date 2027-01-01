@@ -7,11 +7,11 @@ import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { parse } from '../src/engine/prompts.ts';
 import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task } from '../src/shared/types.ts';
-import { project, sh, temp } from './fixture.ts';
+import { project, sh, temp, setup } from './fixture.ts';
 
 forgetLauncher(process.env); // npm test 会带上 npm 的设置，和真实启动时一样去掉
 const launch = { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: {}, modes: [] };
-const provider: AgentProvider = { check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, o) => { opened.push(o?.readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, ...o }); } };
+const provider: AgentProvider = { ...setup, check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, o) => { opened.push(o?.readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, ...o }); } };
 let opened: string[] = [];
 /** 用页面内容模拟浏览器检查 */
 const checkPage = async (c: PageCheck): Promise<PageResult> => {

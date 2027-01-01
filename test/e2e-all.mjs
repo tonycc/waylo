@@ -13,6 +13,7 @@ const all = await Promise.all([
   run('对话、小改和新功能', process.execPath, [join(here, 'e2e.mjs')]),
   run('新建和移除项目', process.execPath, [join(here, 'e2e-new.mjs')]),
   run('设置、排队和快捷键', process.execPath, [join(here, 'e2e-settings.mjs')]),
+  run('新电脑第一次使用', process.execPath, [join(here, 'e2e-start.mjs')]),
   run('按步骤操作', electron, [...box, join(here, 'walk.mjs')]),
 ]);
 process.exit(all.every(Boolean) ? 0 : 1);
