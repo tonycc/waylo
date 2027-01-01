@@ -112,7 +112,7 @@ export class Engine implements Async<EngineApi> {
     this.store.saveProject({ id: FREE, path: free, name: '', kind: 'other', openedAt: 0 });
     // 开发流程的副本要留着接着用，其他的都清掉
     const work = join(dataDir, 'work'), keep = this.flows.restore();
-    if (existsSync(work)) for (const d of readdirSync(work)) if (!keep.includes(d)) rmSync(join(work, d), { recursive: true, force: true });
+    if (existsSync(work)) for (const d of readdirSync(work)) if (!keep.includes(d)) { try { rmSync(join(work, d), { recursive: true, force: true }); } catch (e) { console.error('[副本] 没有删掉', e); } } // 删不掉也要能打开
     // 上次退出时没做完的任务：副本已经清掉，正式项目没有动过，可以重新开始
     for (const t of this.store.allTasks()) if (!keep.includes(t.id) && ['running', 'waiting', 'queued'].includes(t.status)) {
       const all = this.store.messages(t.id), ask = all.findLast((m) => m.kind === 'ask' && !m.picked && !m.back);
@@ -807,7 +807,7 @@ export class Engine implements Async<EngineApi> {
   async dropDesk(key: string) {
     const d = this.desks.get(key); if (!d) return;
     this.desks.delete(key); clearTimeout(d.idle);
-    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]).catch(() => {}).then(() => { try { d.ws.remove(); } catch { /* 下次启动时会再清一次 */ } }).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
+    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]).catch(() => {}).then(() => d.ws.remove()).catch((e) => console.error('[副本] 没有删掉，下次启动时再清', e)).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
     this.dropping.set(key, go); await go;
   }
 

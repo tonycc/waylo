@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { cp } from 'node:fs/promises';
+import { cp, rm } from 'node:fs/promises';
 import { dirname, join, matchesGlob } from 'node:path';
 import type { DiffFile } from '../shared/types.ts';
 import { PLACE } from './files.ts';
@@ -81,7 +81,7 @@ export class Workspace {
 
   /** 建好副本，只有代码。运行需要的依赖再用 carry 带过来。 */
   async create(): Promise<void> {
-    rmSync(this.root, { recursive: true, force: true }); mkdirSync(this.root, { recursive: true });
+    await this.remove(); mkdirSync(this.root, { recursive: true });
     this.base = this.saved = await git(this.project, 'rev-parse', 'HEAD');
     await Promise.all([
       git(this.root, 'clone', '-q', '--bare', '--no-hardlinks', this.project, this.store),
@@ -189,7 +189,8 @@ export class Workspace {
     return advance(this.project, head, tree, title);
   }
 
-  remove(): void { rmSync(this.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  /** Windows 上文件刚用完时还删不掉，要等一会再试。等的时候不能卡住，占着文件的可能就是自己 */
+  async remove(): Promise<void> { await rm(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 export class Conflict extends Error {}
