@@ -4,17 +4,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
-import { project, sh, temp, wait } from './fixture.ts';
+import { project, sh, temp, longer } from './fixture.ts';
 
 const root = temp(), path = project(root), mod = process.platform === 'darwin' ? 'Meta' : 'Control', shots = process.env.SHOTS; writeFileSync(join(path, '.gitignore'), 'x\n'); sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'x');
 const launch = () => _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_BOTH: '1', WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') } });
 const app = await launch(), failures = []; let n = 0, page;
 try {
-  page = await app.firstWindow(); page.setDefaultTimeout(wait(15000)); page.on('pageerror', (e) => failures.push(e.message));
+  page = await app.firstWindow(); page.setDefaultTimeout(longer(15000)); page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `set-${++n}-${name}.png`) }); } };
   const box = page.getByLabel('想做什么、改什么'), say = async (text) => { await box.fill(text); await page.keyboard.press('Enter'); }, flow = () => JSON.parse(readFileSync(join(path, '.waylo/flows/feature.json'), 'utf8'));
   const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
-  const wait = async (what, fn) => { for (let i = 0; i < 100; i++) { try { if (await fn()) return; } catch { /* 还没好 */ } await page.waitForTimeout(80); } throw new Error(`等太久了：${what}`); };
+  const wait = async (what, fn) => { for (let i = 0; i < longer(100); i++) { try { if (await fn()) return; } catch { /* 还没好 */ } await page.waitForTimeout(80); } throw new Error(`等太久了：${what}`); };
   await app.evaluate(({ dialog, shell }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); globalThis.did = []; shell.openPath = async (x) => { globalThis.did.push(['open', x]); return ''; }; shell.showItemInFolder = (x) => { globalThis.did.push(['show', x]); }; }, path);
   await page.getByRole('button', { name: '打开它的文件夹' }).click();
 

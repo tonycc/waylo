@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
-import { project, sh, temp, wait } from './fixture.ts';
+import { project, sh, temp, longer } from './fixture.ts';
 
 const root = temp(), path = project(root), shots = process.env.SHOTS;
 const launch = (user) => _electron.launch({
@@ -17,7 +17,7 @@ const failures = []; let n = 0;
 app.process().stderr.on('data', (b) => { if (/\[engine\]|Uncaught|TypeError/.test(String(b))) failures.push(String(b)); });
 const html = () => readFileSync(join(path, 'index.html'), 'utf8');
 try {
-  const page = await app.firstWindow(); page.setDefaultTimeout(wait(20000));
+  const page = await app.firstWindow(); page.setDefaultTimeout(longer(20000));
   page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `${++n}-${name}.png`) }); } };
   const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
@@ -85,7 +85,7 @@ const quick = join(root, 'quick'); mkdirSync(quick);
 writeFileSync(join(quick, 'package.json'), JSON.stringify({ name: 'quick', private: true, scripts: { dev: 'node server.js' } })); writeFileSync(join(quick, 'index.html'), '<h1>x</h1>');
 writeFileSync(join(quick, 'server.js'), `const s = require('http').createServer((q, r) => r.end('<h1>x</h1>')).listen(process.env.PORT, '127.0.0.1', () => console.log('http://127.0.0.1:' + s.address().port, ${JSON.stringify(root)}));`);
 for (let i = 0; i < 4; i++) {
-  const a = await launch(`quit${i}`), page = await a.firstWindow(); page.setDefaultTimeout(wait(20000));
+  const a = await launch(`quit${i}`), page = await a.firstWindow(); page.setDefaultTimeout(longer(20000));
   await a.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, quick);
   await page.getByRole('button', { name: '打开文件夹' }).click(); await page.getByRole('button', { name: '打开预览' }).click();
   if (i % 2) await page.getByText('正在使用').waitFor(); else await page.waitForTimeout(i * 100);
