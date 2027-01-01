@@ -4,13 +4,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
-import { project, sh, temp } from './fixture.ts';
+import { project, sh, temp, wait } from './fixture.ts';
 
 const root = temp(), path = project(root), mod = process.platform === 'darwin' ? 'Meta' : 'Control', shots = process.env.SHOTS; writeFileSync(join(path, '.gitignore'), 'x\n'); sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'x');
 const launch = () => _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_BOTH: '1', WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') } });
 const app = await launch(), failures = []; let n = 0, page;
 try {
-  page = await app.firstWindow(); page.setDefaultTimeout(15000); page.on('pageerror', (e) => failures.push(e.message));
+  page = await app.firstWindow(); page.setDefaultTimeout(wait(15000)); page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: join(shots, `set-${++n}-${name}.png`) }); } };
   const box = page.getByLabel('想做什么、改什么'), say = async (text) => { await box.fill(text); await page.keyboard.press('Enter'); }, flow = () => JSON.parse(readFileSync(join(path, '.waylo/flows/feature.json'), 'utf8'));
   const fresh = async () => { await page.locator('.pj div.lat').first().hover(); await page.getByRole('button', { name: /^在“.*”里开始新会话$/ }).first().click(); await page.getByText('这次想做什么？').waitFor(); };
@@ -72,4 +72,4 @@ try {
   const seen = await page.evaluate(() => { const c = document.querySelector('.comp').getBoundingClientRect(); return { chat: document.querySelector('.chat').clientWidth, list: [...document.querySelectorAll('.comp button')].filter((b) => b.offsetWidth).map((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [b.getAttribute('aria-label'), r.left >= c.left && r.right <= c.right && b.contains(document.elementFromPoint(x, y))]; }) }; });
   assert.deepEqual(seen.list.filter((x) => !x[1]), [], JSON.stringify(seen)); for (const b of ['加文件', '发送']) assert.ok(seen.list.some((x) => x[0] === b), `窄窗口里没有“${b}”`);
   assert.deepEqual(failures, []); console.log(`设置测试通过（最窄时对话宽 ${seen.chat}）`);
-} catch (e) { console.error(failures.join('\n')); await page?.screenshot({ path: '/tmp/waylo-set-error.png' }).catch(() => {}); throw e; } finally { await app.close(); }
+} catch (e) { console.error('停在：', (await app.windows()[0]?.locator('.log').innerText({ timeout: 2000 }).catch(() => ''))?.slice(-800)); console.error(failures.join('\n')); await page?.screenshot({ path: '/tmp/waylo-set-error.png' }).catch(() => {}); throw e; } finally { await app.close(); }

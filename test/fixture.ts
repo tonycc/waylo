@@ -18,3 +18,5 @@ export function project(root: string, commit = true): string {
 }
 /** 测试里的 AI 都装好了 */
 export const setup = { install: async () => {}, login: async () => {} };
+/** Windows 上启动进程慢，等久一点 */
+export const wait = (ms: number) => ms * (process.platform === 'win32' ? 3 : 1);

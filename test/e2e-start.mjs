@@ -5,13 +5,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
-import { project, temp } from './fixture.ts';
+import { project, temp, wait } from './fixture.ts';
 
 const root = temp(), path = project(root), shots = process.env.SHOTS, out = join(root, '日志.txt');
 const app = await _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user'), WAYLO_TEST_NEW: '1', WAYLO_TEST_AGENT: join(import.meta.dirname, 'mock-agent.mjs') } });
 const failures = []; let n = 0;
 try {
-  const page = await app.firstWindow(); page.setDefaultTimeout(15000); page.on('pageerror', (e) => failures.push(e.message));
+  const page = await app.firstWindow(); page.setDefaultTimeout(wait(15000)); page.on('pageerror', (e) => failures.push(e.message));
   const shot = async (name) => { if (shots) { await page.waitForTimeout(300); await page.screenshot({ path: join(shots, `start-${++n}-${name}.png`) }); } };
   await app.evaluate(({ dialog, shell }, [p, o]) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); dialog.showSaveDialog = async () => ({ canceled: false, filePath: o }); shell.showItemInFolder = () => {}; }, [path, out]);
   // 登录不成功时说明原因，可以取消，也可以换一个
@@ -30,4 +30,4 @@ try {
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer(); }); 
   for (let i = 0; ; i++) { const ok = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("!!document.querySelector('.side')").catch(() => false)).catch(() => false); if (ok) break; if (i > 60) throw new Error('界面没有重新打开'); await new Promise((r) => setTimeout(r, 150)); }
   assert.deepEqual(failures, []); console.log('新电脑：安装、登录、小改、导出日志、界面恢复都正常');
-} finally { await app.close().catch(() => {}); }
+} catch (e) { console.error('停在：', (await app.windows()[0]?.locator('.log').innerText({ timeout: 2000 }).catch(() => ''))?.slice(-800)); throw e; } finally { await app.close().catch(() => {}); }

@@ -1,4 +1,4 @@
-// 几个真实窗口的测试互不影响，同时运行。先构建（npm run e2e 会自动构建）
+// 几个真实窗口的测试互不影响，同时运行；Windows 上启动进程慢，一次只跑两个。先构建（npm run e2e 会自动构建）
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import electron from 'electron';
@@ -9,11 +9,13 @@ const run = (name, command, args) => new Promise((done) => {
   child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
   child.once('close', (code) => { console.log(`${code ? '未通过' : '通过'}：${name}\n${out.split('\n').filter((l) => code || !/ERROR:|^\s*$/.test(l)).join('\n')}`); done(code === 0); });
 });
-const all = await Promise.all([
-  run('对话、小改和新功能', process.execPath, [join(here, 'e2e.mjs')]),
-  run('新建和移除项目', process.execPath, [join(here, 'e2e-new.mjs')]),
-  run('设置、排队和快捷键', process.execPath, [join(here, 'e2e-settings.mjs')]),
-  run('新电脑第一次使用', process.execPath, [join(here, 'e2e-start.mjs')]),
-  run('按步骤操作', electron, [...box, join(here, 'walk.mjs')]),
-]);
+const jobs = [
+  () => run('对话、小改和新功能', process.execPath, [join(here, 'e2e.mjs')]),
+  () => run('新建和移除项目', process.execPath, [join(here, 'e2e-new.mjs')]),
+  () => run('设置、排队和快捷键', process.execPath, [join(here, 'e2e-settings.mjs')]),
+  () => run('新电脑第一次使用', process.execPath, [join(here, 'e2e-start.mjs')]),
+  () => run('按步骤操作', electron, [...box, join(here, 'walk.mjs')]),
+];
+const all = [], line = async () => { for (let j; (j = jobs.shift());) all.push(await j()); };
+await Promise.all(Array.from({ length: process.platform === 'win32' ? 2 : jobs.length }, line));
 process.exit(all.every(Boolean) ? 0 : 1);

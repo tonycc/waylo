@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        env: { WAYLO_TIMES: 1 }
       - if: ${{ !cancelled() }}
         run: npm run e2e
       # 只检查能不能打包和启动。安装包不上传，公开发布前还有事项要确认
