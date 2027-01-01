@@ -1,6 +1,7 @@
 // 检查打包好的 Waylo：在一个没有开发工具、没有登录过的环境里启动，并量启动时间和内存
 // 用法：node test/packed.mjs <程序文件>。不登录，也不会用到任何账号
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,9 @@ const open = () => _electron.launch({ executablePath: exe, args: [...(process.ge
 async function memory(app) {
   const list = await app.evaluate(({ app: a }) => a.getAppMetrics().map((m) => ({ pid: m.pid, type: m.type, name: m.name, kb: m.memory.privateBytes ?? m.memory.workingSetSize })));
   if (process.platform === 'linux') for (const m of list) { try { m.kb = Number(readFileSync(`/proc/${m.pid}/smaps_rollup`, 'utf8').match(/^Pss:\s+(\d+)/m)[1]); } catch { /* 已经结束 */ } }
+  if (process.platform === 'darwin') { // 和“活动监视器”里的内存一致，不重复计算共用的部分
+    const size = Object.fromEntries([...execFileSync('top', ['-l', '1', '-stats', 'pid,mem'], { encoding: 'utf8' }).matchAll(/^(\d+)\s+([\d.]+)([BKMG])/gm)].map(([, pid, n, u]) => [pid, n * { B: 1 / 1024, K: 1, M: 1024, G: 1048576 }[u]])); for (const m of list) m.kb = size[m.pid] ?? m.kb;
+  }
   return { 一共: Math.round(list.reduce((n, m) => n + m.kb, 0) / 1024), ...Object.fromEntries(list.map((m) => [`${m.type}:${m.name ?? ''}`, Math.round(m.kb / 1024)])) };
 }
 const start = async () => { const t = Date.now(), app = await open(), page = await app.firstWindow(); page.setDefaultTimeout(12000); await page.getByLabel('给项目起个名字').waitFor(); return { app, page, ms: Date.now() - t }; };

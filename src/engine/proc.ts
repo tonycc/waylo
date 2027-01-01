@@ -57,6 +57,6 @@ export function which(name: string): Promise<string> {
   return new Promise((done) => execFile(win ? 'where' : 'which', [name], { windowsHide: true }, (_e, out) => {
     const all = String(out ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     // npm 在 Windows 上会同时放一个没有扩展名的脚本，它不能直接启动
-    done((win && (all.find((f) => /\.exe$/i.test(f)) ?? all.find((f) => /\.(cmd|bat)$/i.test(f)))) || all[0] || '');
+    done((win && all.find((f) => /\.(exe|cmd|bat)$/i.test(f))) || all[0] || '');
   }));
 }

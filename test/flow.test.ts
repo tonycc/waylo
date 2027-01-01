@@ -237,7 +237,10 @@ test('一直开着新版本的预览，第一个任务用上后能接着做第�
   await pick(id, '加候补按钮', 'use'); await pick(id, '显示排队人数', 'use'); await idle(id, 'done'); expect(page()).toContain('显示排队人数'); expect(count()).toBe(3);
 });
 test('副本不见了会自己重新做这个任务；项目文件夹不见了用白话说明', async () => {
-  const id = await begin('一'); await asked(id, '请你试一试'); rmSync(join(root, 'data/work', id), { recursive: true });
+  const id = await begin('一'); await asked(id, '请你试一试'); const win = process.platform === 'win32';
+  // Windows 不让删正在用的文件夹，只可能在 Waylo 关着的时候不见
+  if (win) { const keep = path; await engine.close(); path = keep; } rmSync(join(root, 'data/work', id), { recursive: true, maxRetries: 10, retryDelay: 200 }); if (win) await make();
+ 
   await pick(id, '请你试一试', 'use'); await until('重新做', async () => (await engine.messages(id)).some((m) => m.kind === 'note' && m.text.includes('重新做'))); expect(count()).toBe(1); await asked(id, '请你试一试');
   renameSync(path, path + '2'); await pick(id, '请你试一试', 'use'); const a = await asked(id, 'Waylo 没有做完'); expect(a.text).toContain('找不到文件夹'); expect(a.text).not.toMatch(/ENOENT|dugite/);
   renameSync(path + '2', path); await engine.answer(id, a.id, a.choices[0]!.id); await idle(id, 'done'); expect(page()).toContain('<p>一</p>'); // 已经试用过，直接用上

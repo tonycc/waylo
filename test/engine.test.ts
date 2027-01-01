@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
 import { portArgs, scriptArgs } from '../src/engine/detect.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
@@ -9,6 +9,7 @@ import { parse } from '../src/engine/prompts.ts';
 import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task } from '../src/shared/types.ts';
 import { project, sh, temp, setup } from './fixture.ts';
 
+vi.setConfig({ testTimeout: 20_000 }); // Windows 上启动进程慢
 forgetLauncher(process.env); // npm test 会带上 npm 的设置，和真实启动时一样去掉
 const launch = { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: {}, modes: [] };
 const provider: AgentProvider = { ...setup, check: async (n) => (n === 'Claude' ? 'ready' : 'missing'), open: (n, cwd, o) => { opened.push(o?.readOnly ? '看' : '改'); return AcpAgent.open(n, cwd, { ...launch, ...o }); } };
