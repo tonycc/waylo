@@ -2,19 +2,20 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { AcpAgent, type AgentProvider, type OpenAgent } from '../src/engine/agent.ts';
+import { AcpAgent, type Agent, type AgentProvider, type OpenAgent } from '../src/engine/agent.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
+import { freePrompt } from '../src/engine/prompts.ts';
 import { repoOf } from '../src/engine/github.ts';
 import { FREE } from '../src/shared/types.ts';
 import type { AgentName, EngineEvent, FlowDef, Message, PageCheck, ProjectView, Task } from '../src/shared/types.ts';
 import { project, sh, temp, setup } from './fixture.ts';
 
 forgetLauncher(process.env); vi.setConfig({ testTimeout: 20_000 });
-let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: { name: AgentName; o?: OpenAgent; asks: string[] }[], view: ProjectView;
+let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>, opened: { name: AgentName; o?: OpenAgent; asks: string[]; agent: Agent }[], view: ProjectView;
 const provider: AgentProvider = { ...setup, check: async () => 'ready', open: async (name, cwd, o) => {
-  const it = { name, o, asks: [] as string[] }; opened.push(it);
-  const a = await AcpAgent.open(name, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: name }, modes: [], ...o }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { it.asks.push(t); return say(t, ...x); }; return a;
+  const it = { name, o, asks: [] as string[], agent: undefined as unknown as Agent }; opened.push(it);
+  const a = await AcpAgent.open(name, cwd, { command: 'node', args: [join(import.meta.dirname, 'mock-agent.mjs')], env: { MOCK_NAME: name }, modes: [], ...o }), say = a.prompt.bind(a); a.prompt = (t, ...x) => { it.asks.push(t); return say(t, ...x); }; it.agent = a; return a;
 } };
 const checkPage = async (c: PageCheck) => { await fetch(c.url); return { opened: true, errors: [], overflow: false }; };
 const make = async () => {
@@ -134,4 +135,31 @@ test('提交 PR：先问，推到新分支；没有连 GitHub 时说明', async 
     await engine.answer(id, a.id, 'send'); await idle(id, 'done'); expect((await engine.messages(id)).some((m) => m.kind === 'say' && m.text.includes('https://github.com/a/b/pull/7'))).toBe(true);
     const made = sh(far, 'branch', '--format=%(refname:short)').split('\n').find((b) => b.startsWith('waylo/'))!; expect(sh(far, 'rev-parse', made)).toBe(sh(path, 'rev-parse', 'HEAD')); expect(readFileSync(join(root, 'gh.txt'), 'utf8')).toContain('--title\n候补');
   } finally { process.env.PATH = old; }
+});
+
+test('连续聊天用同一个会话，只补上它不知道的事', async () => {
+  const id = await send('这是第几句'); await idle(id, 'done'); expect((await last(id, 'say')).text).toBe('这是第 1 句。');
+  await send('那这是第几句', id); await idle(id, 'done'); expect((await last(id, 'say')).text).toBe('这是第 2 句。');
+  expect(opened).toHaveLength(1); const two = opened[0]!.asks[1]!; expect(two).toContain('接着刚才的对话'); expect(two).not.toContain('这是第 1 句'); expect(two).not.toContain('在这期间');
+  // 小改由另一个会话做，聊天的会话要知道改了什么
+  await send('把按钮改成绿色', id); await idle(id, 'done'); await send('现在是第几句', id); await idle(id, 'done');
+  expect((await last(id, 'say')).text).toBe('这是第 3 句。'); expect(opened.map((x) => !!x.o?.readOnly)).toEqual([true, false]); expect(opened[0]!.asks[2]).toContain('把报名按钮改成绿色');
+  // 换了模型就重新打开，并带上之前的对话
+  await engine.saveSettings({ models: { Claude: 'fast' } }); await send('又是第几句', id); await idle(id, 'done');
+  expect(opened).toHaveLength(3); expect(opened[2]!.asks[0]).toContain('这是第 3 句。'); expect((await last(id, 'say')).text).toBe('这是第 1 句。');
+});
+
+test('别的会话开始聊天后，只留最近的一个；会话断了就换新的再说', async () => {
+  const a = await send('这是第几句'); await idle(a, 'done'); const b = await send('这是第几句'); await idle(b, 'done');
+  await until('关掉前一个', () => !opened[0]!.agent.alive); expect(opened[1]!.agent.alive).toBe(true);
+  const prompt = opened[1]!.agent.prompt; opened[1]!.agent.prompt = async () => { opened[1]!.agent.prompt = prompt; throw new Error('断了'); };
+  await send('还是第几句', b); await idle(b, 'done'); expect(opened).toHaveLength(3); expect((await last(b, 'say')).text).toBe('这是第 1 句。'); expect(opened[2]!.asks[0]).toContain('这个任务之前的对话');
+  await engine.removeTask(b); expect(opened[2]!.agent.alive).toBe(false);
+});
+
+test('带给 AI 的对话：留最早的要求和最近的话，写明用户的选择和改动', () => {
+  const at = { taskId: 't' }, say = Array.from({ length: 40 }, (_, i): Message => ({ ...at, id: `s${i}`, kind: 'say', text: `第 ${i} 条${'长'.repeat(500)}` }));
+  const before: Message[] = [{ ...at, id: 'm', kind: 'me', text: '最早的要求' }, ...say, { ...at, id: 'a', kind: 'ask', title: '怎么处理', text: '', choices: [{ id: 'x', name: '按检查的意见改', sub: '' }], picked: 'x' }, { ...at, id: 'd', kind: 'done', title: '做好了', name: '改颜色', commit: '', rows: ['按钮改成绿色'] }];
+  const text = freePrompt({ dir: '/', agent: 'Codex', text: '继续', page: '/', before });
+  for (const x of ['最早的要求', '中间省略了', '第 39 条', '用户选了“按检查的意见改”', '按钮改成绿色']) expect(text).toContain(x); expect(text).not.toContain('第 1 条'); expect(text.length).toBeLessThan(14_000);
 });
