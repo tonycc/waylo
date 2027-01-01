@@ -29,6 +29,12 @@ try {
   await page.getByText('先接上一个 AI').waitFor(); await page.getByRole('button', { name: '安装并登录 Claude' }).waitFor(); await page.getByRole('button', { name: '登录 Codex' }).waitFor();
   // AI 的连接程序在安装包里能启动：没有登录时，会明确说还没有登录
   const said = await call('models', 'Codex'); assert.ok(said.ok || /还没有登录/.test(said.error), `Codex 没有启动：${JSON.stringify(said)}`);
+  if (process.env.CLAUDE_INSTALL) { // 真的运行一次官方安装程序，走到登录那一步就取消。需要联网
+    const row = page.locator('.need .gr', { hasText: 'Claude' }), t = Date.now(); await page.getByRole('button', { name: '安装并登录 Claude' }).click(); await row.getByText('正在安装').waitFor();
+    await row.getByText('请在打开的网页上登录').or(row.getByText('没有装好')).waitFor({ timeout: 240000 }); assert.equal(await row.getByText('没有装好').count(), 0, 'Claude Code 没有装好'); console.log('装好 Claude Code 用了', (Date.now() - t) / 1000, '秒');
+    await page.waitForTimeout(3000); await row.getByRole('button', { name: '取消' }).click(); await page.getByRole('button', { name: '登录 Claude' }).waitFor();
+    const c = await call('models', 'Claude'); assert.ok(c.ok || /还没有登录/.test(c.error), `Claude 没有启动：${JSON.stringify(c)}`);
+  }
   // 自带的 Git：新建项目会存下第一个版本
   const made = await call('createProject', '我的 网页', root); assert.ok(made.ok, made.error); const { project } = made.value, where = await call('where', project.id); assert.deepEqual(where.value, { state: 'branch', branch: 'main' });
   writeFileSync(join(project.path, 'index.html'), '<!doctype html><h1>你好</h1>');
