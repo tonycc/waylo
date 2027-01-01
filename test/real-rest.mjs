@@ -6,13 +6,10 @@ import { join } from 'node:path';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
 import { PAGE, sh } from './fixture.ts';
-import { modelsUsed } from './models-used.mjs';
 
 const [base = tmpdir(), only = 'free,model,way'] = process.argv.slice(2), root = realpathSync(mkdtempSync(join(base, 'waylo-rest-'))), began = Date.now(), parts = only.split(',');
 const make = (name) => { const p = join(root, name); mkdirSync(p); writeFileSync(join(p, 'index.html'), PAGE); return p; }, read = (p) => readFileSync(join(p, 'index.html'), 'utf8');
 const note = (what, ok, more = '') => { console.log(`${ok ? '通过' : '未通过'} | ${what} | ${more}`); if (!ok) process.exitCode = 1; }, short = (s = '') => s.replace(/\s+/g, ' ').slice(0, 160);
-/** 每条回答真正用了哪个模型 */
-const used = (name, since) => [...new Set(modelsUsed(name, root, since).flatMap((r) => r.answers))];
 const app = await _electron.launch({ executablePath: electron, args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), join(import.meta.dirname, '..')], env: { ...process.env, WAYLO_DATA: join(root, 'user') } });
 let page;
 try {
@@ -42,12 +39,11 @@ try {
   }
 
   if (parts.includes('model')) {
-    console.log('—— 换模型');
+    console.log('—— 换模型'); // Waylo 不留会话记录，所以这里只看换了以后能不能正常改好
     for (const [name, want, text, sign] of [['Claude', 'haiku', '把标题“约课”改成“青石巷约课”', '青石巷约课'], ['Codex', '', '把“拉坯入门”改成“陶艺拉坯”', '陶艺拉坯']]) if (ready.includes(name)) {
-      const list = await call('models', name), was = used(name, began), pick = list.find((m) => m.id === want) ?? list.findLast((m) => !was.includes(m.id)) ?? list.at(-1), since = Date.now(); await call('openProject', booking.path);
-      await call('saveSettings', { models: { [name]: pick.id } }); const id = await say(booking.id, text, { agent: name }), real = used(name, since);
+      const list = await call('models', name), pick = list.find((m) => m.id === want) ?? list.at(-1); await call('openProject', booking.path);
+      await call('saveSettings', { models: { [name]: pick.id } }); const id = await say(booking.id, text, { agent: name });
       note(`${name} 换成 ${pick.name} 后改好`, (await task(id)).status === 'done' && read(booking.path).includes(sign), short((await last(id, 'done'))?.rows?.join('；')));
-      note(`${name} 真的用了这个模型`, real.length > 0 && real.every((m) => m.includes(pick.id)), `之前 ${was.join('、') || '没有记录'}；选了 ${pick.id}；记录里是 ${real.join('、') || '没有找到'}`);
     }
     await call('saveSettings', { models: {} });
   }
