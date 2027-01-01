@@ -33,6 +33,8 @@ export interface Launch {
 export interface Agent {
   readonly name: AgentName;
   readonly busy: boolean;
+  /** 进程还在，可以接着说 */
+  readonly alive: boolean;
   /** 可以选的模型 */
   readonly models: ModelInfo[];
   /** 这次对话用掉了多少容量，0 到 100 */
@@ -63,6 +65,7 @@ const within = <T>(p: Promise<T>, ms: number, what: string): Promise<T> => {
 
 export class AcpAgent implements Agent {
   busy = false;
+  alive = true;
   models: ModelInfo[] = [];
   onRoom?: (percent: number) => void;
   private child: ChildProcess;
@@ -86,7 +89,7 @@ export class AcpAgent implements Agent {
       this.child.once('error', no);
       this.child.once('exit', () => no(new Error(`${name} 意外退出。${this.err.trim().slice(-500)}`)));
     });
-    this.dead.catch(() => {});
+    this.dead.catch(() => { this.alive = false; });
     this.link = acp.client({ name: 'waylo' })
       .onRequest('session/request_permission', ({ params }) => this.permit(params))
       .onNotification('session/update', ({ params }) => this.update(params.update))
@@ -160,7 +163,7 @@ export class AcpAgent implements Agent {
     } catch (e) { throw explain(this.name, e); } finally { this.busy = false; this.on = undefined; this.tools.clear(); }
   }
   async cancel(): Promise<void> { if (this.busy) await this.link.agent.notify('session/cancel', { sessionId: this.session }); }
-  async close(): Promise<void> { await end(this.child, 3000); }
+  async close(): Promise<void> { this.alive = false; await end(this.child, 3000); }
 }
 
 function explain(name: string, e: unknown): Error {
@@ -204,10 +207,11 @@ export class LocalAgents implements AgentProvider {
       return AcpAgent.open(name, cwd, {
         ...n, env: { ...n.env, ...(bin && { CLAUDE_CODE_EXECUTABLE: bin }) }, modes: readOnly ? ['default'] : ['auto', 'acceptEdits'], readOnly, model,
         // 保留项目自己的说明文件。个人全局设置默认不用，可以在设置里打开
-        meta: { claudeCode: { options: { ...(readOnly && { disallowedTools: ['Edit', 'Write', 'NotebookEdit'] }), settingSources: [...(personal ? ['user'] : []), 'project', 'local'], settings: { ...(!personal && { claudeMdExcludes: [join(H, 'CLAUDE.md'), join(H, '.claude/CLAUDE.md')] }), permissions: { blockWritesOutsideWorkingDirectories: true } } } } },
+        // 不留会话记录，用户自己的 Claude Code 列表里不会出现
+        meta: { claudeCode: { options: { persistSession: false, ...(readOnly && { disallowedTools: ['Edit', 'Write', 'NotebookEdit'] }), settingSources: [...(personal ? ['user'] : []), 'project', 'local'], settings: { ...(!personal && { claudeMdExcludes: [join(H, 'CLAUDE.md'), join(H, '.claude/CLAUDE.md')] }), permissions: { blockWritesOutsideWorkingDirectories: true } } } } },
       });
     }
     const n = this.node(join(pkgDir('@agentclientprotocol/codex-acp'), 'dist', 'index.js'));
-    return AcpAgent.open(name, cwd, { ...n, env: { ...n.env, CODEX_PATH: this.codexBin() }, modes: readOnly ? ['read-only'] : ['workspace-write', 'agent'], readOnly, model });
+    return AcpAgent.open(name, cwd, { ...n, env: { ...n.env, CODEX_PATH: this.codexBin() }, modes: readOnly ? ['read-only'] : ['workspace-write', 'agent'], readOnly, model, meta: { codex: { ephemeral: true } } }); // 临时会话：不进用户自己的 Codex 列表
   }
 }

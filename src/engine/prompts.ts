@@ -86,16 +86,39 @@ function conventions(dir: string, agent: AgentName): string {
 
 /** 负责开发的 AI 事先不能看到验收步骤，所以给它的对话里去掉和步骤有关的话（all 为 false） */
 function history(messages: Message[], all = true): string {
-  const lines = messages.filter((m) => all || !('aside' in m && m.aside)).flatMap((m) => m.kind === 'me' ? [`用户：${m.text}${m.files?.length ? `（附了 ${m.files.map((f) => f.name).join('、')}）` : ''}`] : m.kind === 'say' ? [`回复：${m.text}`] : m.kind === 'plan' ? [`给出的方案：${JSON.stringify(m.plan)}`] : m.kind === 'ask' ? [`问用户：${m.title}`] : m.kind === 'done' ? [`已完成：${m.title}`] : []).slice(-12);
-  return lines.length ? `这个任务之前的对话：\n${lines.join('\n').slice(-6000)}\n\n` : '';
+  const lines = talked(messages, all); if (!lines.length) return '';
+  // 从最近的往前留，整条整条地留。最早说的要求也要留着
+  let from = lines.length, size = 0;
+  while (from > 0 && lines.length - from < 30 && size + lines[from - 1]!.length <= 12_000) size += lines[--from]!.length;
+  const kept = from > 1 ? [lines[0]!, `（中间省略了 ${from - 1} 条）`, ...lines.slice(from)] : lines;
+  return `这个任务之前的对话：\n${kept.join('\n')}\n\n`;
 }
+/** 一条消息写成一行。太长的只留开头 */
+function talked(messages: Message[], all: boolean): string[] {
+  const plan = messages.findLast((m) => m.kind === 'plan'), cut = (s: string) => (s.length > 4000 ? s.slice(0, 4000) + '（后面省略）' : s);
+  const picked = (m: Extract<Message, { kind: 'ask' }>) => { const c = m.choices.find((x) => x.id === m.picked); return c ? `，用户选了“${c.name}”` : ''; };
+  return messages.filter((m) => all || !('aside' in m && m.aside)).flatMap((m) => {
+    if (m.kind === 'me') return [cut(`用户：${m.text}`) + (m.files?.length ? `（附了 ${m.files.map((f) => f.name).join('、')}）` : '')];
+    if (m.kind === 'say') return [cut(`回复：${m.text}`)];
+    if (m.kind === 'plan') return [m === plan ? cut(`给出的方案：${JSON.stringify(m.plan)}`) : `给出过的方案，后来换了：${m.plan.title}`];
+    if (m.kind === 'ask') return [`问用户：${m.title}${picked(m)}`];
+    if (m.kind === 'done') return [cut(`已完成：${m.name ? `${m.name}。` : ''}${m.title}（${m.rows.join('；')}）`)];
+    return [];
+  });
+}
+/** 接着刚才的会话说：AI 记得之前的话，只补上它不知道的 */
+function since(messages: Message[]): string {
+  const lines = talked(messages, true);
+  return `接着刚才的对话。项目里的文件可能已经改过，要用到时重新看，不要只凭记忆。\n${lines.length ? `在这期间：\n${lines.join('\n')}\n` : ''}\n`;
+}
+const intro = (o: First): string => (o.again ? since(o.before) : conventions(o.dir, o.agent) + history(o.before));
 
 interface Said { text: string; page: string; files?: Attached[]; /** 文件已经放进副本 */ placed?: boolean }
-interface First extends Said { dir: string; agent: AgentName; before: Message[] }
+interface First extends Said { dir: string; agent: AgentName; before: Message[]; /** 接着用刚才的会话，before 里只有它还不知道的 */ again?: boolean }
 export const firstPrompt = (o: First): string => conventions(o.dir, o.agent) + history(o.before, false) + nextPrompt(o);
 const SPLIT = { always: '至少分成 2 个任务，每个都能单独试用。', never: '不拆任务：items 里只写一个，把要做的都放进去。', auto: '' };
-export const chatPrompt = (o: First & { big?: boolean; /** 用户在流程设置里写的 */ note?: string; split?: FlowDef['split']; /** 刚新建的空项目 */ blank?: boolean }): string => conventions(o.dir, o.agent) + history(o.before) + said(o) + CHAT(o.blank ? BLANK : PLAN) + (o.note ? `\n\n给出方案时，用户的特别要求：${o.note}` : '') + (o.split && (o.split.when !== 'auto' || o.split.note) ? `\n\n分任务时：${SPLIT[o.split.when]}${o.split.note ?? ''}` : '') + (o.blank ? '\n\n项目还是空的，没有可以小改的地方，不要用 small。' : o.big ? '\n\n已经确认这不是小改动，请按 plan 或 unclear 来回答，不要用 small。' : '');
-export const freePrompt = (o: Said & { before: Message[] }): string => history(o.before) + said(o) + FREE_CHAT;
+export const chatPrompt = (o: First & { big?: boolean; /** 用户在流程设置里写的 */ note?: string; split?: FlowDef['split']; /** 刚新建的空项目 */ blank?: boolean }): string => intro(o) + said(o) + CHAT(o.blank ? BLANK : PLAN) + (o.note ? `\n\n给出方案时，用户的特别要求：${o.note}` : '') + (o.split && (o.split.when !== 'auto' || o.split.note) ? `\n\n分任务时：${SPLIT[o.split.when]}${o.split.note ?? ''}` : '') + (o.blank ? '\n\n项目还是空的，没有可以小改的地方，不要用 small。' : o.big ? '\n\n已经确认这不是小改动，请按 plan 或 unclear 来回答，不要用 small。' : '');
+export const freePrompt = (o: First): string => intro(o) + said(o) + FREE_CHAT;
 export const nextPrompt = (o: Said): string => said(o) + RULES;
 function said(o: Said): string {
   const seen = o.page && o.page !== '/' ? `用户正在看的页面：${o.page}\n` : '';
@@ -255,7 +278,7 @@ ${ACTS}
 }
 
 export function flowChatPrompt(o: First & { plan: Plan; at: number; step: string; /** 正在等用户确认的操作步骤 */ steps?: { text: string }[]; /** 正在等用户看原型 */ proto?: boolean; blank?: boolean }): string {
-  return `${conventions(o.dir, o.agent)}${history(o.before)}${planText(o.plan, o.at)}
+  return `${intro(o)}${planText(o.plan, o.at)}
 现在走到“${o.step}”这一步。${o.proto ? '用户正在看原型，还没有开始写真实的功能。' : ''}${o.steps ? `Waylo 正在请用户确认，试用前要不要按这些步骤先操作一遍：\n${list(o.steps.map((s) => s.text))}\n` : ''}${said(o)}这一步只看不改：不要修改任何文件。
 请判断用户这句话属于哪一种：
 - question（提问或讨论）：先看项目里相关的文件，再直接写出答案。

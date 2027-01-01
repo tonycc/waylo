@@ -1,7 +1,7 @@
 // 测试用的假 agent：按用户的话做固定的改动，通过 ACP 通信
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-let cwd, slow, model = 'default', task = ''; const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+let said = 0, cwd, slow, model = 'default', task = ''; const out = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
 const update = (u) => out({ method: 'session/update', params: { sessionId: 's', update: u } });
 const edit = (file, fn) => { const p = `${cwd}/${file}`; update({ sessionUpdate: 'tool_call', toolCallId: file, title: 'Edit', kind: 'edit', status: 'in_progress', locations: [{ path: p }] }); writeFileSync(p, fn(existsSync(p) ? readFileSync(p, 'utf8') : '')); update({ sessionUpdate: 'tool_call_update', toolCallId: file, status: 'completed' }); };
 const say = (text, json) => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${text}\n${json ? JSON.stringify(json) : ''}` } });
@@ -15,6 +15,7 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   update({ sessionUpdate: 'usage_update', used: 50000, size: 200000 });
   const all = m.params.prompt[0].text, t = all.match(/用户说：\n“([\s\S]*?)”/)?.[1] ?? '', done = () => ok({ stopReason: 'end_turn' }), small = (title, ...did) => { say('好了。', { kind: 'small', title, did }); done(); };
   if (all.includes('这个会话没有选项目')) { if (/准备/.test(t)) say('先想好时间和人数。', { kind: 'question', title: '开课准备' }); else say('明白了。', { kind: 'project', title: '动手做' }); return done(); }
+  if (t.includes('第几句')) { say(`这是第 ${++said} 句。`, { kind: 'question', title: '第几句' }); return done(); }
   if (t.includes('用的模型')) { say(`现在用 ${model}。`, { kind: 'question', title: '模型' }); return done(); }
   if (t.includes('附上的文件')) { say(`图片 ${m.params.prompt.filter((p) => p.type === 'image').length} 张；${/周六上课/.test(all) ? '看到了文字' : '没看到文字'}`, { kind: 'question' }); return done(); }
   if (t.includes('排版')) { say('## 现在的课程\n\n有 **3 门课**：\n\n| 课程 | 时间 |\n|---|---|\n| 拉坯入门 | 周六 |\n| 手捏杯子 | 周日 |\n\n- 页面在 `index.html`\n- 说明见 [官网](https://example.com/a)\n\n1. 先报名\n2. 再上课\n\n```js\nconst a = 1 < 2;\n```', { kind: 'question', title: '课程' }); return done(); }

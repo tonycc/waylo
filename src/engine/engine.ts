@@ -74,7 +74,11 @@ interface More { text: string; id?: string }
 interface Waiting { task: Task; whole: boolean; note: string; run?: Run; go(): void }
 /** 任务的工作区和 agent。空闲一段时间后关掉。 */
 export interface Desk { projectId: string; ws: Workspace; ready: boolean; agent?: Agent; idle?: NodeJS.Timeout }
+/** 只看不改的会话。连续聊天时接着用同一个，AI 记得刚才看过和说过的。空闲一段时间后关掉。 */
+interface Chat { agent: Agent; dir: string; /** 打开时的模型等选项，改了就要重新打开 */ set: string; /** 已经告诉过它的消息，和当时用户选了什么 */ knows?: Map<string, string | undefined>; /** 它自己上次的回答 */ said?: string; idle?: NodeJS.Timeout }
 interface Shown { dir: string; state: PreviewState; preview?: Preview; starting?: Promise<Preview | undefined>; stop: AbortController }
+
+const pick = (m: Message) => ('picked' in m ? m.picked : undefined);
 
 export class Stopped extends Error { override message = '做到一半自己停下了'; }
 export class SetupError extends Error {}
@@ -98,6 +102,8 @@ export class Engine implements Async<EngineApi> {
   private held = new Map<string, Run>();
   private asks = new Map<string, Ask>();
   private locks = new Map<string, Promise<unknown>>();
+  /** 空闲的聊天会话，最多留一个，少占内存。正在用的不在这里 */
+  private chats = new Map<string, Chat>();
   closing = false;
   /** 预览窗口开着的项目 */
   private watching = new Set<string>();
@@ -176,7 +182,7 @@ export class Engine implements Async<EngineApi> {
     const p = this.project(projectId), mine = (r: { task: Task }) => r.task.projectId === projectId, busy = [...this.runs.values(), ...this.queue].find(mine), held = [...this.held.values()].find(mine);
     if (busy) throw new Error(`“${busy.task.title}”还在进行，停下或做完后再移除`);
     if (held) throw new Error(`“${held.task.title}”在等你决定，处理完再移除`);
-    this.store.saveProject({ ...p, removed: true }); this.watching.delete(projectId); this.relax(projectId);
+    this.store.saveProject({ ...p, removed: true }); void this.endChats((c) => c.dir === p.path); this.watching.delete(projectId); this.relax(projectId);
   }
 
   /** 安装项目运行需要的组件。预览和任务可能同时用到，只装一次；停下任务不会打断它。 */
@@ -368,7 +374,7 @@ export class Engine implements Async<EngineApi> {
     if (this.flows.of(taskId)) throw new Error('它的开发流程还没有结束，做完或放弃后再删除');
     if (this.runs.has(taskId) || t.status === 'running' || t.status === 'queued') throw new Error('还在进行，停下后再删除');
     if (this.held.has(taskId)) throw new Error('有一处改动在等你决定，处理完再删除');
-    await this.dropDesk(taskId); await this.shut(`${t.projectId}:${taskId}`); this.store.removeTask(taskId); rmSync(join(this.dataDir, 'files', taskId), { recursive: true, force: true });
+    await this.endChats((_, id) => id === taskId); await this.dropDesk(taskId); await this.shut(`${t.projectId}:${taskId}`); this.store.removeTask(taskId); rmSync(join(this.dataDir, 'files', taskId), { recursive: true, force: true });
     this.host.emit({ type: 'gone', taskId });
   }
 
@@ -458,6 +464,30 @@ export class Engine implements Async<EngineApi> {
     if (o.taskId) a.onRoom = (room) => { const t = this.closing ? undefined : this.store.task(o.taskId!); if (t && t.room !== room) { this.store.saveTask({ ...t, room }); this.host.emit({ type: 'task', task: { ...t, room } }); } };
     return a;
   }
+  /** 和只看不改的 AI 说一句话：能接着上次的会话就接着，不能就新开一个。hold 在使用期间拿着 AI，用来停下它。 */
+  async chat(taskId: string, name: AgentName, dir: string, signal: AbortSignal | undefined, hold: (a?: Agent) => void, fn: (agent: Agent, before: Message[], again: boolean) => Promise<Answer>): Promise<Answer> {
+    for (;;) {
+      const { models, personal } = this.store.settings(), set = JSON.stringify([models[name], personal]), old = this.chats.get(taskId);
+      if (old) { this.chats.delete(taskId); clearTimeout(old.idle); }
+      const fits = old?.agent.alive && old.agent.name === name && old.dir === dir && old.set === set; if (old && !fits) await old.agent.close();
+      const c: Chat = fits ? old! : { agent: await this.openAgent(name, dir, { readOnly: true, taskId }), dir, set }, { knows, said } = c; hold(c.agent);
+      try {
+        const all = this.store.messages(taskId).filter((m) => !(m.kind === 'me' && m.seen === 'wait')), before = this.before(taskId);
+        const a = await fn(c.agent, knows ? before.filter((m) => (!knows.has(m.id) || knows.get(m.id) !== pick(m)) && !(m.kind === 'say' && m.text === said)) : before, !!knows);
+        c.knows = new Map(all.map((m) => [m.id, pick(m)])); c.said = a.text; hold(); this.keepChat(taskId, c); return a;
+      } catch (e) {
+        hold(); await c.agent.close();
+        if (!knows || this.closing || signal?.aborted || e instanceof Stopped || e instanceof NeedLogin) throw e; // 旧的会话坏了，换一个新的再说一次
+      }
+    }
+  }
+  private keepChat(taskId: string, c: Chat) {
+    void this.endChats(); if (this.closing || !c.agent.alive || !this.store.task(taskId)) { void c.agent.close(); return; }
+    this.chats.set(taskId, c); c.idle = setTimeout(() => void this.endChats((x) => x === c), IDLE); c.idle.unref();
+  }
+  async endChats(which: (c: Chat, taskId: string) => boolean = () => true): Promise<void> {
+    await Promise.all([...this.chats].filter(([id, c]) => which(c, id)).map(([id, c]) => { this.chats.delete(id); clearTimeout(c.idle); return c.agent.close(); }));
+  }
   async unsaved(p: Project): Promise<string[]> { return (await needsOf(p.path, detect(p.path))).unsaved; }
 
   async stop(taskId: string) {
@@ -529,16 +559,15 @@ export class Engine implements Async<EngineApi> {
   /** 只看不改：直接在用户的项目里读，不存档、不装组件、不建副本。确定是小改才往下走。 */
   private async stageChat(run: Run): Promise<Step | 'end' | 'wait'> {
     const { task, input } = run, signal = run.stop.signal, dir = this.project(task.projectId).path, free = task.projectId === FREE, blank = this.blank(task.projectId), { def } = readDef(dir, blank ? 'new' : 'feature');
-    const agent = run.chat = await this.openAgent(task.agent, dir, { readOnly: true, taskId: task.id });
-    const files = this.files(task.id), images = pictures(files);
-    const ask = async (text: string) => { signal.throwIfAborted(); const r = await agent.prompt(text, { text: () => {}, tool: () => {} }, images.splice(0)); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
-    let answer: Answer;
-    try {
-      answer = await ask(free ? freePrompt({ ...input, before: this.before(task.id), files }) : chatPrompt({ ...input, dir, agent: task.agent, before: this.before(task.id), files, big: run.big, blank, note: def.plan.note, split: def.split }));
+    const answer = await this.chat(task.id, task.agent, dir, signal, (a) => { run.chat = a; }, async (agent, before, again) => {
+      const files = this.files(task.id, again), images = pictures(files);
+      const ask = async (text: string) => { signal.throwIfAborted(); const r = await agent.prompt(text, { text: () => {}, tool: () => {} }, images.splice(0)); signal.throwIfAborted(); if (r.stopped) throw new Stopped(); return parse(r.text); };
+      let answer = await ask(free ? freePrompt({ ...input, dir, agent: task.agent, before, again, files }) : chatPrompt({ ...input, dir, agent: task.agent, before, again, files, big: run.big, blank, note: def.plan.note, split: def.split }));
       // 有时只写了分类，没有回答
       if (!free && (answer.kind === 'feature' || (answer.kind === 'plan' && !answer.plan))) answer = await ask(PLAN_AGAIN);
       if (!(free && answer.kind === 'project') && answer.kind !== 'small' && answer.kind !== 'plan' && !answer.text) answer = { ...answer, ...await ask(ANSWER) };
-    } finally { run.chat = undefined; await agent.close(); }
+      return answer;
+    });
     if (free && ['project', 'small', 'feature', 'plan'].includes(answer.kind ?? '')) {
       if (answer.text) this.post(task.id, { kind: 'say', text: answer.text });
       this.post(task.id, { kind: 'place', agent: input.agent });
@@ -793,7 +822,7 @@ export class Engine implements Async<EngineApi> {
   async dropDesk(key: string) {
     const d = this.desks.get(key); if (!d) return;
     this.desks.delete(key); clearTimeout(d.idle);
-    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close()]).catch(() => {}).then(() => { try { d.ws.remove(); } catch { /* 下次启动时会再清一次 */ } }).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
+    const go = Promise.all([this.hide(`${d.projectId}:new`), d.agent?.close(), this.endChats((c) => c.dir === d.ws.dir)]).catch(() => {}).then(() => { try { d.ws.remove(); } catch { /* 下次启动时会再清一次 */ } }).finally(() => { if (this.dropping.get(key) === go) this.dropping.delete(key); });
     this.dropping.set(key, go); await go;
   }
 
@@ -851,7 +880,7 @@ export class Engine implements Async<EngineApi> {
 
   async close() {
     this.closing = true; this.quit.abort(); const runs = [...this.runs.values()]; for (const r of runs) r.stop.abort(new Stopped());
-    await Promise.all([this.flows.close(), ...runs.map((r) => r.chat?.close()), ...[...this.desks.values()].map((d) => d.agent?.close()), ...[...this.shown.keys()].map((k) => this.hide(k)), ...[...this.looks.keys()].map((k) => this.shut(k)), ...[...this.installs.values()].map((x) => x.catch(() => {}))]);
+    await Promise.all([this.flows.close(), this.endChats(), ...runs.map((r) => r.chat?.close()), ...[...this.desks.values()].map((d) => d.agent?.close()), ...[...this.shown.keys()].map((k) => this.hide(k)), ...[...this.looks.keys()].map((k) => this.shut(k)), ...[...this.installs.values()].map((x) => x.catch(() => {}))]);
     this.store.close();
   }
 }

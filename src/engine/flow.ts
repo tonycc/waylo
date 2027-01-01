@@ -133,6 +133,7 @@ export class Flows {
     if (e.closing || e.runs.has(taskId) || !this.of(taskId)) return;
     if (e.enqueue(task, () => void this.drive(taskId, keep))) return;
     const run: Run = { task, key: taskId, input: { projectId: task.projectId, text: '', page: '/' }, stop: new AbortController(), next: 'do', log: [], tries: 0, title: '', did: [], agreed: true, holds: true };
+    void e.endChats((_, x) => x === taskId); // 方案定了，接下来是开发和检查，先让出内存
     e.runs.set(taskId, run);
     const free = () => { if (e.runs.get(taskId) === run) e.runs.delete(taskId); };
     try {
@@ -475,10 +476,10 @@ export class Flows {
       // 一个用不了时（例如额度用完），由另一个来回答
       for (const [i, name] of names.entries()) {
         let agent: Agent | undefined;
+        const hold = (x?: Agent) => { if (agent) this.chats.delete(agent); agent = x; if (x) this.chats.add(x); };
         try {
-          agent = await e.openAgent(name, dir, { readOnly: true }); this.chats.add(agent);
-          a = parse((await agent.prompt(flowChatPrompt({ ...input, files, dir, agent: name, plan: f.plan, at: f.at, step: NAMES[f.step], steps, proto: f.step === 'proto', blank, before: e.before(id) }), { text: () => {}, tool: () => {} }, pictures(files))).text); break;
-        } catch (x) { if (i === names.length - 1 || e.closing) throw x; } finally { if (agent) this.chats.delete(agent); await agent?.close(); }
+          a = await e.chat(id, name, dir, undefined, hold, async (x, before, again) => parse((await x.prompt(flowChatPrompt({ ...input, files, dir, agent: name, plan: f!.plan, at: f!.at, step: NAMES[f!.step], steps, proto: f!.step === 'proto', blank, before, again }), { text: () => {}, tool: () => {} }, pictures(files))).text)); break;
+        } catch (x) { if (i === names.length - 1 || e.closing) throw x; }
       }
     } finally { if (!e.closing) busy(false); }
     f = this.of(id); if (!a || e.closing) return;
