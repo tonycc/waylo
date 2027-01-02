@@ -6,7 +6,7 @@ import { portArgs, scriptArgs } from '../src/engine/detect.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { parse } from '../src/engine/prompts.ts';
-import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task } from '../src/shared/types.ts';
+import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task, WalkCheck, WalkResult } from '../src/shared/types.ts';
 import { project, sh, temp, setup } from './fixture.ts';
 
 vi.setConfig({ testTimeout: 20_000 }); // Windows 上启动进程慢
@@ -16,12 +16,20 @@ const provider: AgentProvider = { ...setup, check: async (n) => (n === 'Claude' 
 let opened: string[] = [];
 /** 用页面内容模拟浏览器检查 */
 const checkPage = async (c: PageCheck): Promise<PageResult> => {
-  const html = await (await fetch(c.url)).text();
+  const html = await (await fetch(c.url, { headers: { connection: 'close' } })).text();
   return { opened: true, errors: html.includes('throw new Error') ? ['坏了'] : [], overflow: html.includes('width:900px') };
 };
+/** 用页面内容模拟操作：点了报名，只有修好的版本才会出现“已报名” */
+const pretend = async (c: WalkCheck): Promise<WalkResult> => {
+  const html = await (await fetch(c.url, { headers: { connection: 'close' } })).text(), act = c.steps[0]!.acts.at(-1)!, want = 'text' in act ? act.text : '', ok = want === '约课' || html.includes("textContent = '已报名'");
+  walked.push(`${html.includes('id="fix"') ? '改后' : '改前'}${ok ? '能' : '不能'}${c.quiet ? '' : '（没有限制）'}`);
+  return { steps: [ok ? { ok } : { ok, why: `没有看到“${want}”` }], page: '约课', errors: [] };
+};
+const never = async () => { throw new Error('这种小改不应该操作一遍'); };
+let walkPage: (c: WalkCheck) => Promise<WalkResult> = never, walked: string[] = [];
 let root: string, path: string, engine: Engine, events: EngineEvent[], tasks: Map<string, Task>;
-const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage, walkPage: async () => { throw new Error('小改不应该操作一遍'); } }); };
-beforeEach(() => { root = temp(); path = project(root); events = []; opened = []; tasks = new Map(); make(); });
+const make = () => { engine = new Engine(join(root, 'data'), provider, { emit: (e) => { events.push(e); if (e.type === 'task') tasks.set(e.task.id, e.task); }, checkPage, walkPage: (c) => walkPage(c) }); };
+beforeEach(() => { root = temp(); path = project(root); events = []; opened = []; walkPage = never; walked = []; tasks = new Map(); make(); });
 afterEach(() => engine.close());
 
 const page = () => readFileSync(join(path, 'index.html'), 'utf8');
@@ -115,6 +123,39 @@ test('说得明白的小改直接改，说得含糊的先看再改', async () =>
 });
 test('修小问题走小改，会删除数据时先问', async () => {
   const r = await say(await engine.openProject(path), '按钮点了没反应'); expect(r.task.status).toBe('waiting'); expect(last(r.msgs, 'ask').text).toContain('删除数据'); expect(page()).not.toContain('reset');
+});
+test('修小问题：改之前做不到、改之后做到了，才说修好', async () => {
+  walkPage = pretend; const r = await say(await engine.openProject(path), '直接改：点报名没反应'), done = last(r.msgs, 'done');
+  expect(walked).toEqual(['改后能', '改前不能']); expect(done.title).toBe('改好了，已经用上'); expect(done.rows.join()).toContain('改之前没有看到“已报名”，改之后正常'); expect(page()).toContain("textContent = '已报名'"); expect(sh(path, 'status', '--porcelain')).toBe('');
+});
+test('应用启动后会记住旧内容时，也能分清改之前和改之后', async () => {
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', scripts: { dev: 'node server.cjs' } }));
+  writeFileSync(join(path, 'server.cjs'), "const html = require('fs').readFileSync('index.html'); const s = require('http').createServer((q, r) => r.end(html)).listen(process.env.PORT, '127.0.0.1', () => console.log('http://127.0.0.1:' + s.address().port));");
+  sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'server');
+  walkPage = pretend; const r = await say(await engine.openProject(path), '直接改：点报名没反应，先修错'); expect(walked.at(-1)).toBe('改前不能'); expect(last(r.msgs, 'done').title).toBe('改好了，已经用上');
+});
+test('没有真的修好时退回修改，修好才用上', async () => {
+  walkPage = pretend; const r = await say(await engine.openProject(path), '直接改：点报名没反应，先修错');
+  expect(walked).toEqual(['改后不能', '改后能', '改前不能']); expect(last(r.msgs, 'done').title).toBe('改好了，已经用上');
+});
+test('一直没修好时不用上，由用户决定', async () => {
+  walkPage = pretend; const was = page(), r = await say(await engine.openProject(path), '直接改：点报名没反应，修不动'), ask = last(r.msgs, 'ask');
+  expect(walked).toEqual(['改后不能', '改后不能', '改后不能']); expect(ask.title).toBe('照着操作了一遍，问题还在'); expect(ask.text).toContain('没有看到“已报名”'); expect(page()).toBe(was);
+  await engine.answer(r.id, ask.id, 'use'); await until(() => tasks.get(r.id)?.status === 'done'); const done = last(await engine.messages(r.id), 'done');
+  expect(done.rows.join()).toContain('是你试过后决定用上的'); expect(done.rows.join()).not.toContain('改之后正常'); expect(page()).toContain('没改对');
+});
+test('步骤没有重现问题时重写一次，还不行就请用户试', async () => {
+  walkPage = pretend; const v = await engine.openProject(path), a = await say(v, '直接改：点报名没反应，步骤不准');
+  expect(walked).toEqual(['改后能', '改前能', '改后能', '改前不能']); expect(last(a.msgs, 'done').title).toBe('改好了，已经用上');
+  await engine.goBack(a.id, last(a.msgs, 'done').id); walked = [];
+  const b = await say(v, '直接改：点报名没反应，步骤总是不准'), done = last(b.msgs, 'done'); expect(walked).toEqual(['改后能', '改前能', '改后能', '改前能']);
+  expect(done.title).toBe('改好了，请你试一下'); expect(done.rows.join()).toContain('没能重现这个问题');
+});
+test('没法操作、操作出错、要向外提交时，不说已经确认', async () => {
+  const v = await engine.openProject(path), a = await say(v, '直接改：点报名没反应，没法操作'); expect(last(a.msgs, 'done')).toMatchObject({ title: '改好了，请你试一下' });
+  await engine.goBack(a.id, last(a.msgs, 'done').id); const b = await say(v, '直接改：点报名没反应'); expect(last(b.msgs, 'done').title).toBe('改好了，请你试一下');
+  await engine.goBack(b.id, last(b.msgs, 'done').id); walkPage = async () => ({ steps: [{ ok: false, why: 'x' }], page: '', errors: [], blocked: true });
+  const c = await say(v, '直接改：点报名没反应'); expect(last(c.msgs, 'done').rows.join()).toContain('要向外面的网站提交内容');
 });
 test('等用户决定时提问，回答后接着等', async () => {
   const v = await engine.openProject(path), r = await say(v, '改登录'), q = await say(v, '现在有多少门课', r.id);

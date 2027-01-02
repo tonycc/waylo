@@ -14,11 +14,27 @@ export interface Answer {
   pass?: boolean; issues?: string[];
   /** 少见的情况：告诉用户，但不退回修改 */
   rare?: string[];
-  /** 试用前要操作的步骤 */
+  /** 试用前要操作的步骤；修小问题时，用来确认真的修好的步骤 */
   steps?: WalkStep[];
+  /** 这次小改是在修一个问题 */
+  fix?: boolean;
 }
 /** 确认过的原型放在副本的这个位置，不进版本 */
 export const PROTO = 'waylo-prototype.html';
+
+/** 在页面上操作的动作，试用前操作一遍和确认小问题修好时都用它 */
+const ACTS = `每条步骤的 acts 是 Waylo 在页面上依次做的动作，只能用这些：
+- {"do":"click","at":"按钮、链接或勾选框上看得到的文字"}
+- {"do":"fill","at":"输入框的名称或提示文字","text":"要填的内容"}
+- {"do":"choose","at":"下拉框的名称","text":"选项文字"}
+- {"do":"press","text":"Enter"}（也可以是 Escape、Tab、方向键）
+- {"do":"reload"}（刷新页面）
+- {"do":"open","text":"/路径"}（打开应用里的另一个页面）
+- {"do":"see","text":"应该出现在页面上的文字"}
+- {"do":"gone","text":"应该已经不在页面上的文字"}
+- {"do":"value","at":"输入框的名称","text":"里面应该是什么"}
+at 要和界面上的文字完全一样，请看代码确认。同样的按钮有好几个时，加上 "in":"它旁边的文字"，例如 {"do":"click","at":"报名","in":"拉坯入门"}。
+页面弹出的确认框会自动点“确定”，弹出的文字也能用 see 检查。`;
 
 const RULES = `请先判断这句话属于哪一种，再按对应的方式做：
 - small（小改动）：调整现有界面的文字、颜色、大小、间距、顺序、显示或隐藏；或者修一个小问题，例如报错、显示不对、点了没反应。直接改好。
@@ -34,7 +50,14 @@ const RULES = `请先判断这句话属于哪一种，再按对应的方式做�
 
 用户没有开发经验，回复用简短的大白话，不提文件名和技术词。
 回复的最后单独一行，只写这个 JSON：
-{"kind":"small","title":"不超过 12 个字的任务名","did":["用大白话写改了什么，每条一句"]}`;
+{"kind":"small","title":"不超过 12 个字的任务名","did":["用大白话写改了什么，每条一句"]}
+
+修的是一个问题（报错、显示不对、点了没反应）时，JSON 里再加上 "fix":true 和 "steps"。改完后 Waylo 会在后台照 steps 操作两遍：在改之前的版本上应该做不到，在改之后的版本上应该都做到，这样才算真的修好。
+{"kind":"small","title":"修好报名按钮","did":["点报名后会出现“已报名”"],"fix":true,"steps":[{"text":"点“拉坯入门”的报名，出现“已报名”","acts":[{"do":"click","at":"报名","in":"拉坯入门"},{"do":"see","text":"已报名"}]}]}
+- 写 1 到 3 条，只重现用户说的这个问题，照用户会做的去操作。每条至少有一个 see、gone 或 value，检查的是这个问题修好后才会有的结果。
+- 每次都从应用的首页、全新的浏览器开始，里面没有以前保存过的内容。
+- 会真实付款、向外发消息，或者会把内容存到线上数据库的，以及在页面上操作不出来的（例如颜色、间距），不要编步骤，steps 写 []。
+${ACTS}`;
 
 const CHAT = (big: string) => `这一步只看不改：不要修改任何文件，也不要运行会改动项目的命令。
 用户说的默认就是当前文件夹里的这个项目。没有点明时，也先到项目文件里找，不要反问是哪个项目。
@@ -219,18 +242,6 @@ issues 只列必须修的：没有做到方案里写的，或者正常使用就�
 }
 
 // ---------- 试用前先操作一遍 ----------
-const ACTS = `每条步骤的 acts 是 Waylo 在页面上依次做的动作，只能用这些：
-- {"do":"click","at":"按钮、链接或勾选框上看得到的文字"}
-- {"do":"fill","at":"输入框的名称或提示文字","text":"要填的内容"}
-- {"do":"choose","at":"下拉框的名称","text":"选项文字"}
-- {"do":"press","text":"Enter"}（也可以是 Escape、Tab、方向键）
-- {"do":"reload"}（刷新页面）
-- {"do":"open","text":"/路径"}（打开应用里的另一个页面）
-- {"do":"see","text":"应该出现在页面上的文字"}
-- {"do":"gone","text":"应该已经不在页面上的文字"}
-- {"do":"value","at":"输入框的名称","text":"里面应该是什么"}
-at 要和界面上的文字完全一样，请看代码确认。同样的按钮有好几个时，加上 "in":"它旁边的文字"，例如 {"do":"click","at":"报名","in":"拉坯入门"}。
-页面弹出的确认框会自动点“确定”，弹出的文字也能用 see 检查。`;
 const STEPS = `写 3 到 5 条，按顺序做，后一条接着前一条的页面状态：
 - 每条都要有实际操作，并且至少有一个 see、gone 或 value，用来确认真的有效果。see 要选操作之后才会出现的文字，不要选本来就在页面上的。
 - 会保存内容的功能，一定要有一条是刷新页面后再看内容还在不在。
@@ -336,6 +347,7 @@ export function parse(text: string): Answer {
   return {
     kind, title: line(j.title)?.slice(0, 24), did: strings(j.did, 6), text: plain(text.slice(0, hit.from) + text.slice(hit.to)),
     plan: kind === 'plan' ? readPlan(j.plan) : undefined, how: line(j.how), disagree: line(j.disagree),
+    ...(kind === 'small' && j.fix === true && { fix: true, steps: Array.isArray(j.steps) && !j.steps.length ? [] : readSteps(j.steps) }),
     ...(kind === 'steps' && { steps: readSteps(j.steps) }), ...(kind === 'broken' && { issues: strings(j.issues, 4) }),
     ...(typeof j.pass === 'boolean' && { pass: j.pass, issues: strings(j.issues, 8), rare: strings(j.rare, 2) }),
   };

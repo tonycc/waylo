@@ -46,12 +46,15 @@ const KEYS: Record<string, { code: string; n: number; text?: string }> = { Enter
 const flat = (s: string) => s.replace(/\s+/g, '');
 
 /** 在看不见的窗口里，像人一样一步一步操作页面。每一步都要看到该看到的内容才算通过，没通过就停下。 */
-export async function walkPage({ url, partition, steps }: WalkCheck): Promise<WalkResult> {
+export async function walkPage({ url, partition, steps, quiet }: WalkCheck): Promise<WalkResult> {
   const win = new BrowserWindow({ show: false, width: 1280, height: 840, useContentSize: true, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, partition, backgroundThrottling: false } });
   const page = win.webContents, origin = new URL(url).origin, errors = new Set<string>(), over = Date.now() + TOTAL;
   const own = (u: string) => { try { return new URL(u).origin === origin; } catch { return false; } };
   page.setAudioMuted(true); page.session.setPermissionRequestHandler((_w, _p, done) => done(false));
   page.session.on('will-download', (e) => e.preventDefault());
+  // 本机的地址可能是应用自己的后台，不拦
+  let blocked = false; const near = (u: string) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(u).hostname);
+  if (quiet) page.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (r, done) => { const cancel = !/^(GET|HEAD|OPTIONS)$/.test(r.method) && !near(r.url); if (cancel) blocked = true; done({ cancel }); });
   page.setWindowOpenHandler(({ url: to }) => { if (own(to)) void page.loadURL(to).catch(() => {}); return { action: 'deny' }; });
   // 不离开用户自己的应用，例如不会真的进到付款网站
   page.on('will-navigate', (e) => { if (!own(e.url)) e.preventDefault(); });
@@ -115,6 +118,6 @@ export async function walkPage({ url, partition, steps }: WalkCheck): Promise<Wa
       }
     }
     const text = gone ? '' : await js<string>(TEXT).catch(() => ''), shot = gone ? undefined : await page.capturePage().then((i) => i.resize({ width: 1000, quality: 'good' }).toJPEG(75).toString('base64'), () => undefined);
-    return { steps: done, page: text.trim().slice(0, 6000), errors: [...errors].slice(0, 10), ...(shot && { shot }) };
+    return { steps: done, page: text.trim().slice(0, 6000), errors: [...errors].slice(0, 10), ...(shot && { shot }), ...((blocked as boolean) && { blocked: true }) };
   } finally { win.destroy(); }
 }

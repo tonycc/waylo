@@ -11,7 +11,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><body style="height:2600px"><
 <ul><li>拉坯入门 <button onclick="join('拉坯入门')">报名</button></li><li>手捏杯子 <button onclick="join('手捏杯子')">报名</button></li></ul>
 <button disabled>灰按钮</button><button id="dead">没反应</button><div style="position:relative;width:90px"><button>挡住的</button><div style="position:absolute;inset:0;background:#eee"></div></div>
 <button onclick="if(confirm('真的清空吗'))l.textContent=''">清空</button><button onclick="setTimeout(()=>{late.textContent='晚一点出现'},1200)">等一下</button><p id="late"></p>
-<a href="/two">第二页</a><a href="/two" target="_blank">新窗口</a><a href="https://example.com/pay">去付款</a><form onsubmit="event.preventDefault();q.textContent='搜到了'+k.value"><input name="k" id="k" placeholder="搜索"></form><p id="q"></p>
+<button onclick="fetch('https://example.com/send',{method:'POST',body:'x'}).then(()=>{far.textContent='发出去了'},()=>{far.textContent='没有发出去'})">发到外面</button><button onclick="fetch('/save',{method:'POST',body:'x'}).then(()=>{far.textContent='存好了'})">存到自己这里</button><a href="/two">第二页</a><a href="/two" target="_blank">新窗口</a><a href="https://example.com/pay">去付款</a><form onsubmit="event.preventDefault();q.textContent='搜到了'+k.value"><input name="k" id="k" placeholder="搜索"></form><p id="q"></p>
 <p style="display:none">藏起来的字</p><div style="margin-top:1500px"><button onclick="far.textContent='到底了'">最下面</button><p id="far"></p></div><ul id="l"></ul>
 <script>const show=(x)=>{const e=document.createElement('li');e.textContent=x;l.append(e)};(JSON.parse(localStorage.x??'[]')).forEach(show);
 const join=(c)=>{const x=[n.value,p.value,d.value,s.value,window.c.checked].join('/')+' '+c+' 已报名';show(x);localStorage.x=JSON.stringify([x])};</script>`;
@@ -36,6 +36,8 @@ try {
   assert.deepEqual(more.steps, Array(7).fill({ ok: true }));
   assert.deepEqual(bad, ['没有看到“已报名”', '“灰按钮”是灰的，不能操作', '“挡住的”被别的内容挡住了', '页面上没有找到“不存在”', '没有看到“藏起来的字”', '只能打开应用自己的页面']);
   const stop = await walk([see('没有的字')], [see('约课')]); assert.equal(stop.steps.length, 1, '没通过就停下');
+  // 没有先问过用户时，不向外面的网站提交内容，自己的后台不受影响
+  const quiet = await walkPage({ url, partition: 'quiet', quiet: true, steps: [{ text: '', acts: [c('存到自己这里'), see('存好了'), c('发到外面'), see('没有发出去')] }] }); assert.deepEqual([quiet.steps, quiet.blocked], [[{ ok: true }], true]);
   console.log('按步骤操作：测试通过');
 } catch (e) { console.error(e); code = 1; }
 server.closeAllConnections(); server.close(); app.exit(code);
