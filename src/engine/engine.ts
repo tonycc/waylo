@@ -68,11 +68,15 @@ export interface Run {
   /** 改之前的页面，用来区分原来就有的问题 */
   before?: Promise<PageResult | undefined>;
   after?: string;
+  /** 在修一个问题：怎样操作能看出修好了，以及操作的结果 */
+  fix?: Fix;
   /** 用户看过原因后，同意用上较大的改动 */
   agreed: boolean;
   /** 用户同意把自己没存档的改动存成一个版本 */
   keep?: boolean;
 }
+/** ok：改之前做不到，改之后做到了；bad：改之后还是做不到；unsure：没法确认，要请用户试。said：写进结果里的说明 */
+interface Fix { steps?: WalkStep[]; state?: 'ok' | 'bad' | 'unsure'; said?: string; /** 已经请 AI 重写过一次步骤 */ asked?: boolean }
 interface More { text: string; id?: string }
 /** 排队的改动。go 开始做；run 是还没动手的要求，流程和方案没有 */
 interface Waiting { task: Task; whole: boolean; note: string; run?: Run; go(): void }
@@ -111,6 +115,8 @@ export class Engine implements Async<EngineApi> {
   closing = false;
   /** 预览窗口开着的项目 */
   private watching = new Set<string>();
+  /** 副本正在改之前、改之后之间切换：预览等它换回来再打开，不然会启动错误的版本 */
+  private swaps = new Map<string, Promise<void>>();
   private installs = new Map<string, Promise<void>>();
   private quit = new AbortController();
 
@@ -263,7 +269,7 @@ export class Engine implements Async<EngineApi> {
 
   // ---------- 预览 ----------
   async openPreview(projectId: string, side: Side, again = false) {
-    this.watching.add(projectId);
+    this.watching.add(projectId); if (side === 'new') await this.swaps.get(projectId); if (!this.watching.has(projectId)) return;
     if (again) await this.hide(`${projectId}:${side}`);
     void this.show(projectId, side);
   }
@@ -472,7 +478,7 @@ export class Engine implements Async<EngineApi> {
     for (const m of this.store.messages(t.id)) if (m.kind === 'place' && !m.picked) this.put({ ...m, picked: '-' });
     // 等决定时又补充了新要求：在已经改好的基础上接着做
     const held = this.held.get(t.id), ready = !!this.desks.get(t.id)?.ready; this.held.delete(t.id); if (held) this.closeAsk(t.id);
-    this.begin({ key: t.id, holds: held?.holds, task: t, input, stop: new AbortController(), next: ready ? 'do' : this.first(t.projectId, input.text), big: this.blank(t.projectId), log: [], back: held && ready ? this.asks.get(t.id) : undefined, tries: 0, title: held?.title ?? '', did: held?.did ?? [], before: held?.before, agreed: false }, agent);
+    this.begin({ key: t.id, holds: held?.holds, task: t, input, stop: new AbortController(), next: ready ? 'do' : this.first(t.projectId, input.text), big: this.blank(t.projectId), log: [], back: held && ready ? this.asks.get(t.id) : undefined, tries: 0, title: held?.title ?? '', did: held?.did ?? [], fix: held?.fix, before: held?.before, agreed: false }, agent);
   }
 
   /** 空项目里没有东西可以小改，先说清楚要做什么 */
@@ -571,10 +577,13 @@ export class Engine implements Async<EngineApi> {
         if (next === 'chat') next = await this.stageChat(run);
         else if (next === 'do') next = await this.stageDo(run, issues);
         else if (next === 'auto') {
-          issues = await this.stageAuto(run);
+          issues = await this.stageAuto(run); const sound = !issues.length; if (sound) issues = await this.prove(run);
           if (!issues.length) next = this.weigh(run, await this.deskOf(run).ws.risk());
           else if (run.tries++ < MAX_FIX) next = 'do';
-          else { this.finish(run, '没有改好'); next = this.hold(run, { title: '自动检查还是没有通过', text: `改了 ${MAX_FIX} 次，还有问题：${issues.join('；')}。你的项目没有受影响。`, choices: [{ id: 'retry', name: '再试一次', sub: '换个思路重新修' }, { id: 'drop', name: '不要这次改动', sub: '项目保持原样' }] }); }
+          else if (sound) {
+            const risk = await this.deskOf(run).ws.risk();
+            next = this.hold(run, { title: '照着操作了一遍，问题还在', text: `改了 ${MAX_FIX} 次，Waylo 操作时还是不行：\n${run.fix!.said}\n\n也可能是 Waylo 操作得不对。可以打开预览自己试一下。你的项目没有受影响。${risk ? `\n\n请留意：${risk}。` : ''}`, side: 'new', choices: [{ id: 'retry', name: '再试一次', sub: '换个思路重新修' }, { id: 'use', name: '我试过了，用上', sub: '保存成新版本，随时能回退' }, { id: 'drop', name: '不要这次改动', sub: '项目保持原样' }] });
+          } else { this.finish(run, '没有改好'); next = this.hold(run, { title: '自动检查还是没有通过', text: `改了 ${MAX_FIX} 次，还有问题：${issues.join('；')}。你的项目没有受影响。`, choices: [{ id: 'retry', name: '再试一次', sub: '换个思路重新修' }, { id: 'drop', name: '不要这次改动', sub: '项目保持原样' }] }); }
         } else next = await this.stageSave(run);
       }
       if (next === 'end') { this.runs.delete(task.id); this.set(task, { status: task.status === 'waiting' ? 'waiting' : 'done' }); this.rest(run); }
@@ -688,7 +697,8 @@ export class Engine implements Async<EngineApi> {
     lap('AI 修改'); const answer = parse(r.text), small = answer.kind === 'small' || !answer.kind;
     const { kept, reverted } = await d.ws.enforce(small);
     signal.throwIfAborted();
-    if (kept.length) await d.ws.save(answer.title || task.title);
+    // 有的应用启动后会记住旧代码，所以改完就停下，后面看到的都是新代码
+    if (kept.length) { await d.ws.save(answer.title || task.title); if (detect(d.ws.dir).dev !== 'static') await this.hide(`${task.projectId}:new`); }
     const files = await d.ws.changed();
     // 中途补充的是提问或另一件大事：回答它，前面改好的照常用上
     if (!small && files.length && run.added && !run.back) {
@@ -706,6 +716,7 @@ export class Engine implements Async<EngineApi> {
     run.log = [...run.log, ...(!fix && answer.did.length ? answer.did.map((t): Row => ({ text: t, state: 'ok' })) : [...rows.values()].map((x): Row => ({ ...x, state: 'ok' })))];
     this.progress(run, []); this.put(Object.assign(run.act!, { files }));
     if (reverted.length) this.post(task.id, { kind: 'note', text: `${name} 还动了 ${reverted.slice(0, 3).join('、')}${reverted.length > 3 ? ` 等 ${reverted.length} 个文件` : ''}，和这次要求无关，已经还原。` });
+    if (answer.fix || run.fix) run.fix = { steps: answer.steps ?? run.fix?.steps, asked: run.fix?.asked };
     if (!fix) { run.did = [...run.did, ...answer.did]; if (answer.title) { run.title ||= answer.title; if (run.key === task.id) this.set(task, { title: answer.title }); } }
     return 'auto';
   }
@@ -738,10 +749,10 @@ export class Engine implements Async<EngineApi> {
   }
 
   /** 按确认过的步骤操作新版本。每次都用全新的、不保存的浏览数据，不影响用户试用。 */
-  async walk(projectId: string, steps: WalkStep[], signal: AbortSignal): Promise<WalkResult | undefined> {
+  async walk(projectId: string, steps: WalkStep[], signal: AbortSignal, quiet = false): Promise<WalkResult | undefined> {
     const p = await this.show(projectId, 'new'); signal.throwIfAborted(); if (!p) return undefined;
     let late: NodeJS.Timeout | undefined;
-    return Promise.race([this.host.walkPage({ url: p.url + '/', partition: `walk-${randomUUID()}`, steps }), new Promise<never>((_, no) => { late = setTimeout(() => no(new Error('操作的时间太长，没有做完')), 3 * 60_000); signal.addEventListener('abort', () => no(new Stopped()), { once: true }); })]).finally(() => clearTimeout(late));
+    return Promise.race([this.host.walkPage({ url: p.url + '/', partition: `walk-${randomUUID()}`, steps, quiet }), new Promise<never>((_, no) => { late = setTimeout(() => no(new Error('操作的时间太长，没有做完')), 3 * 60_000); signal.addEventListener('abort', () => no(new Stopped()), { once: true }); })]).finally(() => clearTimeout(late));
   }
 
   /** 在后台检查，有问题才显示。返回需要修的问题；原来就有的问题不算。 */
@@ -787,6 +798,36 @@ export class Engine implements Async<EngineApi> {
     }
     lap('自动检查'); if (issues.length) found.push({ text: `检查发现 ${issues.length} 个问题，退回给 ${task.agent} 修`, state: 'bad' });
     run.log.push(...found); this.progress(run, []); return issues;
+  }
+
+  private async swap<T>(projectId: string, fn: () => Promise<T>): Promise<T> {
+    let open!: () => void; this.swaps.set(projectId, new Promise((r) => { open = r; }));
+    try { return await fn(); } finally { this.swaps.delete(projectId); open(); }
+  }
+
+  /** 修的是一个问题时，在改之后和改之前的版本上各操作一遍：改之前做不到、改之后做到了，才算修好。返回要退回修改的问题。 */
+  private async prove(run: Run): Promise<string[]> {
+    const f = run.fix; if (!f) return [];
+    const { ws } = this.deskOf(run), id = run.task.projectId, signal = run.stop.signal, steps = f.steps ?? [], how = steps.map((s) => s.text).join('；');
+    const end = (state: Fix['state'], said: string, row: Row, issues: string[] = []) => { Object.assign(f, { state, said }); run.log.push(row); this.progress(run, []); return issues; };
+    const unsure = (why: string) => end('unsure', `${why}，请你试一下有没有修好${how && `：${how}`}`, { text: `${why}，要请你试一下`, state: 'ok' });
+    if (!detect(ws.dir).dev || !steps.length || steps.some((s) => s.self)) return unsure('Waylo 没有自己操作确认');
+    this.progress(run, [{ text: '操作一遍，看是不是真的修好了', state: 'run' }]);
+    // 操作时应用自己写下的文件不算改动
+    const go = async () => { const r = await this.walk(id, steps, signal, true).catch((e) => { console.error('[操作]', e); return undefined; }); signal.throwIfAborted(); return r; };
+    const failed = (r: WalkResult) => { const i = r.steps.findIndex((s) => !s.ok); return i < 0 ? undefined : { text: steps[i]!.text, why: r.steps[i]!.why ?? '没有做到' }; };
+    const now = await go(); await ws.enforce(false); signal.throwIfAborted();
+    if (!now) return unsure('Waylo 没能操作成');
+    const still = failed(now);
+    if (still && now.blocked) return unsure('要向外面的网站提交内容，Waylo 没有操作');
+    if (still) return end('bad', `${still.text}：${still.why}`, { text: `操作了一遍，还是不行：${still.why}`, state: 'bad' }, [`照这一步操作还是不行：${still.text}。原因：${still.why}。${now.errors.length ? `页面的报错：${now.errors.slice(0, 3).join('；')}。` : ''}停下时页面上的文字：“${now.page.slice(0, 1000)}”。如果应用其实是对的，只是步骤写得不准，就改正 steps，不能为了通过而去掉检查`]);
+    const side = `${id}:new`, old = await this.swap(id, async () => { await this.hide(side); const r = await ws.atBase(async () => { try { return await go(); } finally { await this.hide(side); } }); await ws.enforce(false); return r; }); signal.throwIfAborted();
+    const was = old && failed(old);
+    if (!old) return (await run.before)?.opened === false ? end('ok', 'Waylo 操作确认过：改之前应用打不开，改之后正常', { text: '操作了一遍，真的修好了', state: 'ok' }) : unsure('Waylo 没能在改之前的版本上重现这个问题');
+    if (was && !old.blocked) return end('ok', `Waylo 操作确认过：改之前${was.why}，改之后正常`, { text: `操作了一遍，真的修好了。改之前${was.why}`, state: 'ok' });
+    if (was || f.asked || run.tries >= MAX_FIX) return unsure('Waylo 没能重现这个问题');
+    f.asked = true;
+    return end(undefined, '', { text: '改之前的版本也能做到，没有重现问题，再看一遍', state: 'bad' }, ['照 steps 操作，改之前的版本也都能做到，说明这些步骤没有重现用户说的问题，也可能没有找对原因。请重新看一遍：原因不对就改对；原因对就把 steps 改成能重现问题的；实在重现不了，steps 写 []']);
   }
 
   /** 实际改动比小改大时，先问用户 */
@@ -838,12 +879,12 @@ export class Engine implements Async<EngineApi> {
     });
     this.finish(run, '改好了');
     const before = await run.before;
-    this.post(task.id, { kind: 'done', title: done, name: title, commit, rows: [...run.did, ...(run.added ? ['你中途补充的也一起看过了'] : []), '不满意可以回退到这次改动之前'], before: before?.shot, after: run.after });
+    this.post(task.id, { kind: 'done', title: done, name: title, commit, rows: [...run.did, ...(run.added ? ['你中途补充的也一起看过了'] : []), ...(run.fix?.state === 'bad' ? ['Waylo 操作时没有成功，是你试过后决定用上的'] : run.fix?.said ? [run.fix.said] : []), '不满意可以回退到这次改动之前'], before: before?.shot, after: run.after });
     this.refresh(p.id);
   }
   private async stageSave(run: Run): Promise<'end' | 'wait'> {
     const p = this.project(run.task.projectId);
-    try { await this.merge(run, this.deskOf(run).ws, '改好了，已经用上'); return 'end'; } catch (e) {
+    try { await this.merge(run, this.deskOf(run).ws, run.fix?.state === 'unsure' ? '改好了，请你试一下' : '改好了，已经用上'); return 'end'; } catch (e) {
       if (e instanceof Unsaved) return this.hold(run, { title: '你的项目里有还没存档的改动', text: `这次改动已经做好了。你在这期间也改了项目里的文件，要先存好才能合在一起：\n${listed(await this.unsaved(p))}`, choices: [{ id: 'save', name: '存好并用上', sub: '先把你的改动存成一个版本，再用上这次改动' }, { id: 'drop', name: '不要这次改动', sub: '项目保持原样' }] });
       if (e instanceof Conflict) return this.hold(run, { title: '和你自己的改动碰到了一起', text: '你在别处改了同样的地方，不能自动合在一起。可以不要这次改动，再重新说一遍要求。', choices: [{ id: 'drop', name: '不要这次改动', sub: '保留你自己的改动' }] });
       throw e;
@@ -862,7 +903,7 @@ export class Engine implements Async<EngineApi> {
     const setup = e instanceof SetupError, login = e instanceof NeedLogin, own = e instanceof GitError, others = this.ready().filter((a) => a !== task.agent);
     if (login) void this.refreshAgents();
     const text = login ? '先点“登录”，在打开的网页上完成，再点“再试一次”。' : (e instanceof Error ? e.message : String(e)).slice(0, 400);
-    this.hold({ ...run, before: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${own ? 'Waylo' : task.agent} 没有做完`, text: `${text}${own ? '' : '\n你的项目没有受影响。'}`, ...(login && { login: task.agent }), choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup || own ? [] : others).map((o) => ({ id: `agent:${o}`, name: `换 ${o} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
+    this.hold({ ...run, before: undefined, fix: undefined }, { title: setup ? '应用需要的组件没有装好' : login ? `${task.agent} 还没有登录` : `${own ? 'Waylo' : task.agent} 没有做完`, text: `${text}${own ? '' : '\n你的项目没有受影响。'}`, ...(login && { login: task.agent }), choices: [{ id: `agent:${task.agent}`, name: '再试一次', sub: setup ? '重新安装，然后接着改' : `还是由 ${task.agent} 来做` }, ...(setup || own ? [] : others).map((o) => ({ id: `agent:${o}`, name: `换 ${o} 来做`, sub: '从头开始' })), { id: 'drop', name: '先不做了', sub: '项目保持原样' }] });
   }
 
   // ---------- 收尾和回退 ----------

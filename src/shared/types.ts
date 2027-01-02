@@ -275,10 +275,12 @@ export type Act =
 /** 一条验收步骤。self：会真实付款或向外发消息，不操作，留给用户 */
 export interface WalkStep { text: string; self?: boolean; acts: Act[] }
 /** 引擎请主进程在看不见的窗口里按步骤操作 */
-export interface WalkCheck { url: string; partition: string; steps: WalkStep[] }
+export interface WalkCheck { url: string; partition: string; steps: WalkStep[]; /** 没有先问过用户：不让页面向外面的网站提交内容 */ quiet?: boolean }
 export interface WalkResult {
   /** 做到哪一步算哪一步，没通过就停下 */
   steps: { ok: boolean; why?: string }[];
   /** 停下时页面上的文字、报错和样子 */
   page: string; errors: string[]; shot?: string;
+  /** 有向外提交的内容被拦下了 */
+  blocked?: boolean;
 }

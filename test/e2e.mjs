@@ -46,6 +46,8 @@ try {
 
   await fresh(); await say('改坏它');
   await page.getByText('改好了，已经用上').waitFor(); await page.locator('.acth').click(); await page.getByText('检查发现 2 个问题').waitFor(); assert.doesNotMatch(html(), /throw/); await shot('fixed');
+  // 修小问题：在真实的页面上，改之前点了没反应，改之后有反应，才说修好
+  await fresh(); await say('直接改：点报名没反应，先修错'); await page.getByText('改之前没有看到“已报名”，改之后正常').waitFor(); await page.locator('.acth').click(); await page.getByText('操作了一遍，还是不行').waitFor(); assert.match(html(), /已报名/); await shot('proved');
   await fresh(); await say('改登录'); await page.getByText('这次的改动比较大').waitFor(); assert.equal(await page.locator('.view').count(), 0); await shot('ask');
   await page.getByRole('button', { name: '打开预览，看新的样子' }).click(); await page.getByText('新版本，还没用上').waitFor(); await shot('ask-preview');
   await page.getByRole('button', { name: '不要这次改动' }).click(); await page.getByText('项目还是原来的样子').waitFor(); assert.equal(existsSync(join(path, 'login.html')), false);
