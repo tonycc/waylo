@@ -67,8 +67,8 @@ try {
   await page.keyboard.press(`${mod}+b`); await page.locator('.side').waitFor({ state: 'detached' }); await page.keyboard.press(`${mod}+b`); await page.locator('.side').waitFor();
   await page.keyboard.press(`${mod}+Shift+KeyB`); await page.getByText('正在使用').waitFor();
   await app.evaluate(({ webContents }, m) => { const v = webContents.getAllWebContents().find((w) => w.getType() === 'webview'); for (const type of ['keyDown', 'keyUp']) v.sendInputEvent({ type, keyCode: 'B', modifiers: [m] }); }, mod.toLowerCase()); await page.locator('.side').waitFor({ state: 'detached' }); await page.keyboard.press(`${mod}+b`);
-  // 窗口最窄、预览开着时，输入框里的每个按钮都要看得到、点得到
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 520)); await wait('变窄', () => page.evaluate(() => innerWidth <= 760)); await page.locator('.toast').waitFor({ state: 'detached' }); await shot('narrow');
+  // 窗口最窄、预览开着时，输入框里的每个按钮都要看得到、点得到。后台可能正开着检查用的窗口，所以不能取第一个窗口
+  await (await app.browserWindow(page)).evaluate((w) => w.setSize(760, 520)); await wait('变窄', () => page.evaluate(() => innerWidth <= 760)); await page.locator('.toast').waitFor({ state: 'detached' }); await shot('narrow');
   const seen = await page.evaluate(() => { const c = document.querySelector('.comp').getBoundingClientRect(); return { chat: document.querySelector('.chat').clientWidth, list: [...document.querySelectorAll('.comp button')].filter((b) => b.offsetWidth).map((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [b.getAttribute('aria-label'), r.left >= c.left && r.right <= c.right && b.contains(document.elementFromPoint(x, y))]; }) }; });
   assert.deepEqual(seen.list.filter((x) => !x[1]), [], JSON.stringify(seen)); for (const b of ['加文件', '发送']) assert.ok(seen.list.some((x) => x[0] === b), `窄窗口里没有“${b}”`);
   assert.deepEqual(failures, []); console.log(`设置测试通过（最窄时对话宽 ${seen.chat}）`);

@@ -55,6 +55,11 @@ test('小改：改好、检查、合并、回退', async () => {
   expect((await engine.openProject(path)).live).toEqual([]); expect(sh(path, 'status', '--porcelain')).toBe('');
   const head = sh(path, 'rev-parse', 'HEAD'); await engine.goBack(r.id, second.id); expect(sh(path, 'rev-parse', 'HEAD')).toBe(head);
 });
+test('副本还在准备时，也能打开项目', async () => {
+  const { project: { id } } = await engine.openProject(path), r = await engine.send({ projectId: id, text: '把按钮改成绿色', page: '/' });
+  let n = 0; do { expect((await engine.openProject(path)).ways.now).toBe('page'); n++; } while (tasks.get(r.taskId)?.status === 'running');
+  expect(n).toBeGreaterThan(3); expect(tasks.get(r.taskId)!.status).toBe('done');
+});
 test('没有后来的改动时直接回退，之前的改动还在用', async () => {
   const v = await engine.openProject(path), a = await say(v, '把按钮改成绿色'), b = await say(v, '改标题');
   await engine.goBack(b.id, last(b.msgs, 'done').id); expect(page()).toContain('#1f7a4d'); expect(page()).not.toContain('青石巷');

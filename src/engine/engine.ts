@@ -246,7 +246,8 @@ export class Engine implements Async<EngineApi> {
   }
   /** 现在的版本和新版本各自怎样试用 */
   private ways(projectId: string): ProjectView['ways'] {
-    const dir = this.newDir(projectId), r = dir ? detect(dir) : undefined, now = projectId === FREE ? undefined : detect(this.project(projectId).path);
+    // 副本还在准备时文件不全，先按项目现在的样子算
+    const dir = this.newDir(projectId), wait = [...this.desks.values()].some((d) => d.ws.dir === dir && !d.ready), r = dir ? detect(wait ? this.project(projectId).path : dir) : undefined, now = projectId === FREE ? undefined : detect(this.project(projectId).path);
     const way = (x?: Recipe): Way | undefined => (x?.app ? 'window' : x?.dev ? 'page' : undefined);
     return { now: way(now), new: way(r) ?? (r && r.kind !== 'desktop' ? 'page' : undefined) };
   }
