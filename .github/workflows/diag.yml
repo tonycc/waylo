@@ -3,7 +3,7 @@ on: { push: { branches: [claude/project-thread-en32uz] } }
 permissions: { contents: read }
 jobs:
   diag:
-    strategy: { fail-fast: false, matrix: { how: [gpu] } }
+    strategy: { fail-fast: false, matrix: { how: [cold, run] } }
     runs-on: macos-latest
     timeout-minutes: 12
     steps:
@@ -12,4 +12,4 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx electron-vite build
-      - run: node test/diag-gpu.mjs
+      - run: node test/diag-gpu.mjs ${{ matrix.how }}
