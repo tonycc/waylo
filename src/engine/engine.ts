@@ -114,6 +114,8 @@ export class Engine implements Async<EngineApi> {
   closing = false;
   /** 预览窗口开着的项目 */
   private watching = new Set<string>();
+  /** 副本正在改之前、改之后之间切换：预览等它换回来再打开，不然会启动错误的版本 */
+  private swaps = new Map<string, Promise<void>>();
   private installs = new Map<string, Promise<void>>();
   private quit = new AbortController();
 
@@ -258,7 +260,7 @@ export class Engine implements Async<EngineApi> {
 
   // ---------- 预览 ----------
   async openPreview(projectId: string, side: Side, again = false) {
-    this.watching.add(projectId);
+    this.watching.add(projectId); if (side === 'new') await this.swaps.get(projectId); if (!this.watching.has(projectId)) return;
     if (again) await this.hide(`${projectId}:${side}`);
     void this.show(projectId, side);
   }
@@ -660,7 +662,8 @@ export class Engine implements Async<EngineApi> {
     lap('AI 修改'); const answer = parse(r.text), small = answer.kind === 'small' || !answer.kind;
     const { kept, reverted } = await d.ws.enforce(small);
     signal.throwIfAborted();
-    if (kept.length) await d.ws.save(answer.title || task.title);
+    // 有的应用启动后会记住旧代码，所以改完就停下，后面看到的都是新代码
+    if (kept.length) { await d.ws.save(answer.title || task.title); if (detect(d.ws.dir).dev !== 'static') await this.hide(`${task.projectId}:new`); }
     const files = await d.ws.changed();
     // 中途补充的是提问或另一件大事：回答它，前面改好的照常用上
     if (!small && files.length && run.added && !run.back) {
@@ -757,6 +760,11 @@ export class Engine implements Async<EngineApi> {
     run.log.push(...found); this.progress(run, []); return issues;
   }
 
+  private async swap<T>(projectId: string, fn: () => Promise<T>): Promise<T> {
+    let open!: () => void; this.swaps.set(projectId, new Promise((r) => { open = r; }));
+    try { return await fn(); } finally { this.swaps.delete(projectId); open(); }
+  }
+
   /** 修的是一个问题时，在改之后和改之前的版本上各操作一遍：改之前做不到、改之后做到了，才算修好。返回要退回修改的问题。 */
   private async prove(run: Run): Promise<string[]> {
     const f = run.fix; if (!f) return [];
@@ -768,15 +776,12 @@ export class Engine implements Async<EngineApi> {
     // 操作时应用自己写下的文件不算改动
     const go = async () => { const r = await this.walk(id, steps, signal, true).catch((e) => { console.error('[操作]', e); return undefined; }); signal.throwIfAborted(); return r; };
     const failed = (r: WalkResult) => { const i = r.steps.findIndex((s) => !s.ok); return i < 0 ? undefined : { text: steps[i]!.text, why: r.steps[i]!.why ?? '没有做到' }; };
-    // 服务可能还记着上一次的代码，所以每次操作前都重新启动
-    const side = `${id}:new`; await this.hide(side);
     const now = await go(); await ws.enforce(false); signal.throwIfAborted();
     if (!now) return unsure('Waylo 没能操作成');
     const still = failed(now);
     if (still && now.blocked) return unsure('要向外面的网站提交内容，Waylo 没有操作');
     if (still) return end('bad', `${still.text}：${still.why}`, { text: `操作了一遍，还是不行：${still.why}`, state: 'bad' }, [`照这一步操作还是不行：${still.text}。原因：${still.why}。${now.errors.length ? `页面的报错：${now.errors.slice(0, 3).join('；')}。` : ''}停下时页面上的文字：“${now.page.slice(0, 1000)}”。如果应用其实是对的，只是步骤写得不准，就改正 steps，不能为了通过而去掉检查`]);
-    await this.hide(side);
-    const old = await ws.atBase(async () => { try { return await go(); } finally { await this.hide(side); } }); await ws.enforce(false); signal.throwIfAborted();
+    const side = `${id}:new`, old = await this.swap(id, async () => { await this.hide(side); const r = await ws.atBase(async () => { try { return await go(); } finally { await this.hide(side); } }); await ws.enforce(false); return r; }); signal.throwIfAborted();
     const was = old && failed(old);
     if (!old) return (await run.before)?.opened === false ? end('ok', 'Waylo 操作确认过：改之前应用打不开，改之后正常', { text: '操作了一遍，真的修好了', state: 'ok' }) : unsure('Waylo 没能在改之前的版本上重现这个问题');
     if (was && !old.blocked) return end('ok', `Waylo 操作确认过：改之前${was.why}，改之后正常`, { text: `操作了一遍，真的修好了。改之前${was.why}`, state: 'ok' });

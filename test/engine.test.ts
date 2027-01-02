@@ -6,6 +6,7 @@ import { portArgs, scriptArgs } from '../src/engine/detect.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { parse } from '../src/engine/prompts.ts';
+import { Workspace } from '../src/engine/workspace.ts';
 import type { EngineEvent, Message, PageCheck, PageResult, ProjectView, Task, WalkCheck, WalkResult } from '../src/shared/types.ts';
 import { project, sh, temp, setup } from './fixture.ts';
 
@@ -128,11 +129,22 @@ test('修小问题：改之前做不到、改之后做到了，才说修好', as
   walkPage = pretend; const r = await say(await engine.openProject(path), '直接改：点报名没反应'), done = last(r.msgs, 'done');
   expect(walked).toEqual(['改后能', '改前不能']); expect(done.title).toBe('改好了，已经用上'); expect(done.rows.join()).toContain('改之前没有看到“已报名”，改之后正常'); expect(page()).toContain("textContent = '已报名'"); expect(sh(path, 'status', '--porcelain')).toBe('');
 });
-test('应用启动后会记住旧内容时，也能分清改之前和改之后', async () => {
+/** 启动时就读好内容的应用：改了代码，要重新启动才看得到 */
+const remembers = () => {
   writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'x', scripts: { dev: 'node server.cjs' } }));
   writeFileSync(join(path, 'server.cjs'), "const html = require('fs').readFileSync('index.html'); const s = require('http').createServer((q, r) => r.end(html)).listen(process.env.PORT, '127.0.0.1', () => console.log('http://127.0.0.1:' + s.address().port));");
   sh(path, 'add', '-A'); sh(path, 'commit', '-qm', 'server');
-  walkPage = pretend; const r = await say(await engine.openProject(path), '直接改：点报名没反应，先修错'); expect(walked.at(-1)).toBe('改前不能'); expect(last(r.msgs, 'done').title).toBe('改好了，已经用上');
+};
+test('应用启动后会记住旧内容时，退回修改后检查的是新代码', async () => {
+  remembers(); const r = await say(await engine.openProject(path), '改坏一下'); expect(last(r.msgs, 'done').title).toBe('改好了，已经用上');
+});
+test('应用启动后会记住旧内容、预览也一直开着时，能分清改之前和改之后', async () => {
+  remembers(); walkPage = pretend; const v = await engine.openProject(path);
+  // 和界面一样：预览开着时，一关掉就马上重新打开
+  const push = events.push.bind(events); events.push = (...x) => { for (const e of x) if (e.type === 'preview' && e.preview.side === 'new' && e.preview.status === 'off') void engine.openPreview(v.project.id, 'new'); return push(...x); };
+  // 电脑慢时，切换版本要花一会儿
+  const swap = Workspace.prototype.atBase, slow = vi.spyOn(Workspace.prototype, 'atBase').mockImplementation(async function (this: Workspace, fn) { await new Promise((r) => setTimeout(r, 400)); return swap.call(this, fn) as never; });
+  const r = await say(v, '直接改：点报名没反应，先修错'); slow.mockRestore(); expect(walked).toEqual(['改后不能', '改后能', '改前不能']); expect(last(r.msgs, 'done').title).toBe('改好了，已经用上');
 });
 test('没有真的修好时退回修改，修好才用上', async () => {
   walkPage = pretend; const r = await say(await engine.openProject(path), '直接改：点报名没反应，先修错');
