@@ -22,7 +22,8 @@ export async function needsOf(dir: string, recipe: Recipe): Promise<Needs> {
   else if (!(await tryGit(dir, 'rev-parse', '--verify', 'HEAD')).ok) needs.archive = true;
   else {
     // -z 的每一项是“两个状态字符、空格、路径”。没进过版本的 .env 不会存，也就不用提
-    const list = names((await tryGit(dir, 'status', '--porcelain', '-z', '--no-renames')).out);
+    // 只是看一眼，不占 index.lock，否则正好在合并时会让合并失败
+    const list = names((await tryGit(dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--no-renames')).out);
     needs.unsaved = list.filter((l) => !l.slice(3).startsWith('.waylo/')).filter((l) => !l.startsWith('??') || !/(^|\/)\.env(\.(?!example$)[^/]*)?$|(^|\/)\.DS_Store$/.test(l.slice(3))).map((l) => l.slice(3));
   }
   return needs;
