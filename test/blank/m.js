@@ -1,0 +1,1 @@
+const { app, BrowserWindow } = require('electron'); app.setPath('userData', process.env.BLANK_DATA); app.whenReady().then(() => new BrowserWindow({ width: 620, height: 520 }).loadURL('data:text/html;charset=utf-8,<p>空白</p>'));

@@ -3,7 +3,7 @@ on: { push: { branches: [claude/project-thread-en32uz] } }
 permissions: { contents: read }
 jobs:
   diag:
-    strategy: { fail-fast: false, matrix: { how: [cold, warm] } }
+    strategy: { fail-fast: false, matrix: { how: [gpu] } }
     runs-on: macos-latest
     timeout-minutes: 12
     steps:
@@ -12,7 +12,4 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npx electron-vite build
-      - run: |
-          sed -i '' 's/darwin: 3/darwin: 6/' test/e2e-all.mjs; sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string; vm_stat | head -4
-          [ "${{ matrix.how }}" = warm ] && { node test/e2e-start.mjs; sleep 5; } || true
-          python3 test/diag-cpu.py node test/e2e-all.mjs; vm_stat | grep -iE 'free|swap|compress'; sysctl vm.swapusage
+      - run: node test/diag-gpu.mjs
