@@ -4,7 +4,7 @@ import { Icon } from './Icon.tsx';
 import type { MarkName } from './Icon.tsx';
 import { AgentSetup } from './Projects.tsx';
 import { FileLink, Rich } from './Rich.tsx';
-import { attempt, call, drawing, openPanel, pickFolder, placeTask, set, useStore } from './state.ts';
+import { attempt, call, drawing, openPanel, openSide, pickFolder, placeTask, set, useStore } from './state.ts';
 
 export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   const s = useStore(), log = useRef<HTMLDivElement>(null), stick = useRef(true), top = useRef(0);
@@ -16,7 +16,7 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   const list = s.messages.filter((m) => (m.kind === 'queue' ? !m.over : s.settings.detail !== 'less' || m.kind !== 'act' || m.live || m.bad));
   // 进度卡片放在正在做的那一步，或者等用户回答的那张卡片前面；都没有时放在最后
   const now = list.findLastIndex((m) => (m.kind === 'act' && m.live) || (m.kind === 'ask' && !m.picked)), cut = now < 0 ? list.length : now;
-  const item = (m: Message) => <div className={`item ${m.kind}-i`} key={m.id}><One m={m} live={view.live} task={task} web={view.project.kind === 'web'} fresh={view.fresh} /></div>;
+  const item = (m: Message) => <div className={`item ${m.kind}-i`} key={m.id}><One m={m} live={view.live} task={task} ways={view.ways} fresh={view.fresh} /></div>;
   return (
     <div className="log" ref={log} onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 60) stick.current = true; else if (el.scrollTop < top.current) stick.current = false; top.current = el.scrollTop; }}>
       <div className="col">{list.slice(0, cut).map(item)}
@@ -27,7 +27,7 @@ export function Messages({ task, view }: { task: Task; view: ProjectView }) {
   );
 }
 
-function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: Task; web: boolean; fresh: boolean }) {
+function One({ m, live, task, ways, fresh }: { m: Message; live: string[]; task: Task; ways: ProjectView['ways']; fresh: boolean }) {
   const [busy, setBusy] = useState(false);
   const act = (fn: () => Promise<unknown>) => { setBusy(true); void attempt(fn).finally(() => setBusy(false)); };
   if (m.kind === 'me') return <><div className="me">{m.files && <><span className="atts">{m.files.map((f) => <span className="chip" key={f.path}><Icon name="clip" />{f.name}</span>)}</span><br /></>}{m.text}</div>{m.seen === 'seen' ? <p className="seen"><Icon name="check" />已经看到</p> : m.seen && ['running', 'queued', 'waiting'].includes(task.status) ? <p className="seen">{m.seen === 'queue' ? '开始后一起做' : '做完手上这一步就看'}</p> : null}</>;
@@ -38,7 +38,7 @@ function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: 
   if (m.kind === 'ask') return (
     <div className={`card${m.picked ? ' used' : ''}`}><h2>{m.title}</h2><Rich text={m.text} />
       {m.steps && <ol className="steps">{m.steps.map((x, i) => <li key={i}><i>{i + 1}</i><span className="grow">{x.text}{x.self && <small>会真的付款或发消息，不操作，留给你自己试</small>}</span></li>)}</ol>}
-      {m.side && (m.side === 'new' ? fresh : web) && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => openPanel(drawing(task) ? { tab: 'look', look: `task:${task.id}` } : { side: m.side })}>{drawing(task) ? '打开原型' : '打开预览，看新的样子'}</button></p>}
+      {m.side && (m.side === 'new' ? fresh : ways.now) && !m.picked && <p className="links"><button type="button" className="lk go" onClick={() => (drawing(task) ? openPanel({ tab: 'look', look: `task:${task.id}` }) : openSide(m.side!))}>{drawing(task) ? '打开原型' : ways[m.side] === 'window' ? '打开应用，试新的版本' : '打开预览，看新的样子'}</button></p>}
       {m.login && !m.picked && <Login name={m.login} />}
       <div className="opts last">{m.choices.map((c) => <button type="button" className="opt" key={c.id} aria-pressed={m.picked === c.id} disabled={!!m.picked || busy} onClick={() => act(() => call('answer', m.taskId, m.id, c.id))}><i /><span>{c.name}<small>{c.sub}</small></span></button>)}</div></div>
   );
@@ -49,7 +49,7 @@ function One({ m, live, task, web, fresh }: { m: Message; live: string[]; task: 
     <div className="card"><div className={`dh${on ? '' : ' off'}`}><Icon name="okc" /><h2>{on ? m.title : '这次改动已经回退'}</h2></div>
       {m.before && m.after && <div className="ba"><figure><img src={m.before} alt="改之前的页面" /><figcaption>改之前</figcaption></figure><figure><img src={m.after} alt="改之后的页面" /><figcaption>改之后</figcaption></figure></div>}
       <ul className="facts">{m.rows.map((r) => <li key={r}>{r}</li>)}</ul>
-      <div className="acts">{on && <button type="button" className="btn" disabled={busy} onClick={() => act(() => call('goBack', m.taskId, m.id))}><Icon name="undo" />回退到这次改动之前</button>}<span className="grow" />{web && <button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
+      <div className="acts">{on && <button type="button" className="btn" disabled={busy} onClick={() => act(() => call('goBack', m.taskId, m.id))}><Icon name="undo" />回退到这次改动之前</button>}<span className="grow" />{ways.now && <button type="button" className="lk go" onClick={() => openSide('now')}>{ways.now === 'window' ? '打开应用' : '打开预览'}</button>}<button type="button" className="lk" onClick={() => openPanel({ pane: 'tech' })}>技术详情</button></div></div>
   );
 }
 

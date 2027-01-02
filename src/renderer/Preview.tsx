@@ -9,22 +9,33 @@ import { attempt, call, drawing, fileMenu, openPanel, seen, set, useStore } from
 export function useSides(view: ProjectView, task?: Task) {
   const s = useStore(), proto = s.tasks.some((t) => t.projectId === view.project.id && drawing(t));
   const both = view.fresh && !proto && (task?.status === 'running' || task?.status === 'waiting' || !!task?.flow), side: Side = both ? s.side : 'now';
-  return { both, side, web: side === 'new' || view.project.kind === 'web' };
+  return { both, side, web: view.ways[side] === 'page', own: view.ways[side] === 'window' };
 }
 
 export function App({ view, task, phone, on }: { view: ProjectView; task?: Task; phone: boolean; on: boolean }) {
-  const s = useStore(), [again, setAgain] = useState(0), { both, side, web } = useSides(view, task), now = view.previews.find((p) => p.side === side)!;
+  const s = useStore(), [again, setAgain] = useState(0), { both, side, web, own } = useSides(view, task), now = view.previews.find((p) => p.side === side)!;
   // 打开以后才启动应用，平时不占内存
   useEffect(() => { if (web && now.status === 'off') void attempt(() => call('openPreview', view.project.id, side)); }, [web, side, now.status, view.project.id]);
-  useEffect(() => { void attempt(() => call('openPreview', view.project.id, side)); }, []);
+  useEffect(() => { if (!own) void attempt(() => call('openPreview', view.project.id, side)); }, []);
   return <>
-    {(web || both) && <div className="addr"><button type="button" className="ib" aria-label="刷新" title="刷新" disabled={now.status !== 'up'} onClick={() => setAgain(again + 1)}><Icon name="reload" /></button>{both ? <div className="seg"><button type="button" aria-pressed={side === 'now'} onClick={() => set({ side: 'now' })}>现在的版本</button><button type="button" aria-pressed={side === 'new'} onClick={() => set({ side: 'new' })}>改之后</button></div> : <span className="wh cut">{view.project.name}</span>}<span className={`pv0${side === 'new' ? ' draft' : now.status === 'up' ? '' : ' past'}`}>{side === 'new' ? '新版本，还没用上' : now.status === 'up' ? '正在使用' : '没有启动'}</span></div>}
+    {(web || own || both) && <div className="addr">{!own && <button type="button" className="ib" aria-label="刷新" title="刷新" disabled={now.status !== 'up'} onClick={() => setAgain(again + 1)}><Icon name="reload" /></button>}{both ? <div className="seg"><button type="button" aria-pressed={side === 'now'} onClick={() => set({ side: 'now' })}>现在的版本</button><button type="button" aria-pressed={side === 'new'} onClick={() => set({ side: 'new' })}>改之后</button></div> : <span className="wh cut">{view.project.name}</span>}<span className={`pv0${side === 'new' ? ' draft' : now.status === 'up' ? '' : ' past'}`}>{side === 'new' ? '新版本，还没用上' : now.status === 'up' ? '正在使用' : '没有启动'}</span></div>}
     <div className={`stage${phone ? ' ph' : ''}`}>
-      {view.previews.map((p) => p.status === 'up' && (p.side === 'now' || both) && <Site key={p.url} view={view} preview={p} on={on && p.side === side} reload={s.reload[p.side] + again} />)}
-      {now.status !== 'up' && <Empty view={view} preview={now} web={web} />}
+      {view.previews.map((p) => p.status === 'up' && !p.own && (p.side === 'now' || both) && <Site key={p.url} view={view} preview={p} on={on && p.side === side} reload={s.reload[p.side] + again} />)}
+      {own ? <Own view={view} preview={now} /> : now.status !== 'up' && <Empty view={view} preview={now} web={web} />}
     </div>
     {on && s.panel?.pane === 'tech' && <Tech task={task} close={() => openPanel({ tab: 'app' })} />}
   </>;
+}
+
+/** 桌面应用在自己的窗口里用，这里只显示它的情况 */
+function Own({ view, preview: p }: { view: ProjectView; preview: PreviewState }) {
+  const open = (again: boolean) => () => void attempt(() => call('openApp', view.project.id, p.side, again)), trial = p.side === 'new' && <p>新版本用的是单独的一份数据，不会动到你平时存的内容。</p>;
+  const stop = <button type="button" className="btn" onClick={() => void attempt(() => call('closeApp', view.project.id, p.side))}>关闭应用</button>;
+  return <div className="empty">{p.status === 'starting' ? <><span className="spin" /><p>正在启动应用，第一次可能要几分钟</p>{stop}</>
+    : p.status === 'up' ? <><h2>应用已经在它自己的窗口里打开</h2>{p.stale ? <p>打开的还是改动之前的样子，重新启动才能看到新的。</p> : trial}
+      <div className="acts">{p.stale ? <button type="button" className="btn go" onClick={open(true)}>重新启动</button> : <><button type="button" className="btn go" onClick={open(false)}>切到应用窗口</button><button type="button" className="btn" onClick={open(true)}>重新启动</button></>}{stop}</div></>
+    : p.status === 'failed' ? <><h2>应用没有启动起来，或者中途出错停下了</h2><p>可以把下面的内容复制给 AI，请它帮忙看看。</p>{p.detail && <pre>{p.detail}</pre>}<button type="button" className="btn" onClick={open(true)}>再试一次</button></>
+    : <><h2>应用会在它自己的窗口里打开</h2>{trial}<button type="button" className="btn go" onClick={open(false)}>{p.side === 'new' ? '打开新版本' : '打开应用'}</button></>}</div>;
 }
 
 function Empty({ view, preview, web }: { view: ProjectView; preview: PreviewState; web: boolean }) {

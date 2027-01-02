@@ -3,12 +3,13 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync,
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { FREE } from '../shared/types.ts';
-import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Item, Library, Message, MessageBody, PageCheck, PageResult, ModelInfo, PreviewState, Project, ProjectView, Row, SendInput, Settings, Side, FlowDef, FlowInfo, Task, WalkCheck, WalkResult, WalkStep, Where } from '../shared/types.ts';
+import type { AgentInfo, AgentName, Attached, Choice, DiffFile, EngineApi, EngineEvent, Item, Library, Message, MessageBody, PageCheck, PageResult, ModelInfo, PreviewState, Project, Way, ProjectView, Row, SendInput, Settings, Side, FlowDef, FlowInfo, Task, WalkCheck, WalkResult, WalkStep, Where } from '../shared/types.ts';
 import { NeedLogin, type Agent, type AgentProvider, type ToolCall } from './agent.ts';
 import { copyDef, listDefs, readDef, resetDef, writeDef } from './defs.ts';
 import { detect, installArgs, scriptArgs, type Recipe } from './detect.ts';
 import { branchOf, git, GitError, here, setupGit } from './git.ts';
 import { changedAt, isDoc, isLook, planText, scan } from './library.ts';
+import { Busy, checkApp, fetchElectron, openApp } from './desktop.ts';
 import { startPreview, type Preview } from './preview.ts';
 import { run } from './proc.ts';
 import { keepFiles, pictures, place } from './files.ts';
@@ -76,7 +77,7 @@ interface More { text: string; id?: string }
 /** 排队的改动。go 开始做；run 是还没动手的要求，流程和方案没有 */
 interface Waiting { task: Task; whole: boolean; note: string; run?: Run; go(): void }
 /** 任务的工作区和 agent。空闲一段时间后关掉。 */
-export interface Desk { projectId: string; ws: Workspace; ready: boolean; agent?: Agent; idle?: NodeJS.Timeout }
+export interface Desk { projectId: string; ws: Workspace; ready: boolean; agent?: Agent; idle?: NodeJS.Timeout; /** 用户在这份副本里试用过应用，应用可能留下了文件 */ tried?: boolean }
 /** 只看不改的会话。连续聊天时接着用同一个，AI 记得刚才看过和说过的。空闲一段时间后关掉。 */
 interface Chat { agent: Agent; dir: string; /** 打开时的模型等选项，改了就要重新打开 */ set: string; /** 已经告诉过它的消息，和当时用户选了什么 */ knows?: Map<string, string | undefined>; /** 它自己上次的回答 */ said?: string; idle?: NodeJS.Timeout }
 interface Shown { dir: string; state: PreviewState; preview?: Preview; starting?: Promise<Preview | undefined>; stop: AbortController }
@@ -172,7 +173,7 @@ export class Engine implements Async<EngineApi> {
   async openFree(): Promise<ProjectView> { return this.enter(FREE); }
   /** 换到另一个项目：别的项目的预览没有人看了 */
   private enter(projectId: string): Promise<ProjectView> {
-    for (const key of [...this.shown.keys()]) if (!key.startsWith(projectId) && !this.at(key.split(':')[0]!)) void this.hide(key);
+    for (const [key, s] of [...this.shown]) if (!s.state.own && !key.startsWith(projectId) && !this.at(key.split(':')[0]!)) void this.hide(key);
     for (const key of [...this.looks.keys()]) if (!key.startsWith(projectId)) void this.shut(key);
     this.watching.clear(); return this.view(projectId);
   }
@@ -198,7 +199,7 @@ export class Engine implements Async<EngineApi> {
     const p = this.project(projectId), mine = (r: { task: Task }) => r.task.projectId === projectId, busy = [...this.runs.values(), ...this.queue].find(mine), held = [...this.held.values()].find(mine);
     if (busy) throw new Error(`“${busy.task.title}”还在进行，停下或做完后再移除`);
     if (held) throw new Error(`“${held.task.title}”在等你决定，处理完再移除`);
-    this.store.saveProject({ ...p, removed: true }); void this.endChats((c) => c.dir === p.path); this.watching.delete(projectId); this.relax(projectId);
+    this.store.saveProject({ ...p, removed: true }); for (const side of ['now', 'new']) void this.hide(`${projectId}:${side}`); void this.endChats((c) => c.dir === p.path); this.watching.delete(projectId); this.relax(projectId);
   }
 
   /** 安装项目运行需要的组件。预览和任务可能同时用到，只装一次；停下任务不会打断它。 */
@@ -212,6 +213,7 @@ export class Engine implements Async<EngineApi> {
         const r = await run(recipe.manager, args, p.path, { timeout: 10 * 60_000, signal: this.quit.signal });
         out = r.out; if (this.closing) break;
         if (!r.ok) continue;
+        if (recipe.kind === 'desktop') { const bad = await fetchElectron(p.path, this.quit.signal); if (bad) { out = bad; continue; } }
         // 安装更新了锁定文件时单独存好，不和用户自己的改动混在一起
         if (!before.archive && !before.unsaved.length && (await needsOf(p.path, recipe)).unsaved.length) await this.keep(p, '更新组件清单');
         return;
@@ -239,8 +241,15 @@ export class Engine implements Async<EngineApi> {
       project, tasks: this.store.tasks(projectId), later: this.store.later(projectId),
       live: this.live(projectId),
       previews: (['now', 'new'] as const).map((side) => this.shown.get(`${projectId}:${side}`)?.state ?? { side, status: 'off', url: '' }),
-      blank: this.blank(projectId), fresh: !!this.newDir(projectId),
+      ways: this.ways(projectId), blank: this.blank(projectId), fresh: !!this.newDir(projectId),
     };
+  }
+  /** 现在的版本和新版本各自怎样试用 */
+  private ways(projectId: string): ProjectView['ways'] {
+    // 副本还在准备时文件不全，先按项目现在的样子算
+    const dir = this.newDir(projectId), wait = [...this.desks.values()].some((d) => d.ws.dir === dir && !d.ready), r = dir ? detect(wait ? this.project(projectId).path : dir) : undefined, now = projectId === FREE ? undefined : detect(this.project(projectId).path);
+    const way = (x?: Recipe): Way | undefined => (x?.app ? 'window' : x?.dev ? 'page' : undefined);
+    return { now: way(now), new: way(r) ?? (r && r.kind !== 'desktop' ? 'page' : undefined) };
   }
   blank(projectId: string): boolean { if (projectId === FREE) return false; try { return blank(this.project(projectId).path); } catch { return false; } }
   async pushView(projectId: string) { this.host.emit({ type: 'view', view: await this.view(projectId) }); }
@@ -262,26 +271,41 @@ export class Engine implements Async<EngineApi> {
   /** 没有人看、也没有任务要用时，关掉预览，省下内存 */
   relax(projectId: string) {
     if (this.watching.has(projectId) || this.busy(projectId).length) return;
-    void this.hide(`${projectId}:now`); void this.hide(`${projectId}:new`);
+    for (const side of ['now', 'new']) { const key = `${projectId}:${side}`; if (!this.shown.get(key)?.state.own) void this.hide(key); } // 桌面应用的窗口由用户自己关
   }
 
-  private show(projectId: string, side: Side): Promise<Preview | undefined> {
+  /** 在应用自己的窗口里打开。两个版本的窗口看起来一样，所以一次只开一个 */
+  async openApp(projectId: string, side: Side, again = false) {
+    const key = `${projectId}:${side}`, s = this.shown.get(key);
+    if (s?.preview && !again && !s.state.stale) { s.preview.front?.(); return; }
+    if (s?.starting && !again) return;
+    await Promise.all([this.hide(key), this.hide(`${projectId}:${side === 'now' ? 'new' : 'now'}`)]);
+    const d = side === 'new' ? [...this.desks.values()].find((x) => x.ws.dir === this.newDir(projectId)) : undefined;
+    if (d && !this.at(projectId)) d.tried = true;
+    void this.show(projectId, side, true);
+  }
+  async closeApp(projectId: string, side: Side) { await this.hide(`${projectId}:${side}`); }
+  /** 接着改之前，关掉正在试用的窗口，去掉它在副本里留下的文件 */
+  async tidy(d: Desk) { if (!d.tried) return; d.tried = false; await this.hide(`${d.projectId}:new`); await d.ws.enforce(false); }
+
+  /** own：用户要求打开应用自己的窗口。没有要求时不打开，免得突然弹出来 */
+  private show(projectId: string, side: Side, own = false): Promise<Preview | undefined> {
     const key = `${projectId}:${side}`, old = this.shown.get(key);
     if (this.closing) return Promise.resolve(undefined); // 退出时界面还开着，可能又要求打开预览
     const project = this.project(projectId), dir = side === 'now' ? project.path : this.newDir(projectId);
     if (!dir) return Promise.resolve(undefined);
     const recipe = detect(dir), seed = dir === this.protoDir(this.flows.active(projectId)?.taskId ?? '-') ? project.path + ':原型' : project.path; // 原型用另一个地址，不和应用共用数据
-    if (!recipe.dev) return Promise.resolve(undefined);
+    if (own ? !recipe.app : !recipe.dev) return Promise.resolve(undefined);
     if (old?.dir === dir && (old.starting || old.preview)) return old.starting ?? Promise.resolve(old.preview);
     if (old) void this.hide(key); // 换成了另一份副本
-    const s: Shown = { dir, state: { side, status: 'starting', url: '' }, stop: new AbortController() };
+    const s: Shown = { dir, state: { side, status: 'starting', url: '', ...(own && { own }) }, stop: new AbortController() };
     const set = (state: PreviewState) => { s.state = state; if (this.shown.get(key) === s) this.host.emit({ type: 'preview', projectId, preview: state }); };
     this.shown.set(key, s); set(s.state);
-    s.starting = (recipe.dev === 'static' ? Promise.resolve() : needTool(recipe.manager, s.stop.signal)).then(() => (side === 'now' ? this.install(project) : undefined)).then(() => startPreview(dir, recipe, seed, side === 'now' ? 0 : 1, s.stop.signal)).then((p) => {
+    s.starting = (recipe.dev === 'static' ? Promise.resolve() : needTool(recipe.manager, s.stop.signal)).then(() => (side === 'now' ? this.install(project) : undefined)).then(() => (own ? openApp({ dir, recipe, home: this.dataDir, signal: s.stop.signal, ...(side === 'new' && { data: this.trialDir(projectId) }) }) : startPreview(dir, recipe, seed, side === 'now' ? 0 : 1, s.stop.signal))).then((p) => {
       s.preview = p; s.starting = undefined;
-      p.onExit(() => { if (s.preview) { s.preview = undefined; set({ side, status: 'failed', url: '', detail: '应用自己停止了' }); } });
-      set({ side, status: 'up', url: p.url }); return p;
-    }, (e: Error) => { s.starting = undefined; if (!s.stop.signal.aborted) set({ side, status: 'failed', url: '', detail: e.message }); return undefined; });
+      set({ side, status: 'up', url: p.url, ...(own && { own }) });
+      p.onExit((bad) => { if (s.preview) { s.preview = undefined; set({ side, status: bad ? 'failed' : 'off', url: '', ...(own && { own }), ...(bad && { detail: bad }) }); } }); return p;
+    }, (e: Error) => { s.starting = undefined; if (!s.stop.signal.aborted) set({ side, status: 'failed', url: '', detail: e.message, ...(own && { own }) }); return undefined; });
     return s.starting;
   }
   async hide(key: string) {
@@ -290,6 +314,16 @@ export class Engine implements Async<EngineApi> {
     const [projectId, side] = key.split(':') as [string, Side];
     this.host.emit({ type: 'preview', projectId, preview: { side, status: 'off', url: '' } });
     const p = s.preview ?? await s.starting; s.preview = undefined; await p?.stop();
+  }
+  /** 试用桌面应用的新版本时，用单独的一份数据，不动用户平时的内容 */
+  private trialDir(projectId: string): string { const dir = join(this.dataDir, 'apps', projectId); mkdirSync(dir, { recursive: true }); return dir; }
+  /** 在后台启动桌面应用看一遍，窗口不显示 */
+  private async inspect(projectId: string, dir: string, signal?: AbortSignal): Promise<PageResult | undefined> {
+    const stop = signal ? AbortSignal.any([signal, this.quit.signal]) : this.quit.signal, recipe = detect(dir); if (!recipe.app || stop.aborted) return undefined;
+    try {
+      await this.hide(`${projectId}:new`); // 正在试用的是上一个版本，关掉
+      await needTool(recipe.manager, stop); return await checkApp({ dir, recipe, home: this.dataDir, signal: stop });
+    } catch (e) { return stop.aborted ? undefined : { opened: false, errors: [], overflow: false, [e instanceof Busy ? 'skip' : 'detail']: e instanceof Error ? e.message : String(e) }; }
   }
   /** 还没用上的新版本在哪里：小改的副本、流程的副本，或者正在看的原型 */
   private newDir(projectId: string): string | undefined {
@@ -627,6 +661,7 @@ export class Engine implements Async<EngineApi> {
 
   private async stageDo(run: Run, issues: string[]): Promise<Step | 'end' | 'wait'> {
     if (!this.desks.get(run.key)?.ready && !await this.prepare(run)) return 'wait';
+    await this.tidy(this.deskOf(run));
     const { task, input } = run, signal = run.stop.signal, name = task.agent, d = this.deskOf(run), fix = issues.length > 0, lap = timer();
     if (!d.ready) {
       run.before ??= this.look(task.projectId, 'now', input.page);
@@ -696,7 +731,8 @@ export class Engine implements Async<EngineApi> {
   }
 
   /** 打开页面看一遍。没有预览时返回 undefined。 */
-  async look(projectId: string, side: Side, page: string): Promise<PageResult | undefined> {
+  async look(projectId: string, side: Side, page: string, signal?: AbortSignal): Promise<PageResult | undefined> {
+    const dir = side === 'now' ? this.project(projectId).path : this.newDir(projectId); if (dir && detect(dir).app) return side === 'new' ? this.inspect(projectId, dir, signal) : undefined; // 应用可能会往自己的文件夹里写东西，所以不在用户的项目里启动
     const p = await this.show(projectId, side); if (!p) return undefined;
     return this.host.checkPage({ url: new URL(page.startsWith('/') && !page.startsWith('//') ? page : '/', p.url).href, partition: partition(projectId) }).catch(() => undefined);
   }
@@ -714,20 +750,24 @@ export class Engine implements Async<EngineApi> {
     // 打开页面和运行测试同时进行
     const go = () => run_(recipe, ws.dir, signal), tested = recipe.test ? go() : undefined;
     const found: Row[] = [], row = (text: string) => (state: Row['state'], done = text) => { found.push({ text: done, state }); };
-    if (recipe.dev) {
-      this.host.emit({ type: 'reload', projectId: task.projectId, side: 'new' });
-      const open = row('打开应用看一遍'), [was, first] = await Promise.all([run.before, this.look(task.projectId, 'new', input.page)]);
+    if (recipe.dev || recipe.app) {
+      if (recipe.dev) this.host.emit({ type: 'reload', projectId: task.projectId, side: 'new' });
+      // 桌面应用改之前的样子，在副本里临时换回去看
+      if (recipe.app && !await run.before) { run.before = ws.atBase(() => this.inspect(task.projectId, ws.dir, signal)); await run.before; signal.throwIfAborted(); }
+      const open = row('打开应用看一遍'), [old, first] = await Promise.all([run.before, this.look(task.projectId, 'new', input.page, signal)]), was = old?.skip ? undefined : old;
       signal.throwIfAborted();
       // 电脑慢时可能没来得及启动，重新启动再看一次，避免误报
-      const again = !first?.opened && (!was || was.opened); if (again) await this.hide(`${task.projectId}:new`);
-      const now = again ? await this.look(task.projectId, 'new', input.page) : first; signal.throwIfAborted();
+      const again = !first?.opened && !first?.skip && (!was || was.opened); if (again) await this.hide(`${task.projectId}:new`);
+      const now = again ? await this.look(task.projectId, 'new', input.page, signal) : first; signal.throwIfAborted();
       const opened = !!now?.opened, fresh = now?.errors.filter((e) => !was?.errors.includes(e)) ?? [];
       run.after = now?.shot;
-      if (!opened && was && !was.opened) open('ok', '应用打不开，改之前就是这样');
-      else if (!opened) { open('bad', '应用打不开了'); issues.push('应用打不开，或者页面是空白的。' + (this.shown.get(`${task.projectId}:new`)?.state.detail ?? '') + fresh.join('；')); }
+      if (now?.skip) this.post(task.id, { kind: 'note', text: `这次没有检查新版本能不能打开。${now.skip}` });
+      else if (!opened && was && !was.opened) open('ok', '应用打不开，改之前就是这样');
+      else if (!opened) { open('bad', '应用打不开了'); issues.push('应用打不开，或者页面是空白的。' + (now?.detail ?? this.shown.get(`${task.projectId}:new`)?.state.detail ?? '') + fresh.join('；')); }
       else if (fresh.length) { open('bad', '页面打开后报错'); issues.push('页面打开后出现新的错误：' + fresh.slice(0, 3).join('；')); }
       else open('ok', '应用能正常打开');
-      if (opened) {
+      if (recipe.app) await ws.enforce(false); // 应用启动时自己写下的文件不算改动
+      if (opened && recipe.dev) {
         const phone = row('看手机上的样子');
         if (now.overflow && !was?.overflow) { phone('bad', '手机上内容超出了屏幕'); issues.push('在 390 像素宽的手机屏幕上，页面内容横向超出了屏幕，改之前没有这个问题。'); }
         else phone('ok', now.overflow ? '手机上内容超出屏幕，改之前就是这样' : '手机上显示正常');
@@ -861,7 +901,10 @@ export class Engine implements Async<EngineApi> {
     this.refresh(p.id); await this.pushView(p.id);
   }
   /** 合并后等一下再刷新预览：马上刷新时，开发服务器可能还没发现文件变了，会给出旧内容 */
-  private refresh(projectId: string) { setTimeout(() => { if (!this.closing) this.host.emit({ type: 'reload', projectId, side: 'now' }); }, 800).unref(); }
+  private refresh(projectId: string) {
+    setTimeout(() => { if (!this.closing) this.host.emit({ type: 'reload', projectId, side: 'now' }); }, 800).unref();
+    const s = this.shown.get(`${projectId}:now`); if (s?.state.own && s.preview) { s.state = { ...s.state, stale: true }; this.host.emit({ type: 'preview', projectId, preview: s.state }); }
+  }
 
   async diff(taskId: string): Promise<DiffFile[]> {
     const d = this.desks.get(taskId), t = this.task(taskId);

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AcpAgent, type AgentProvider } from '../src/engine/agent.ts';
-import { portArgs, scriptArgs } from '../src/engine/detect.ts';
+import { detect, portArgs, scriptArgs } from '../src/engine/detect.ts';
 import { forgetLauncher } from '../src/engine/env.ts';
 import { Engine } from '../src/engine/engine.ts';
 import { parse } from '../src/engine/prompts.ts';
@@ -54,6 +54,13 @@ test('小改：改好、检查、合并、回退', async () => {
   expect(page()).toContain('#1f3c93'); expect(page()).not.toContain('青石巷'); expect(existsSync(join(path, 'about.html'))).toBe(false); expect(sh(path, 'show', 'HEAD^:about.html')).toBe('x');
   expect((await engine.openProject(path)).live).toEqual([]); expect(sh(path, 'status', '--porcelain')).toBe('');
   const head = sh(path, 'rev-parse', 'HEAD'); await engine.goBack(r.id, second.id); expect(sh(path, 'rev-parse', 'HEAD')).toBe(head);
+});
+test('副本还在准备时，也能打开项目', async () => {
+  const { project: { id } } = await engine.openProject(path), r = await engine.send({ projectId: id, text: '把按钮改成绿色', page: '/' });
+  // 只在准备副本时反复打开。之后合并时，Git 会先删再写项目里的文件，正好读到中间就不准
+  const copy = join(root, 'data/work', r.taskId, 'ws/index.html'); let n = 0;
+  do { expect((await engine.openProject(path)).ways.now).toBe('page'); n++; } while (!existsSync(copy) && tasks.get(r.taskId)?.status === 'running');
+  expect(n).toBeGreaterThan(1); await until(() => tasks.get(r.taskId)?.status === 'done'); expect(page()).toContain('#1f7a4d');
 });
 test('没有后来的改动时直接回退，之前的改动还在用', async () => {
   const v = await engine.openProject(path), a = await say(v, '把按钮改成绿色'), b = await say(v, '改标题');
@@ -188,6 +195,20 @@ test('识别启动参数和回复格式', () => {
   expect(scriptArgs('npm', 'dev', ['--port', '1'])).toEqual(['run', 'dev', '--', '--port', '1']); expect(scriptArgs('pnpm', 'dev', ['-p', '1'])).toEqual(['run', 'dev', '-p', '1']);
   expect(parse('改好了\n```json\n{"kind":"small","title":"a","did":["b"]}\n```')).toEqual({ kind: 'small', title: 'a', did: ['b'], text: '改好了' });
   expect(parse('没有格式')).toEqual({ did: [], text: '没有格式' });
+});
+test('认出桌面应用怎样启动', () => {
+  const dir = join(root, 'app'); mkdirSync(dir); const app = (scripts: Record<string, string>, more = {}) => { writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts, devDependencies: { electron: '45.8.3' }, ...more })); const r = detect(dir); expect(r.kind).toBe('desktop'); expect(r.dev).toBeUndefined(); return r.app; };
+  expect(app({ start: 'electron .' })).toEqual({ script: 'start', ports: [] });
+  expect(app({ start: 'electron-vite preview', dev: 'electron-vite dev', 'build:win': 'electron-builder --win' })).toEqual({ script: 'dev', ports: [] });
+  expect(app({ start: 'electron-forge start', make: 'electron-forge make' })).toEqual({ script: 'start', ports: [] });
+  expect(app({ start: 'electron-forge start' }, { devDependencies: { electron: '1', '@electron-forge/plugin-webpack': '7' } })).toEqual({ script: 'start', ports: [3000, 9000] });
+  // 只启动网页的脚本不算；要等固定的端口时记下来
+  expect(app({ dev: 'vite', 'electron:dev': 'concurrently "vite" "wait-on http://localhost:3344 && electron ."' })).toEqual({ script: 'electron:dev', ports: [3344] });
+  expect(app({ dev: 'concurrently "npm run web" "npm:app"', web: 'vite', app: 'cross-env NODE_ENV=development electron .' })).toEqual({ script: 'dev', ports: [5173] });
+  expect(app({ dev: 'vite' }, { devDependencies: { electron: '1', 'vite-plugin-electron': '1' } })).toEqual({ script: 'dev', ports: [] });
+  // 只有打包命令时，直接用 electron 打开；连入口都没有就启动不了
+  expect(app({ build: 'electron-builder' })).toBeUndefined(); writeFileSync(join(dir, 'main.js'), ''); expect(app({ build: 'electron-builder' }, { main: 'main.js' })).toEqual({ ports: [] });
+  writeFileSync(join(dir, 'package.json'), '{"scripts":{"dev":"vite"},"devDependencies":{"@tauri-apps/cli":"2"}}'); expect(detect(dir)).toMatchObject({ kind: 'desktop', app: undefined });
 });
 test('从 npm run 启动时，不把 npm 的设置带给用户的项目', () => {
   const env: NodeJS.ProcessEnv = { npm_lifecycle_event: 'dev', npm_config_allow_scripts: 'electron', NPM_CONFIG_REGISTRY: 'x', INIT_CWD: '/w', PATH: ['/w/node_modules/.bin', '/usr/bin'].join(delimiter) };

@@ -7,7 +7,7 @@ import { Messages } from './Messages.tsx';
 import { Panel } from './Panel.tsx';
 import { Begin, busyNow, FreeList, NoAgent, ProjectItem, Rename, STATUS } from './Projects.tsx';
 import { SIDE_KEY, stopNow } from './Over.tsx';
-import { addFiles, attempt, call, closePanel, fileMenu, goTo, openPanel, openTask, pickFolder, send, set, toast, usable, useStore } from './state.ts';
+import { addFiles, attempt, call, closePanel, fileMenu, goTo, openPanel, openSide, openTask, pickFolder, send, set, toast, usable, useStore } from './state.ts';
 
 /** 主界面：左边是全部项目和会话，右边是选中的会话 */
 export function Work() {
@@ -51,7 +51,7 @@ function Session({ view, show }: { view: ProjectView; show?: () => void }) {
         <Bar title={task?.title ?? (free ? '新会话' : `在“${view.project.name}”里开始新会话`)} show={show} task={task} side={!free && !s.panel} key={task?.id} />
         {task ? <Messages task={task} view={view} /> : <div className="log"><div className="col"><h2>{view.blank ? '想做一个什么？' : '这次想做什么？'}</h2></div></div>}
         <Composer view={view} task={task} />
-        {!task && <div className="col sugs"><p className="tip">{free ? <>这个会话不带项目，可以先聊想法、问问题。要动手做的时候，会请你选一个项目，或者新建一个。</> : view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.project.kind === 'web' && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openPanel({ side: 'now' })}>打开预览</button>。</>}</>}</p><NoAgent /></div>}
+        {!task && <div className="col sugs"><p className="tip">{free ? <>这个会话不带项目，可以先聊想法、问问题。要动手做的时候，会请你选一个项目，或者新建一个。</> : view.blank ? <>说说你的想法就行，例如“做一个让客人自己约课的网页”。会先跟你说清楚要做什么，再给你看一个能点开的样子，你确认后才开始做。</> : <>直接说就行：小改动会马上改，例如“把报名按钮改成绿色”；新功能会先和你说清楚再开始。<br />{view.ways.now && <>想先看看应用，可以<button type="button" className="lk go" onClick={() => openSide('now')}>{view.ways.now === 'window' ? '打开应用' : '打开预览'}</button>。</>}</>}</p><NoAgent /></div>}
       </section>
       {s.panel && <>
         <div className="rz" role="separator" aria-orientation="vertical" aria-label="拖动调整宽度" aria-valuenow={Math.round(width)} tabIndex={0}
