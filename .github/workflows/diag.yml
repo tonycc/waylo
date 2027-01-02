@@ -1,0 +1,21 @@
+name: 临时排查
+on: { push: { branches: [claude/project-thread-en32uz] } }
+permissions: { contents: read }
+jobs:
+  diag:
+    strategy: { fail-fast: false, matrix: { how: [alone, all] } }
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx electron-vite build
+      - env: { WAYLO_DIAG: /tmp/d.log, HOW: "${{ matrix.how }}" }
+        run: |
+          sysctl -n hw.ncpu
+          ( for i in $(seq 1 12); do sleep 10; echo "== $(date +%M:%S)"; uptime; ps -Ao pid,ppid,stat,%cpu,etime,command | grep -i electron | grep -v grep | grep -v Helper | cut -c1-170; done ) > /tmp/ps.log 2>&1 &
+          if [ "$HOW" = alone ]; then node test/e2e-desktop.mjs || true; else node test/e2e-all.mjs || true; fi
+          echo ==== DIAG; sed 's/"shot":"[^"]*"/shot/' /tmp/d.log | cut -c1-400 | head -150
+          echo ==== PS; head -150 /tmp/ps.log

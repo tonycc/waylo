@@ -11,7 +11,7 @@
   const Module = require('node:module'), line = require('node:net').connect(port, '127.0.0.1');
   line.on('error', () => {}); line.unref();
   const tell = (m) => { try { line.write(JSON.stringify(m) + '\n'); } catch { /* Waylo 已经关了 */ } };
-  tell({ key });
+  tell({ key }); const t0 = Date.now(), tr = (x) => tell({ trace: x, ms: Date.now() - t0 });
   const oops = (e) => tell({ error: String((e && e.stack) || e).split('\n').slice(0, 4).join('\n') });
   if (quiet) { process.on('uncaughtException', oops); process.on('unhandledRejection', oops); }
   // 平时出错由应用自己处理。窗口还没出现就出错时，由 Waylo 说明原因，不再弹 Electron 的英文提示
@@ -28,7 +28,7 @@
       const put = app.setPath.bind(app); for (const k of ['appData', 'userData', 'sessionData']) try { put(k, data); } catch { /* 旧版本没有这一项 */ }
       app.setPath = (k, to) => { if (!['appData', 'userData', 'sessionData'].includes(k)) put(k, to); };
     }
-    if (quiet) hush(real, swap);
+    tr('electron'); app.whenReady().then(() => tr('ready')); if (quiet) hush(real, swap); tr('hushed');
     app.on('web-contents-created', (_e, page) => watch(page));
     app.on('browser-window-created', (_e, win) => {
       if (quiet) { if (win.isVisible()) win.hide(); return; }
@@ -75,7 +75,7 @@
     page.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') tell({ error: `窗口崩溃了（${d.reason}）` }); });
     page.on('did-fail-load', (_e, code, text, url, main) => { if (main && code !== -3) tell({ failed: `打不开 ${url}（${text || code}）` }); });
     page.on('did-finish-load', () => { clearTimeout(timer); timer = setTimeout(() => void look(), 800); });
-    tell({ window: true });
+    tell({ window: true }); tr('page'); page.on('did-finish-load', () => tr('loaded'));
   }
   const LOOK = `(() => { const b = document.body, o = document.querySelector('vite-error-overlay'); return { seen: !!b && (b.innerText.trim().length > 0 || !!b.querySelector('img,svg,canvas,video,input,button,webview')), overlay: o ? (o.shadowRoot?.querySelector('.message-body')?.textContent ?? '代码有错误').trim() : '', size: innerWidth * innerHeight }; })()`;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -84,12 +84,13 @@
     const until = Date.now() + 8000;
     for (;;) {
       const all = (await Promise.all([...pages].map(async (page) => ({ page, ...await Promise.race([page.executeJavaScript(LOOK).catch(() => ({})), wait(2000)]) })))).filter((x) => x.size > 0).sort((a, b) => b.size - a.size);
-      if (over) return;
+      if (over) return; tr({ n: all.length, seen: all[0]?.seen, size: all[0]?.size, loading: all[0]?.page.isLoading() });
       const main = all[0], good = main && main.seen && !main.page.isLoading();
       if (!good && !main?.overlay && Date.now() < until) { await wait(200); continue; }
       over = true; await wait(600);
       if (main?.overlay) tell({ error: main.overlay });
       const image = main && await Promise.race([main.page.capturePage(undefined, { stayHidden: true }).catch(() => undefined), wait(4000)]);
+      tr({ captured: !!image, empty: image?.isEmpty() });
       const shot = image && !image.isEmpty() ? image.resize({ width: 704, quality: 'good' }).toJPEG(78).toString('base64') : undefined;
       tell({ done: { opened: !!good && !main.overlay, shot: shot && `data:image/jpeg;base64,${shot}` } }); return;
     }
