@@ -102,7 +102,8 @@ window.waylo.onEvent((e) => {
 export async function start() {
   void window.waylo.update('look').then((update) => set({ update }));
   const r = await attempt(() => call('init'));
-  if (r) set(r);
+  // AI 的最新情况可能比这个回答先到，这时回答里的是旧的
+  if (r) set({ ...r, agents: state.agents.length ? state.agents : r.agents });
   // 接着上次用的项目
   if (r?.projects[0]) await openProject(r.projects[0].path);
   set({ loaded: true });
