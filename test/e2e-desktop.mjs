@@ -21,7 +21,7 @@ try {
   await page.getByRole('button', { name: '打开文件夹' }).click(); await page.getByRole('button', { name: '打开应用' }).waitFor(); await shot('home');
 
   // 小改动：在后台启动检查，有改之前和改之后的样子；不动用户平时的数据，也不留下应用写的文件
-  const T = Date.now(); await say('把按钮改成绿色'); await page.getByText('改好了，已经用上').waitFor({ timeout: 150000 }); console.log('小改动用了', Date.now() - T); assert.equal(await page.locator('.ba img').count(), 2); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /#1f7a4d/); assert.equal(times(mine), 0, '检查不能用用户平时的数据');
+  await say('把按钮改成绿色'); await page.getByText('改好了，已经用上').waitFor(); assert.equal(await page.locator('.ba img').count(), 2); assert.match(readFileSync(join(path, 'index.html'), 'utf8'), /#1f7a4d/); assert.equal(times(mine), 0, '检查不能用用户平时的数据');
   assert.doesNotMatch(sh(path, 'ls-files'), /last-run/); await shot('small');
   await page.locator('.acth').first().click(); await page.getByText('应用能正常打开').waitFor(); assert.equal(await page.getByText('手机上显示正常').count(), 0);
   // 改坏了要发现

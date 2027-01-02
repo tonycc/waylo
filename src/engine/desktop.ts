@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { connect, createServer, type Socket } from 'node:net';
@@ -12,7 +12,6 @@ import { childEnv } from './env.ts';
 import type { Preview } from './preview.ts';
 import { end, run, start } from './proc.ts';
 
-const diag = (...a: unknown[]) => { if (process.env.WAYLO_DIAG) appendFileSync(process.env.WAYLO_DIAG, `${new Date().toISOString().slice(14, 23)} ${a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' ').slice(0, 400)}\n`); };
 /** 应用告诉 Waylo 的事 */
 interface News { key?: string; window?: boolean; error?: string; failed?: string; done?: { opened: boolean; shot?: string } }
 interface Launch { dir: string; recipe: Recipe; /** 放辅助脚本的位置 */ home: string; /** 单独的数据文件夹；没有时用应用自己平时的 */ data?: string; check?: boolean; signal: AbortSignal }
@@ -49,7 +48,7 @@ async function launch(o: Launch, onNews: (n: News) => void, onGone: (code: numbe
       for (const l of all) {
         let n: News; try { n = JSON.parse(l) as News; } catch { s.destroy(); return; }
         if (!known) { if (n.key !== key) { s.destroy(); return; } known = true; line = s; clearTimeout(late); }
-        diag('news', n); onNews(n);
+        onNews(n);
       }
     });
     // 应用退了，但启动它的工具可能还在。有的工具会自动重新启动应用，所以等一下
@@ -64,8 +63,7 @@ async function launch(o: Launch, onNews: (n: News) => void, onGone: (code: numbe
   const child = app.script ? start(recipe.manager, scriptArgs(recipe.manager, app.script, []), { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], env })
     : start(join(dir, 'node_modules', '.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron'), ['.'], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], env });
   const add = (b: Buffer) => { out = (out + b).slice(-6000); }; child.stdout?.on('data', add); child.stderr?.on('data', add);
-  diag('spawned', child.pid);
-  async function over(code: number | null) { if (gone) return; gone = true; clearTimeout(late); server.close(); diag('over', code, out); await end(child); diag('ended'); line?.destroy(); onGone(code, clean(out)); }
+  async function over(code: number | null) { if (gone) return; gone = true; clearTimeout(late); server.close(); await end(child); line?.destroy(); onGone(code, clean(out)); }
   child.once('error', (e) => { out += e.message; void over(1); }); child.once('exit', (code) => void over(code));
   return {
     say: (what: 'front' | 'quit') => { line?.write(what + '\n'); },
@@ -98,7 +96,6 @@ export async function checkApp(o: Omit<Launch, 'data' | 'check'>): Promise<PageR
   const data = mkdtempSync(join(tmpdir(), 'waylo-app-')), errors = new Set<string>(); let failed = '', seen = false, done: News['done'], timer: NodeJS.Timeout | undefined, finish = () => {};
   const over = new Promise<void>((r) => { finish = r; }), soon = (ms: number, why: string) => { clearTimeout(timer); timer = setTimeout(() => { failed ||= why; finish(); }, ms); };
   let app: Awaited<ReturnType<typeof launch>> | undefined; o.signal.addEventListener('abort', finish, { once: true });
-  diag('check', o.dir);
   try {
     soon(FIRST, '等了很久，应用一直没有启动');
     app = await launch({ ...o, data, check: true }, (n) => {
@@ -110,7 +107,7 @@ export async function checkApp(o: Omit<Launch, 'data' | 'check'>): Promise<PageR
     await over; o.signal.throwIfAborted();
   } catch (e) { if (o.signal.aborted || e instanceof Busy) throw e; failed = e instanceof Error ? e.message : String(e); } finally {
     clearTimeout(timer); o.signal.removeEventListener('abort', finish); await app?.stop();
-    diag('stopped', failed, [...errors]); await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {});
+    await rm(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {});
   }
   // 端口是应用自己的设置里写死的，事先看不出来。这不是代码改坏了
   if (!done?.opened && /EADDRINUSE|port \d+ is (already )?in use/i.test([failed, ...errors].join('\n'))) throw new Busy('启动要用的端口被别的程序占着。先关掉正在运行的应用，再试一次。');

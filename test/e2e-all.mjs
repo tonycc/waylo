@@ -1,4 +1,4 @@
-// 几个真实窗口的测试互不影响，同时运行；Windows 上启动进程慢，一次只跑两个。先构建（npm run e2e 会自动构建）
+// 几个真实窗口的测试互不影响，同时运行；Windows 上启动进程慢，一次只跑两个；Mac 上全部一起跑时应用要十几秒才打开，一次只跑三个。先构建（npm run e2e 会自动构建）
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import electron from 'electron';
@@ -18,5 +18,5 @@ const jobs = [
   () => run('按步骤操作', electron, [...box, join(here, 'walk.mjs')]),
 ];
 const all = [], line = async () => { for (let j; (j = jobs.shift());) all.push(await j()); };
-await Promise.all(Array.from({ length: process.platform === 'win32' ? 2 : jobs.length }, line));
+await Promise.all(Array.from({ length: { win32: 2, darwin: 3 }[process.platform] ?? jobs.length }, line));
 process.exit(all.every(Boolean) ? 0 : 1);
